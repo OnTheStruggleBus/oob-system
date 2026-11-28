@@ -78,9 +78,9 @@ history.
      firmware-compatible clone (AD9363 + Zynq 7020): **native
      70 MHz–6 GHz** (whole hunt table, no range hack), 0.5 ppm-class
      VCTCXO (answers the drift/GPSDO escalation path), built-in
-     Ethernet (network-attached like the SEM — fits the containerized
-     lab). Caveat: a bench review observed a TX center (LO) spike in a
-     DATV test that a genuine Pluto did not show — right where a
+     Ethernet (network-attached like the SEM: no USB
+     passthrough, ADR-002). Caveat: a bench review observed a TX center
+     (LO) spike in a DATV test that a genuine Pluto did not show — right where a
      narrowband carrier lives — so it goes through the same metered
      dummy-load bench rule; full profile in P3-4. Choose this over the
      HackRF clone if the gr-iio flowgraph stack and Ethernet placement
@@ -171,7 +171,7 @@ The chain between SDR and plant, bought as one kit:
 
 ## P2 — Buy before G4/G5 (code download drills + return path)
 
-### P2-1. Upstream RX SDR — RTL-SDR class (~$30–45), not a second HackRF
+### P2-1. Upstream RX SDR — RTL-SDR class (~$30–45)
 
 **Cost-optimized plan (rev 2):** the STARVUE window (5–42 MHz) carries
 narrow channels (192 kHz / 3.2 MHz plan); 2.4–3.2 Msps capture
@@ -192,7 +192,7 @@ bandwidth is ample, so a receive-only dongle does the G5 job.
    joins the estate (P3-4) it is also a competent full-duplex upstream
    receiver in this window.
 
-(A second HackRF or an SDRplay RSP1A remains the buy only if upstream
+(A HackRF or an SDRplay RSP1A remains the buy only if upstream
 bursts prove to need better dynamic range than a dongle provides —
 decide from the first STARVUE capture, not before.)
 
@@ -246,8 +246,9 @@ decide from the first STARVUE capture, not before.)
 - **Why it fits this project:** native **70 MHz–6 GHz** range (the
   whole hunt table with no firmware hack); 0.5 ppm-class VCTCXO +
   external reference option (drift answers P3-1); built-in Gigabit
-  Ethernet (network-attached like the SEM — clean fit for the
-  containerized deployment and for rack placement away from the host);
+  Ethernet (network-attached like the SEM — the flowgraph host reaches it
+  over the network with no USB passthrough, and it can be racked away from
+  the host);
   second RF channel accessible for a future TX/RX split.
 - **Caveats (bench before trust):** a review observed a TX center (LO)
   spike in DATV testing absent on a genuine Pluto — for our narrowband

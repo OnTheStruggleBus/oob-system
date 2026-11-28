@@ -203,7 +203,8 @@ scroll order: `rel/75.25` → `rel/104.20` → `rel/72.75` → …
 
 ## Progress (living status)
 
-*Updated **2026-11-22**. This section is maintained under the same-commit
+*Updated **2026-11-28** from the status snapshot of 2026-11-28 in the
+Project Overview §9. This section is maintained under the same-commit
 rule: progress lands here in the commit that makes it, and gate rule 9
 means no gate passes with it stale. The authoritative log is the gate
 register in `docs/Project Milestones & Stage Gates — mini-headend.md` §7.*
@@ -256,7 +257,32 @@ register in `docs/Project Milestones & Stage Gates — mini-headend.md` §7.*
 - Pre-exit engineering task: mdBook scaffold + CI link-check + OpenAPI
   drift stub (F5-10), plus the prose-vs-`facts.yaml` check (F6-13) —
   built (`book.toml`, generated `docs/SUMMARY.md`, `ops/docs-*.py`, three
-  CI jobs); the G0.5 evidence is their green doc-site CI run.
+  CI jobs, `openapi drift` still a stub until Slice D); the G0.5 evidence
+  is their green doc-site CI run.
+- Pre-exit engineering task still to do: the 24 h mux ↔ PHY pull loopback
+  (F6-2).
+
+**Under way — Slices C and D** (`oob-mux`/`oob-msg` and `oob-dac`, on the
+ADR-002 schedule Marshal ruled on 2026-11-23)
+
+- Merged to `main`, none of it through a gate:
+  - `oob-mux`: scheduler → packetizer → pacer skeleton (#14, PR #42), mux ↔
+    PHY pull seam (#15, PR #47), class-based insertion scheduler (#16,
+    PR #52), DCII-flavored PSI assemblers (#17, PR #55) and box-free stream
+    verification (#18, PR #60).
+  - `oob-dac`: sqlite store (#21, PR #43), command layer (#22, PR #51),
+    policy layer (#23, PR #57) and its fixes (#59, PR #64), and the runtime
+    configuration store (#25, PR #87).
+- Recommended next builds (Marshal picks each): #26 save-path validators,
+  then #27 REST adapter, #49 pacer control channel and #29 daemon, then #24
+  backup and restore; the #19 message catalog can take any slot.
+- Follow-ups in Backlog: #53 (scheduler candidate scan), #54 (WireLink
+  vocabulary cross-check page) and #56 (source the DCII `CA_system_id`).
+- A WireLink v3.0 corpus document is ingested on branch
+  `docs/wirelink-v3-corpus`, not yet merged; open item O15 is partly
+  acquired, with its §4 and §5 still missing.
+- Outside those slices, the runtime diagrams and architecture chapter (#38,
+  PR #89) are merged.
 
 **Next after G0.5**
 
@@ -268,15 +294,15 @@ register in `docs/Project Milestones & Stage Gates — mini-headend.md` §7.*
 
 **Awaiting Marshal (manual actions, no agent can do these)**
 
-ADR-001 approval (rev 8) · `gh` `project` scope for the board (oob-pm then
-builds board + labels) ·
+ADR-001 approval (rev 8) ·
 git-crypt init + key escrow (G1 entry requirement) · buy list purchases ·
-O7 / O15 / O16 restricted-document acquisitions (upload pattern) · VOD/PPV
-§7 and billing §7 gate-proposal dispositions · repository setting
-"require approval for workflows from outside collaborators" (r6 F6-8) ·
-add the F5-10 CI jobs `mdbook (link check)`, `docs facts` and
-`openapi drift` to the `main` ruleset's required checks once they have
-reported green (AGENTS.md §6 rule 6).
+confirmation that the Slice C/D ruling covers #49 · restricted-document
+acquisitions O7, O16 and the rest of O15 (upload pattern) · VOD/PPV §7 and
+billing §7 gate-proposal dispositions · repository setting "require
+approval for workflows from outside collaborators" (r6 F6-8) ·
+add `agent-guard` and the F5-10 CI jobs `mdbook (link check)`,
+`docs facts` and `openapi drift` to the `main` ruleset's required checks
+(the ruleset itself is in place; AGENTS.md §6 rule 6).
 
 ## How we work
 
