@@ -206,9 +206,10 @@ on restarts.
 
 1. [x] Marshal: approve, amend, or reject this ADR (gates Slice C/D
    design) — accepted 2026-11-22.
-2. [ ] oob-architect: redraw Overview §4 and Plan §5 diagrams to the
+2. [x] oob-architect: redraw Overview §4 and Plan §5 diagrams to the
    topology above; reconcile ADR-001's "muxed by tsduck" and "Gitea"
-   phrasing.
+   phrasing — done in #38; the ADR-001 wording is for Marshal to approve
+   with that ADR.
 3. [ ] oob-dev-rf: prototype the pull source block (or ZMQ REQ/REP) against
    a stub pacer; 24 h loopback, zero underruns, null ratio logged (G0.5
    evidence).
@@ -222,5 +223,8 @@ on restarts.
    reachability check when it is LibreSDR (Ethernet). The container-restart
    canary checks enumeration or reachability for the chosen SDR. The choice
    is made at the G0.5 bench (Marshal's direction, 2026-11-23).
-7. [ ] Docs: the same-commit rule applies. This ADR, the redrawn diagrams,
-   and the mdBook architecture chapter land together.
+7. [x] Docs: the same-commit rule applies. This ADR, the redrawn diagrams,
+   and the mdBook architecture chapter land together. This ADR merged ahead
+   of the other two; the diagrams and the
+   [architecture chapter](architecture/runtime-architecture.md) landed
+   together in #38.

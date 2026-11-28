@@ -53,34 +53,49 @@ that slow the work.
 
 ## 2. Architecture
 
-```javascript
+```text
 ┌────────────────────────────────────────────────────────────┐
 │ Browser (bench laptop / tablet / wallboard)                │
 │   SPA — Vite + React + TypeScript, "phosphor" theme        │
 └──────────────┬───────────────────────────────┬─────────────┘
-        REST/JSON│                    WebSocket │ (live telemetry)
-               ▼ ▼
-┌──────────────────────────────────────────┐
-│ oob-dac admin API (axum)                 │  ← the ONLY backend
-│  • WireLink verbs → REST resources       │
-│  • WS channels: telemetry, experiments,  │
-│    logs, alarms                          │
-│  • OpenAPI (utoipa) — self-documenting   │
-│  • config store: validate on save,       │
-│    revisions + rollback, journal         │
-└───┬──────────────────────┬───────────────┘
-    ▼                      ▼
- sqlite (one file,      msg/oob-mux/cdl/
- F6-5): unit DB,        playout engines
- config, templates,     + capture rig adapters
- journal (box types:
- upstream catalog)
+     REST/JSON │                     WebSocket │ (live telemetry)
+               ▼                               ▼
+┌────────────────────────────────────────────────────────────┐
+│ PROCESS oob-dac, the control-plane daemon                  │
+│                                                            │
+│ admin API (axum)                        ← the ONLY backend │
+│  • WireLink verbs → REST resources                         │
+│  • WS channels: telemetry, experiments, logs, alarms       │
+│  • OpenAPI (utoipa) — self-documenting                     │
+│  • config store: validate on save, revisions + rollback,   │
+│    journal                                                 │
+│ command layer + policy layer: every operation enters here  │
+│                                                            │
+│ linked libraries: oob-msg, oob-cdl, oob-guide, oob-mux     │
+└──────────────┬───────────────────────────────┬─────────────┘
+               │                               │ controls, through
+               ▼                               ▼ the command layer
+┌────────────────────────────┐  ┌────────────────────────────┐
+│ sqlite (one file, F6-5):   │  │ PROCESS oob-playout        │
+│ unit DB, config,           │  │ separate supervisor        │
+│ templates, journal         │  │ ffmpeg/tsp jobs            │
+│ (box types: upstream       │  │ host-network container     │
+│ catalog)                   │  │                            │
+└────────────────────────────┘  └────────────────────────────┘
 ```
 
+- **Processes (ADR-002 decisions 1 and 5).** `oob-msg`, `oob-cdl`,
+  `oob-guide` and `oob-mux` are libraries linked into `oob-dac`, not
+  services. `oob-playout` is a separate supervisor process that `oob-dac`
+  controls. The OOB flowgraph, which pulls packets from `oob-mux`, is
+  outside this picture; the
+  [runtime architecture](architecture/runtime-architecture.md) shows the
+  whole system. The capture-rig adapters that feed the Console's telemetry
+  are not placed by ADR-002.
 - **No Console-side database.** State lives in oob-dac's sqlite file
   (unit DB, configuration, templates, journal — ADR-003; box-type
-  profiles are read from the upstream catalog) and
-  the engines. Restarting the Console loses nothing.
+  profiles are read from the upstream catalog). Restarting the Console
+  loses nothing.
 - **AuthN/Z:** lab-scale. Owner account (full) + read-only "museum mode"
   guest (for demos and visitors). Token-based; the whole thing binds to
   the lab LAN / WireGuard only — never internet-exposed, matching the
@@ -306,9 +321,9 @@ the substitute grid. This section is its control room.*
   default), EMM provider-ID config (0x0000/0x0001 — with the
   re-hunt warning from §3.1 shown inline), level target and meter log
   (the F4-1 measurement results live here permanently).
-- **Radio health:** HackRF/Pluto status, flowgraph start/stop, loopback
-  BER test runner and history, drift watch (GPSDO escalation flag if
-  d 02 ever shows drift).
+- **Radio health:** status of the chosen OOB SDR (supported set),
+  flowgraph start/stop, loopback BER test runner and history, drift watch
+  (GPSDO escalation flag if d 02 ever shows drift).
 - **Bandwidth budget:** the ~1000 Kbps insertion shaper as traffic
   classes C0 system … C5 lab (F6-3, ADR-002) — live per-class rate bars
   against each class's floor and cap. Floors and caps are operator

@@ -379,11 +379,17 @@ Pinned where it matters, FOSS where possible, everything scriptable.
 | --- | --- | --- |
 | git + git-crypt | Versioning + secrets tier | Dumps, keys, and box-identifying material never in plaintext (standing rule) |
 | pre-commit | Local gates | fmt, lint, YAML schema validation |
-| Containerized CI on the lab host | Continuous verification | cargo test/clippy/fmt, pnpm build, schema validation, lineup-consistency CI, OpenAPI drift check; **nightly hardware canary** post-M1 (reboot box → `E 00` → scrape d 02/d 15) — the regression tripwire behind gate rule 8 |
+| GitHub Actions on GitHub-hosted runners | Every PR check (r6 F6-8) | cargo test/clippy/fmt, pnpm build, schema validation, lineup-consistency CI, OpenAPI drift check; each job joins CI as the code it checks lands |
+| Self-hosted lab runner | Jobs that need the box, the SDR, the capture rig or the git-crypt key (r6 F6-8) | **Nightly hardware canary** post-M1 (reboot box → `E 00` → scrape d 02/d 15) — the regression tripwire behind gate rule 8. Takes only `schedule` and `workflow_dispatch` jobs from `main`, never `pull_request`; isolated lab VLAN; TX safety interlock (level cap in config, dummy-load path verified before keying) |
 | ADR + adversarial-review docs | Decision/risk record | The r-series format is the major-gate review format (rule 4) |
 | Claude Code subagents (`.claude/agents/`) | Role agents at work | One launcher per role; the orchestrating session hands each AGENTS.md §14 step to its role; PR review is oob-qa (bugs) + oob-architect (drift) |
 | Agent command guard (`ops/agent-guard.py`) | Blocks agent merge/approve/admin/token commands | Wired per tool by committed hook files (`.claude/settings.json`, `.cursor/`, `.gemini/`, `.codex/`, `.github/hooks/`) and, for Kimi Code, `ops/install-agent-guards.py`; CI job `agent-guard` runs its self-test and `ops/check-agent-hooks.py`, which runs every tool's hook (in the checkout and on the git-fallback path) and fails if one is disabled, mis-wired, or stops blocking (AGENTS.md §14) |
 | Pandoc + **mdBook (required)** | Doc exports + the doc site | mdBook builds `docs/` into the human-readable doc site on every CI run — broken links fail the build (see §8); `docs/protocol/` stays Markdown-first |
+
+CI is hybrid because the repository is public: a self-hosted runner that
+took `pull_request` jobs would run arbitrary code on a host wired to an RF
+transmitter (r6 F6-8). The matching repository setting, "require approval
+for workflows from outside collaborators", is an owner action (§7).
 
 ### 6.6 Later-phase additions
 
@@ -409,12 +415,10 @@ adversarial reviews r3 (×11), r4 (×8), r5 (×14) — all accepted, deltas
 folded; r6 (×16) — all accepted, F6-4 amended via ADR-003; ADR-002 and
 ADR-003 accepted. Still open (Marshal's manual actions): ADR-001
 approval (rev 8), repository setting "require approval for workflows
-from outside collaborators" (r6 F6-8),
-branch protection (AGENTS.md §6.6), the `gh` `project` scope so oob-pm
-can build the Projects board + labels (`.github/agents/README.md` spec,
-AGENTS.md §14), and adding the F5-10 CI jobs `mdbook (link check)`,
-`docs facts` and `openapi drift` to the `main` ruleset's required checks
-once they have reported green (AGENTS.md §6.6).*
+from outside collaborators" (r6 F6-8), and adding `agent-guard` and the
+F5-10 CI jobs `mdbook (link check)`, `docs facts` and `openapi drift` to
+the `main` ruleset's required checks (the ruleset itself is in place;
+AGENTS.md §6.6).*
 
 **Release tags (r5 F5-13):** tags use the collision-safe format
 `rel/<carrier>` — hunt-table carriers in the box's d 02 scroll order:

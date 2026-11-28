@@ -39,6 +39,13 @@
   failure requires *both* no working ACP *and* the O3 routes failing),
   and the M3 milestone row aligned to the SEM-ACP reality (the SEM
   scrambles; playout stays clear). Rev 8 is the approval candidate.
+- **Rev 8 amendment (2026-11-28, issue #38; for Marshal to approve with
+  this ADR):** two passages brought into line with decisions Marshal has
+  accepted since, adding none. §4 names `oob-mux` inside `oob-dac`, no
+  longer tsduck, as the mux (ADR-002, accepted 2026-11-22). §9 states that
+  the repository and CI are on GitHub (r6 F6-8, accepted 2026-11-22). A
+  follow-up the same day does the same for the §1 null-stuffing note and the
+  §3 Option A sentence (ADR-002; r6 F6-2).
 
 ---
 
@@ -73,7 +80,9 @@ DAC/RADD/DLS ───────────────────┴──�
 **Physical layer (SCTE 55-1, per box spec):** QPSK at **75.250 / 72.75 /
 104.2 MHz** (DAC manual: OOB 71–129 MHz), 1.5 MHz occupied, −10 to +5 dBmV,
 2.048 Mbps aggregate (1.024 Msym/s). Streams are asynchronous, no PCRs,
-null-stuffed by the modulator; DAC OOB insertion bandwidth typically ~1000 Kbps.
+null-stuffed by the modulator (the original OM; in Oob the nulls come from
+`oob-mux`'s pacer, ADR-002); DAC OOB insertion bandwidth typically
+~1000 Kbps.
 **Upstream:** unscheduled contention on multiple frequencies (1×3.2 MHz or
 3×192 kHz, 5–42 MHz); DCT2000 has **integrated STARVUE II** standard; STARFONE
 II phone return optional (headend modem banks; per-terminal phone parameters —
@@ -125,9 +134,10 @@ bootcode-control messages, and the DLS stream-builder role.
 
 ### Option A — SDR-generated OOB carrier (SELECTED)
 
-oob-dac emits the OOB TS → GNU Radio QPSK (1.024 Msym/s, per SCTE 55-1) → SDR
-TX → BPF + attenuator → combiner. Same SDR later demods STARVUE II upstream
-and sniffs box responses for the discovery loop.
+The GNU Radio flowgraph pulls the OOB TS from oob-dac (ADR-002) → QPSK
+(1.024 Msym/s, per SCTE 55-1) → SDR TX → BPF + attenuator → combiner. Same
+SDR later demods STARVUE II upstream and sniffs box responses for the
+discovery loop.
 
 ### Option B — Surplus OM-2000 (opportunistic conformance reference)
 
@@ -154,11 +164,14 @@ falls in our lap cheaply it becomes a bonus reference instrument, nothing more.
 Build **Oob** (`oob-dac`), a Rust software DAC implementing the documented
 DAC/RADD/DLS/NC roles end-to-end: connect/configure/time, virtual channel map,
 Fixed-mode authorization, CDL carousel, guide (local-EPG-server equivalent),
-EAS, polling — muxed by tsduck (asynchronous, null-stuffed), QPSK via GNU
+EAS, polling — muxed by `oob-mux`, a Rust library inside the `oob-dac`
+daemon (asynchronous; the GNU Radio flowgraph is the clock master and pulls
+packets, and the mux's pacer null-fills — ADR-002), QPSK via GNU
 Radio, SDR-transmitted at the fleet's carrier frequency into a closed coax
-plant. In-band: Annex B 64/256-QAM playout; **one lineup as single source of
-truth** (in oob-dac's store at runtime, seeded from `lineup.yaml` —
-ADR-003). Return path: STARVUE II upstream demod (M6); STARFONE modem-bank
+plant. tsduck is bench scaffolding and an independent check of the stream in
+CI, not the production mux (ADR-002 Option C, r6 F6-15). In-band: Annex B
+64/256-QAM playout; **one lineup as single source of truth** (in oob-dac's
+store at runtime, seeded from `lineup.yaml` — ADR-003). Return path: STARVUE II upstream demod (M6); STARFONE modem-bank
 emulation via the mgetty NAS (M5, stretch). Admin API adopts the WireLink
 600/700 verbs and codes (660/662/663/664/666/680/684/685/688/694/720–726/
 760/770/794).
@@ -288,6 +301,10 @@ M2 = visibly working fleet. M3 + M4 = full parity per the agreed definition.
   configuration in oob-dac's store with revisions, journal and backup;
   secrets per §8; upstream discovery-lab evidence lands as commits
   (message hash → box response → verdict).
+- **Code hosting (r6 F6-8):** the repository and its CI are on GitHub, not
+  Gitea: GitHub-hosted Actions runners run the pull-request checks, and the
+  hardware canary below needs a separate lab runner that takes only
+  `schedule` and `workflow_dispatch` jobs from `main`, never `pull_request`.
 - **CI/observability:** nightly canary reboot → `AUTH` on the clear tier via
   diagnostics scrape on the instrumented DCT2500; OOB lock + TS bitrate into
   VictoriaMetrics; Zabbix on carrier loss; lineup-consistency check;

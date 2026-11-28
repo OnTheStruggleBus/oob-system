@@ -258,7 +258,8 @@ carry IPPV purchase uploads.
 
 ### 3.1 Tier P1 — Scheduled PPV / call-ahead (CAPPV) — *no return path needed*
 
-- `oob-dac` gains a **program database** (sqlite, derived state per F5-12)
+- `oob-dac` gains a **program database** (in its one sqlite file; precious
+  state under r6 F6-5, which amends F5-12)
   implementing the §2.1 record: service (Program Provision = Externally
   Supplied, BSG service handle auto-issued ≥32768), programs (epoch fields,
   cost-in-units, antitaping flags), and per-business-system program handles.

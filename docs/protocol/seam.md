@@ -212,4 +212,4 @@ seam_pull  --duration 24h    --log-every 5m   # then the clock master
 
 `seam_pull` prints `RESULT: PASS` and exits 0 only with zero underruns and
 no continuity or sync break. Closed plant only when the real block drives
-the HackRF (AGENTS.md §7): dummy load or terminated loopback RX.
+the OOB SDR (AGENTS.md §7): dummy load or terminated loopback RX.

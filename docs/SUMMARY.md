@@ -34,6 +34,7 @@
   - [oob-dac-config](architecture/oob-dac-config.md)
   - [oob-dac-policy](architecture/oob-dac-policy.md)
   - [oob-dac-store](architecture/oob-dac-store.md)
+  - [runtime-architecture](architecture/runtime-architecture.md)
 - [Runbook](runbook/README.md)
   - [2026-11-22-docs-build-scaffold](runbook/2026-11-22-docs-build-scaffold.md)
   - [2026-11-28-oob-tx-pull-source](runbook/2026-11-28-oob-tx-pull-source.md)
