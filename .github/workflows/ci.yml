@@ -53,6 +53,34 @@ jobs:
       - name: doctests (nextest skips these)
         run: cargo test --doc --locked
 
+  # #36 / r6 F6-2: the flowgraph's seam pull block, box-free and
+  # GNU-Radio-free. stdlib unittest (protocol, timeout/absence/stale-seq,
+  # .grc <-> runner consistency), then a short loopback of the block's
+  # puller against the real Rust endpoint over the stub pacer: zero
+  # underruns, zero carrier gaps. The 24 h run is a bench step, not CI.
+  # Python 3.12 is the runner's python3 (AGENTS.md §10 pin).
+  flowgraphs:
+    name: flowgraphs (python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install && rustc --version
+      - name: build the seam endpoint example
+        run: cargo build --release --locked -p oob-mux --example seam_serve
+      - name: unit tests (incl. a 10 s loopback against seam_serve)
+        env:
+          OOB_SEAM_SERVE: ${{ github.workspace }}/target/release/examples/seam_serve
+        run: python3 --version && python3 -m unittest discover -s flowgraphs/tests -v
+      - name: 120 s stub-pacer loopback (zero underruns, zero carrier gaps)
+        run: |
+          ./target/release/examples/seam_serve --socket "$RUNNER_TEMP/seam.sock" \
+              --fill 0.4 --log-every 30s --duration 135s &
+          for _ in $(seq 50); do [ -S "$RUNNER_TEMP/seam.sock" ] && break; sleep 0.1; done
+          python3 flowgraphs/seam_loopback.py --socket "$RUNNER_TEMP/seam.sock" \
+              --duration 120s --log-every 30s
+          wait
+
   doc:
     name: cargo doc (warnings denied)
     runs-on: ubuntu-latest

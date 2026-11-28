@@ -1,0 +1,4 @@
+seam_serve: socket=/tmp/oob-seam-36grdrill.sock source=stub fill=0.4 max_pull=128 rate_bps=2048000
+oob-mux seam: puller connected
+oob-mux seam: puller disconnected
+      30s FINAL requests=1703 packets=27248 puller_underruns=946 puller_nulls=15136 pacer_nulls=10880 bad_requests=0 connections=1 refused=0 null_ratio=0.6138

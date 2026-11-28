@@ -1,0 +1,7 @@
+seam_loopback: socket=/tmp/oob-seam-36.sock n=16 packet_rate=1361.70/s airtime=11.750ms buffer=17 requests (200ms) reply_timeout=50.0ms
+     300s packets=408800 puller_underruns=25550 puller_nulls=408800 pacer_nulls=0 stale_discarded=0 timeouts=0 absent=25550 dropped=0 connects=0 null_ratio=1.0000 carrier_gaps=0 sink_ticks=25532 sync_losses=0 cc_breaks=0 slow_pulls=0 max_pull_ms=0.6
+     600s packets=817328 puller_underruns=51083 puller_nulls=817328 pacer_nulls=0 stale_discarded=0 timeouts=0 absent=51083 dropped=0 connects=0 null_ratio=1.0000 carrier_gaps=0 sink_ticks=51066 sync_losses=0 cc_breaks=0 slow_pulls=0 max_pull_ms=1.2
+     900s packets=1225872 puller_underruns=76617 puller_nulls=1225872 pacer_nulls=0 stale_discarded=0 timeouts=0 absent=76617 dropped=0 connects=0 null_ratio=1.0000 carrier_gaps=0 sink_ticks=76599 sync_losses=0 cc_breaks=0 slow_pulls=0 max_pull_ms=1.2
+    1074s FINAL packets=1462576 puller_underruns=91411 puller_nulls=1462576 pacer_nulls=0 stale_discarded=0 timeouts=0 absent=91411 dropped=0 connects=0 null_ratio=1.0000 carrier_gaps=0 sink_ticks=91394 sync_losses=0 cc_breaks=0 slow_pulls=0 max_pull_ms=1.2
+RESULT: FAIL (underruns=91411 carrier_gaps=0 sync_losses=0 cc_breaks=0)
+exit=1

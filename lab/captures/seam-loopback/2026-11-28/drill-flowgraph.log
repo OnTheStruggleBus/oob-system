@@ -1,0 +1,15 @@
+qpsk_oob_tx: sink=null freq=104.2MHz symbol_rate=1024000 sps=4 samp_rate=4096000 packet_rate=1361.70/s
+oob_pull_source :info: set_min_output_buffer on block 1 to 54144
+oob_pull_source: start socket=/tmp/oob-seam-36grdrill.sock n=16 reply_timeout_ms=50 buffer_ms=200 stream_rate_bps=2048000
+oob_pull_source:        5s packets=7616 puller_underruns=0 puller_nulls=0 pacer_nulls=3040 stale_discarded=0 timeouts=0 absent=0 dropped=0 connects=1 null_ratio=0.3992
+oob_pull_source:       10s packets=14416 puller_underruns=0 puller_nulls=0 pacer_nulls=5760 stale_discarded=0 timeouts=0 absent=0 dropped=0 connects=1 null_ratio=0.3996
+oob_pull_source:       15s packets=21232 puller_underruns=0 puller_nulls=0 pacer_nulls=8480 stale_discarded=0 timeouts=0 absent=0 dropped=0 connects=1 null_ratio=0.3994
+oob_pull_source:       20s packets=28032 puller_underruns=94 puller_nulls=1504 pacer_nulls=10600 stale_discarded=0 timeouts=0 absent=93 dropped=1 connects=1 null_ratio=0.4318
+oob_pull_source:       25s packets=34848 puller_underruns=520 puller_nulls=8320 pacer_nulls=10600 stale_discarded=0 timeouts=0 absent=519 dropped=1 connects=1 null_ratio=0.5429
+oob_pull_source:       30s packets=41648 puller_underruns=945 puller_nulls=15120 pacer_nulls=10600 stale_discarded=0 timeouts=0 absent=944 dropped=1 connects=1 null_ratio=0.6176
+oob_pull_source:       35s packets=48464 puller_underruns=946 puller_nulls=15136 pacer_nulls=13320 stale_discarded=0 timeouts=0 absent=945 dropped=1 connects=2 null_ratio=0.5872
+oob_pull_source:       40s packets=55280 puller_underruns=946 puller_nulls=15136 pacer_nulls=16040 stale_discarded=0 timeouts=0 absent=945 dropped=1 connects=2 null_ratio=0.5640
+oob_pull_source:       45s packets=62080 puller_underruns=946 puller_nulls=15136 pacer_nulls=18760 stale_discarded=0 timeouts=0 absent=945 dropped=1 connects=2 null_ratio=0.5460
+oob_pull_source:       50s packets=68896 puller_underruns=946 puller_nulls=15136 pacer_nulls=21480 stale_discarded=0 timeouts=0 absent=945 dropped=1 connects=2 null_ratio=0.5315
+oob_pull_source:       50s FINAL packets=68912 puller_underruns=946 puller_nulls=15136 pacer_nulls=21480 stale_discarded=0 timeouts=0 absent=945 dropped=1 connects=2 null_ratio=0.5313
+RESULT: FAIL packets=68912 puller_underruns=946 puller_nulls=15136 pacer_nulls=21480 stale_discarded=0 timeouts=0 absent=945 dropped=1 connects=2 null_ratio=0.5313

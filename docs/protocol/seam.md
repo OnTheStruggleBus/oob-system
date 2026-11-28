@@ -4,8 +4,10 @@ How the GNU Radio flowgraph pulls transport packets from the daemon's pacer.
 Source of truth: `oob_mux::seam` (`cargo doc -p oob-mux`); this page is the
 contract both sides build against. Built by issue #15 to ADR-002 decision 2
 and r6 F6-2 (both accepted 2026-11-22); the transport is Marshal's ruling
-of 2026-11-23 on the #15 design note. The flowgraph side is #36
-(hardware-blocked), which implements the block against this page.
+of 2026-11-23 on the #15 design note. The flowgraph side is #36: the
+block and the flowgraph are described in
+[the OOB TX flowgraph](oob-tx-flowgraph.md); only its 24 h RF run waits
+on the bench hardware.
 
 This is Oob's own protocol between two of its processes, not a box wire
 format, so it has no `documented` / `hypothesized` / `verified` status. One
@@ -197,14 +199,14 @@ is the 24 h step below.
 
 The G0.5 exit needs a **24 h loopback with zero underruns** (F6-2). That
 is not run inside the build task. It is an ops step that pairs with #36,
-which is hardware-blocked: the same 24 h window, on the bench host, with the
+whose software is built and whose RF run waits on the bench hardware: the same 24 h window, on the bench host, with the
 real GNU Radio block pulling from `seam_serve` (or the daemon), logs from
 both sides committed as G0.5 evidence, and the F5-10/F6-2 exit criteria
 checked off by Marshal at the gate. Until then the harness above is the
 short representative run. To run the box-free 24 h variant on any host:
 
 ```text
-seam_serve --duration 24h30m --log-every 5m   # endpoint first
+seam_serve --duration 1470m --log-every 5m    # endpoint first (24 h 30 min; one unit only)
 seam_pull  --duration 24h    --log-every 5m   # then the clock master
 ```
 

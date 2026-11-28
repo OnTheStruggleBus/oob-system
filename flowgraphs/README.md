@@ -1,0 +1,47 @@
+# flowgraphs/
+
+GNU Radio 3.10 flowgraphs, versioned and reviewed like code (AGENTS.md §4,
+§10). Owner: oob-dev-rf. The design record is the mdBook chapter
+[The OOB TX flowgraph](../docs/protocol/oob-tx-flowgraph.md); the seam
+contract it pulls against is [the pull seam](../docs/protocol/seam.md).
+
+| File | What it is |
+| --- | --- |
+| `oob_pull_source.py` | The seam pull block (#36). `SeamPuller` is pure stdlib (protocol v1, timeout/absence/stale-seq behaviour); `oob_pull_source` and `oob_coding_slot` are GR 3.10 Python blocks defined when GNU Radio imports |
+| `qpsk_oob_tx.grc` | The OOB TX flowgraph for GRC: pull source → coding slot (O7 placeholder) → QPSK 1.024 Msym/s → RRC → sink. Ships with only the software dummy load (throttle → null sink) enabled |
+| `run_oob_tx.py` | The same chain as a headless runner with `--sink null\|file\|uhd\|hackrf\|pluto\|osmosdr\|iio`; RF sinks need `--closed-plant` |
+| `seam_loopback.py` | GR-free loopback: `SeamPuller` inside a model of the flowgraph clock (bounded buffer + sink clock); counts underruns and carrier gaps |
+| `grc/*.block.yml` | GRC definitions for the two Oob blocks |
+| `tests/` | stdlib `unittest`: protocol, failure paths, `.grc` ↔ runner consistency |
+
+## Run
+
+```text
+# tests (no GNU Radio needed; set OOB_SEAM_SERVE to also hit the Rust endpoint)
+python3 -m unittest discover -s flowgraphs/tests -v
+
+# endpoint (stub pacer), then the clock master
+cargo run --release -p oob-mux --example seam_serve -- \
+    --socket /tmp/oob-seam.sock --fill 0.4 --log-every 60s
+python3 flowgraphs/seam_loopback.py --socket /tmp/oob-seam.sock --duration 10m
+python3 flowgraphs/run_oob_tx.py   --socket /tmp/oob-seam.sock --duration 600   # needs GR
+
+# GRC: make the Oob blocks visible, then open the flowgraph
+GRC_BLOCKS_PATH=flowgraphs/grc gnuradio-companion flowgraphs/qpsk_oob_tx.grc
+```
+
+GRC writes `qpsk_oob_tx.py` next to the `.grc`; that output is generated
+and git-ignored. `run_oob_tx.py` is the versioned runner.
+
+On macOS, Homebrew's `gnuradio` (3.10.12) works: run the runner with
+Homebrew's Python (`/opt/homebrew/bin/python3.15` at the time of writing),
+which is the one GNU Radio's bindings are built for. Its build has no
+gr-osmosdr or gr-iio, which is why the `.grc` uses the in-tree gr-soapy
+sinks.
+
+## Closed plant (AGENTS.md §7)
+
+RF sinks are disabled in the `.grc` and refused by `run_oob_tx.py` without
+`--closed-plant`. Enable one only with the TX port into a 75 Ω dummy load
+or a terminated loopback RX, the level log committed first. OOB carriers
+sit in the FM broadcast band.
