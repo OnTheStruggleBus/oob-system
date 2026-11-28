@@ -53,34 +53,49 @@ that slow the work.
 
 ## 2. Architecture
 
-```javascript
+```text
 ┌────────────────────────────────────────────────────────────┐
 │ Browser (bench laptop / tablet / wallboard)                │
 │   SPA — Vite + React + TypeScript, "phosphor" theme        │
 └──────────────┬───────────────────────────────┬─────────────┘
-        REST/JSON│                    WebSocket │ (live telemetry)
-               ▼ ▼
-┌──────────────────────────────────────────┐
-│ oob-dac admin API (axum)                 │  ← the ONLY backend
-│  • WireLink verbs → REST resources       │
-│  • WS channels: telemetry, experiments,  │
-│    logs, alarms                          │
-│  • OpenAPI (utoipa) — self-documenting   │
-│  • config store: validate on save,       │
-│    revisions + rollback, journal         │
-└───┬──────────────────────┬───────────────┘
-    ▼                      ▼
- sqlite (one file,      msg/oob-mux/cdl/
- F6-5): unit DB,        playout engines
- config, templates,     + capture rig adapters
- journal (box types:
- upstream catalog)
+     REST/JSON │                     WebSocket │ (live telemetry)
+               ▼                               ▼
+┌────────────────────────────────────────────────────────────┐
+│ PROCESS oob-dac, the control-plane daemon                  │
+│                                                            │
+│ admin API (axum)                        ← the ONLY backend │
+│  • WireLink verbs → REST resources                         │
+│  • WS channels: telemetry, experiments, logs, alarms       │
+│  • OpenAPI (utoipa) — self-documenting                     │
+│  • config store: validate on save, revisions + rollback,   │
+│    journal                                                 │
+│ command layer + policy layer: every operation enters here  │
+│                                                            │
+│ linked libraries: oob-msg, oob-cdl, oob-guide, oob-mux     │
+└──────────────┬───────────────────────────────┬─────────────┘
+               │                               │ controls, through
+               ▼                               ▼ the command layer
+┌────────────────────────────┐  ┌────────────────────────────┐
+│ sqlite (one file, F6-5):   │  │ PROCESS oob-playout        │
+│ unit DB, config,           │  │ separate supervisor        │
+│ templates, journal         │  │ ffmpeg/tsp jobs            │
+│ (box types: upstream       │  │ host-network container     │
+│ catalog)                   │  │                            │
+└────────────────────────────┘  └────────────────────────────┘
 ```
 
+- **Processes (ADR-002 decisions 1 and 5).** `oob-msg`, `oob-cdl`,
+  `oob-guide` and `oob-mux` are libraries linked into `oob-dac`, not
+  services. `oob-playout` is a separate supervisor process that `oob-dac`
+  controls. The OOB flowgraph, which pulls packets from `oob-mux`, is
+  outside this picture; the
+  [runtime architecture](architecture/runtime-architecture.md) shows the
+  whole system. The capture-rig adapters that feed the Console's telemetry
+  are not placed by ADR-002.
 - **No Console-side database.** State lives in oob-dac's sqlite file
   (unit DB, configuration, templates, journal — ADR-003; box-type
-  profiles are read from the upstream catalog) and
-  the engines. Restarting the Console loses nothing.
+  profiles are read from the upstream catalog). Restarting the Console
+  loses nothing.
 - **AuthN/Z:** lab-scale. Owner account (full) + read-only "museum mode"
   guest (for demos and visitors). Token-based; the whole thing binds to
   the lab LAN / WireGuard only — never internet-exposed, matching the

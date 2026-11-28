@@ -929,8 +929,8 @@ shows the same system on the bench.
 ```
 
 - The Console SPA's static files are served from a rootless container too
-  (ADR-002 decision 6). That decision governs the deployment split where the
-  *Deployment* paragraph of §8 differs.
+  (ADR-002 decision 6). The *Deployment* paragraph of §8 states the same
+  split.
 - `oob-playout` is controlled by `oob-dac` through the command layer.
 - `oob-starfone` (stretch) is not placed by ADR-002.
 
@@ -1078,23 +1078,31 @@ checks, Python 3.12 + uv lab glue with pydantic schemas for
 `units.yaml`/`lineup.yaml`, inspectrum/tsduck/Wireshark bench analysis, the
 E1 capture-rig stack (OpenCV+Tesseract, v4l2, picocom/expect), the RE
 workbench (Ghidra m68k, binwalk, capstone, imhex, minipro, 68k BDM,
-sigrok), and containerized CI on the lab host (tests, schema validation,
-lineup CI, OpenAPI drift, nightly hardware canary post-M1). Full tables
+sigrok), and hybrid CI (r6 F6-8): GitHub-hosted runners for every PR check
+(tests, schema validation, lineup CI, OpenAPI drift), and a lab runner for
+the post-M1 nightly hardware canary that takes only `schedule` and
+`workflow_dispatch` jobs from `main`, never `pull_request`. Full tables
 and rationale live in `Project Milestones & Stage Gates — mini-headend.md`
 §6; milestone exits are governed by that document's gate criteria (§6 of
 this plan defers to it).
 
-**Deployment (Marshal's call):** Docker/Podman for the daemons. Clean fit:
-the SEM is network-attached (GigE data + web/SNMP control), and the Pluto
-presents iiod over its USB-network gadget — containers talk TCP, no USB
-passthrough or device-node juggling. Realtime tolerance: OOB is a
-1.024 Msym/s constant-rate stream; the flowgraph (not the daemons) owns
-timing. **Deployment notes (F4-7):** host networking (or macvlan) for the
-playout container so UDP multicast behaves; explicit multicast group/port
-convention in a store row (seeded from `lineup.yaml`); the managed switch (buy list) sits between
-playout host and SEM to keep multicast clean; a container-restart canary
-re-asserts the Pluto/iiod connection (the USB-net gadget's link-local
-addressing must survive restarts).
+**Deployment (Marshal's call; split decided in ADR-002 decision 6, r6
+F6-9):** the Rust daemons and the Console SPA run in rootless Podman
+containers. The OOB flowgraph does not: it runs as a host `systemd`
+service, so the PHY never combines rootless containers, USB passthrough and
+near-realtime GNU Radio scheduling. The radio is the one chosen at the G0.5
+bench from the supported set. A USB-attached radio (HackRF One clone or
+ADALM-Pluto) gets a udev rule; a network-attached LibreSDR gets a
+reachability check in its place. The SEM is network-attached (GigE data +
+web/SNMP control), so playout reaches it over the network. Realtime
+tolerance: OOB is a 1.024 Msym/s constant-rate stream; the flowgraph (not
+the daemons) owns timing. **Deployment notes (r4 F4-7):** host networking
+(or macvlan) for the playout container so UDP multicast behaves; explicit
+multicast group/port convention in a store row (seeded from `lineup.yaml`);
+the managed switch (buy list) sits between playout host and SEM to keep
+multicast clean; a container-restart canary checks that the chosen radio
+enumerates (USB) or is reachable (LibreSDR), and resets a USB radio that
+fails the check (F6-9; ADR-002 action 6; tracked in #37).
 
 **RF architecture (revised by the SEM):**
 
