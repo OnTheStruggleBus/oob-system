@@ -60,13 +60,13 @@ re-frames locally** (right answer — see §4).
 ```javascript
         MASTER HEADEND (Marshal's lab)                      REMOTE HUB
 ┌──────────────────────────────────┐          ┌──────────────────────────┐
-│ oob-dac ── oob-mux ── oob-msg    │          │ hub agent (Docker)       │
+│ oob-dac [ oob-mux, oob-msg ]     │          │ hub agent                │
 │    │           │                 │          │   │                      │
 │    │           │ msg PDUs/TCP    │ WireGuard│   ▼                      │
 │    │           ├────────────────►│◄────────►│ oob-regen ──► flowgraph  │
 │    │           │  (mTLS in WG)   │ tunnel   │      │                   │
 │    │           │                 │          │      ▼ QPSK @ hunt freq  │
-│    │           │ TS/SRT          │          │   HackRF/Pluto           │
+│    │           │ TS/SRT          │          │   OOB SDR (supported set)│
 │ playout ──► SEM│════════════════►│          │      │                   │
 │ (ffmpeg/tsp)   │ (clear + FPK    │          │      ▼                   │
 │                │  scrambled TS)  │          │   combiner ──► tap ──►   │
@@ -77,6 +77,10 @@ re-frames locally** (right answer — see §4).
 │                │                 │          │      STARFONE over VoIP) │
 └──────────────────────────────────┘          └──────────────────────────┘
 ```
+
+At the master, `oob-msg` and `oob-mux` are libraries inside the `oob-dac`
+daemon, shown in brackets, and playout is the separate `oob-playout`
+supervisor (ADR-002 decisions 1 and 5).
 
 The hub is deliberately the *same shape* as the master plant at miniature
 scale: an OOB TX, a QAM source, a combiner, a tap, and discipline about

@@ -203,7 +203,7 @@ scroll order: `rel/75.25` → `rel/104.20` → `rel/72.75` → …
 
 ## Progress (living status)
 
-*Updated **2026-11-28** from the status snapshot of 2026-11-27 in the
+*Updated **2026-11-28** from the status snapshot of 2026-11-28 in the
 Project Overview §9. This section is maintained under the same-commit
 rule: progress lands here in the commit that makes it, and gate rule 9
 means no gate passes with it stale. The authoritative log is the gate
@@ -281,6 +281,8 @@ ADR-002 schedule Marshal ruled on 2026-11-23)
 - A WireLink v3.0 corpus document is ingested on branch
   `docs/wirelink-v3-corpus`, not yet merged; open item O15 is partly
   acquired, with its §4 and §5 still missing.
+- Outside those slices, the runtime diagrams and architecture chapter (#38,
+  PR #89) are merged.
 
 **Next after G0.5**
 
@@ -292,16 +294,15 @@ ADR-002 schedule Marshal ruled on 2026-11-23)
 
 **Awaiting Marshal (manual actions, no agent can do these)**
 
-ADR-001 approval (rev 8) · branch protection (AGENTS.md §6 rule 6) ·
-`gh` `project` scope for the board (oob-pm then builds board + labels) ·
+ADR-001 approval (rev 8) ·
 git-crypt init + key escrow (G1 entry requirement) · buy list purchases ·
 confirmation that the Slice C/D ruling covers #49 · restricted-document
 acquisitions O7, O16 and the rest of O15 (upload pattern) · VOD/PPV §7 and
 billing §7 gate-proposal dispositions · repository setting "require
 approval for workflows from outside collaborators" (r6 F6-8) ·
-add the F5-10 CI jobs `mdbook (link check)`, `docs facts` and
-`openapi drift` to the `main` ruleset's required checks once they have
-reported green (AGENTS.md §6 rule 6).
+add `agent-guard` and the F5-10 CI jobs `mdbook (link check)`,
+`docs facts` and `openapi drift` to the `main` ruleset's required checks
+(the ruleset itself is in place; AGENTS.md §6 rule 6).
 
 ## How we work
 

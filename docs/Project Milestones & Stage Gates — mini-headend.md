@@ -415,12 +415,10 @@ adversarial reviews r3 (×11), r4 (×8), r5 (×14) — all accepted, deltas
 folded; r6 (×16) — all accepted, F6-4 amended via ADR-003; ADR-002 and
 ADR-003 accepted. Still open (Marshal's manual actions): ADR-001
 approval (rev 8), repository setting "require approval for workflows
-from outside collaborators" (r6 F6-8),
-branch protection (AGENTS.md §6.6), the `gh` `project` scope so oob-pm
-can build the Projects board + labels (`.github/agents/README.md` spec,
-AGENTS.md §14), and adding the F5-10 CI jobs `mdbook (link check)`,
-`docs facts` and `openapi drift` to the `main` ruleset's required checks
-once they have reported green (AGENTS.md §6.6).*
+from outside collaborators" (r6 F6-8), and adding `agent-guard` and the
+F5-10 CI jobs `mdbook (link check)`, `docs facts` and `openapi drift` to
+the `main` ruleset's required checks (the ruleset itself is in place;
+AGENTS.md §6.6).*
 
 **Release tags (r5 F5-13):** tags use the collision-safe format
 `rel/<carrier>` — hunt-table carriers in the box's d 02 scroll order:

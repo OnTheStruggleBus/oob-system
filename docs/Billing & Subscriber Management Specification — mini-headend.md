@@ -105,8 +105,9 @@ per terminal, bulk operations with filters, and the Disconnect operation
 family. Restore is the same path in reverse. **This spec's central
 integration rule: billing state changes drive DAC operations through the
 same BSI/admin path a real business system would have used — never
-through a back door into the unit DB** (F5-12: unit DB = derived state;
-oob-dac's API is the only writer).
+through a back door into the unit DB** (r6 F6-5, amending F5-12: what
+billing grants is precious state in oob-dac's one sqlite file; oob-dac's API
+is the only writer).
 
 ### 2.4 What we are *not* reproducing
 

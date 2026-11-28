@@ -321,9 +321,9 @@ the substitute grid. This section is its control room.*
   default), EMM provider-ID config (0x0000/0x0001 — with the
   re-hunt warning from §3.1 shown inline), level target and meter log
   (the F4-1 measurement results live here permanently).
-- **Radio health:** HackRF/Pluto status, flowgraph start/stop, loopback
-  BER test runner and history, drift watch (GPSDO escalation flag if
-  d 02 ever shows drift).
+- **Radio health:** status of the chosen OOB SDR (supported set),
+  flowgraph start/stop, loopback BER test runner and history, drift watch
+  (GPSDO escalation flag if d 02 ever shows drift).
 - **Bandwidth budget:** the ~1000 Kbps insertion shaper as traffic
   classes C0 system … C5 lab (F6-3, ADR-002) — live per-class rate bars
   against each class's floor and cap. Floors and caps are operator

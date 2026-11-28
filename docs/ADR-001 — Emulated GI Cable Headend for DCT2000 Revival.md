@@ -43,7 +43,9 @@
   this ADR):** two passages brought into line with decisions Marshal has
   accepted since, adding none. §4 names `oob-mux` inside `oob-dac`, no
   longer tsduck, as the mux (ADR-002, accepted 2026-11-22). §9 states that
-  the repository and CI are on GitHub (r6 F6-8, accepted 2026-11-22).
+  the repository and CI are on GitHub (r6 F6-8, accepted 2026-11-22). A
+  follow-up the same day does the same for the §1 null-stuffing note and the
+  §3 Option A sentence (ADR-002; r6 F6-2).
 
 ---
 
@@ -78,7 +80,9 @@ DAC/RADD/DLS ───────────────────┴──�
 **Physical layer (SCTE 55-1, per box spec):** QPSK at **75.250 / 72.75 /
 104.2 MHz** (DAC manual: OOB 71–129 MHz), 1.5 MHz occupied, −10 to +5 dBmV,
 2.048 Mbps aggregate (1.024 Msym/s). Streams are asynchronous, no PCRs,
-null-stuffed by the modulator; DAC OOB insertion bandwidth typically ~1000 Kbps.
+null-stuffed by the modulator (the original OM; in Oob the nulls come from
+`oob-mux`'s pacer, ADR-002); DAC OOB insertion bandwidth typically
+~1000 Kbps.
 **Upstream:** unscheduled contention on multiple frequencies (1×3.2 MHz or
 3×192 kHz, 5–42 MHz); DCT2000 has **integrated STARVUE II** standard; STARFONE
 II phone return optional (headend modem banks; per-terminal phone parameters —
@@ -130,9 +134,10 @@ bootcode-control messages, and the DLS stream-builder role.
 
 ### Option A — SDR-generated OOB carrier (SELECTED)
 
-oob-dac emits the OOB TS → GNU Radio QPSK (1.024 Msym/s, per SCTE 55-1) → SDR
-TX → BPF + attenuator → combiner. Same SDR later demods STARVUE II upstream
-and sniffs box responses for the discovery loop.
+The GNU Radio flowgraph pulls the OOB TS from oob-dac (ADR-002) → QPSK
+(1.024 Msym/s, per SCTE 55-1) → SDR TX → BPF + attenuator → combiner. Same
+SDR later demods STARVUE II upstream and sniffs box responses for the
+discovery loop.
 
 ### Option B — Surplus OM-2000 (opportunistic conformance reference)
 

@@ -35,18 +35,20 @@ bridge) is not placed by ADR-002.
 
 Every operation enters `oob-dac` through one internal command layer
 (ADR-002 decision 1, r6 F6-11). Each front door is an adapter over it: REST
-(the Console and the lab tooling), the WireLink-wire listener (bound to
-localhost or the lab VLAN), billing, and the DAC's own timers.
+(the Console and other API clients), the Discovery Lab, the WireLink-wire
+listener (bound to localhost or the lab VLAN), billing, and the DAC's own
+timers.
 
 ```text
-adapters ─► command layer ─► policy check ─► oob-mux scheduler
-            (targeting, lifecycle,           (the command layer is its
-             campaign pacing)                 only producer in the daemon)
+              ┌──────────────── the command layer ────────────────┐
+adapters ───► │ validate, resolve ─► policy check ─► pace, encode │ ───► oob-mux
+              └───────────────────────────────────────────────────┘      scheduler
 ```
 
 Targeting, the status lifecycle, campaign pacing and the safety policy
-therefore exist once. A Discovery Lab injection is ordinary class C5 traffic
-on this path, not a second stream source (ADR-002 decision 7). Detail:
+therefore exist once, and the command layer is the only path into the
+scheduler. A Discovery Lab injection is ordinary class C5 traffic on this
+path, not a second stream source (ADR-002 decision 7). Detail:
 [the command layer](oob-dac-command.md) and
 [the policy layer](oob-dac-policy.md).
 
@@ -61,6 +63,9 @@ process. The design expects boxes to ride out a restart (carrier lock, with a
 long Control Channel Timeout during development); no capture shows that yet.
 
 ### Deployment split
+
+This is the decided split; none of it is built yet (#37 covers the host
+side).
 
 - The flowgraph runs on the host. A USB-attached radio (HackRF One clone,
   ADALM-Pluto) gets a udev rule; a network-attached LibreSDR gets a
@@ -183,6 +188,7 @@ that changes it.
 | --- | --- | --- |
 | `oob-mux` scheduler, packetizer and pacer, class budget, PID plan, PSI assemblers | built (library) | #14, #16, #17 |
 | Pull-seam endpoint and reference puller | built | #15 |
+| Box-free stream verification: golden vectors, property tests, `tsduck analyze` in CI | built | #18 |
 | `oob-dac` store, command layer, policy layer, configuration store | built (library) | #21, #22, #23, #25 |
 | Save-path validators and guardrails; today the configuration store checks unit structure only | not built | #26 |
 | Daemon binary: serves the seam, applies saved configuration to the mux | not built | #29 |
@@ -191,5 +197,8 @@ that changes it.
 | Backup, restore and export | not built | #24 |
 | `oob-msg` message catalog (the crate is empty) | not built | #19 |
 | Flowgraph pull source block and the 24 h loopback | not on `main` | #36 |
+| Flowgraph host `systemd` unit, radio udev rule or reachability check, restart canary; container definitions | not built | #37 (host side) |
+| Pacer control channel and carousel statistics | not built | #49 |
+| E1 capture rig and lab harness | not built | #45 |
 | Seed data and box-type catalog under `ops/` | not built | #30 |
 | `oob-cdl`, `oob-guide`, `oob-playout`, `oob-starfone` crates; Oob Console | not started | — |

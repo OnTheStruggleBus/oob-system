@@ -137,12 +137,15 @@ This is the runtime that ADR-002 decided. Not all of it is built yet; the
 says which parts are.
 
 ```text
-  API clients           Oob Console          lab harness,        billing,
-  (none of them         (browser SPA)        Discovery Lab       WireLink wire
-  feeds the stream           │ REST + WS          │ REST, C5          │
-  directly)                  │                    │                   │
-┌─ Debian 13 host ───────────┼────────────────────┼───────────────────┼───────┐
-│ rootless Podman            ▼                    ▼                   ▼       │
+  API clients         Oob Console    lab harness,    billing,
+  (none of them       (browser SPA)  Discovery Lab   WireLink wire
+  feeds the stream         │ REST + WS     │ API, C5      │
+  directly)                │               │              │
+┌─ Debian 13 host ─────────┼───────────────┼──────────────┼───────────────────┐
+│ rootless Podman          │               │              │   ┌─────────────┐ │
+│                          │               │              │   │ Console SPA │ │
+│                          │               │              │   │ static files│ │
+│                          ▼               ▼              ▼   └─────────────┘ │
 │ ┌─ oob-dac: the one control-plane daemon ─────────────────┐ ┌─────────────┐ │
 │ │ API adapters ─► command layer + policy layer            │ │ oob-playout │ │
 │ │ all state: one sqlite file                              ├►│ supervisor  │ │
@@ -341,7 +344,7 @@ Reviews are part of the process, not an obstacle course: every round so
 far has ended with "the approach survives; here are deltas," and the deltas
 get folded in at the next revision.
 
-## 9. Status snapshot (2026-11-27; base 2026-11-22, post-dispositions)
+## 9. Status snapshot (2026-11-28; base 2026-11-22, post-dispositions)
 
 - **Progress since 2026-11-22 (status only; gate states are unchanged —
   G0 PASS, G0.5 open):** Slices C and D are under way on the ADR-002
@@ -350,7 +353,8 @@ get folded in at the next revision.
   #23 (PR #57), #18 (PR #60), the policy-layer fixes #59 (PR #64) and
   #25, the runtime configuration store (PR #87). None has passed a gate.
   The Slice C/D issue-by-issue tracking is in the Milestones & Stage Gates
-  doc §4.1.
+  doc §4.1. Outside those slices, #38 (the runtime diagrams and the
+  architecture chapter, PR #89) was merged on 2026-11-28.
 - **Follow-ups opened (Backlog):** #53 (replace the linear scheduler
   candidate scan with a heap or index if queue depth grows; deferred until
   a bench trigger fires), #54 (WireLink vocabulary cross-check page against
@@ -367,9 +371,10 @@ get folded in at the next revision.
   the Slice C/D ruling covers it (Milestones & Stage Gates §4.1).
 - Documentation base: **done** (M0). Two manuals mined in full (DAC 6000
   V3.1, SEM V8 7.1.x), DCT2000 Installation Manual in hand and folded in.
-- Tech stack: **decided** — Rust workspace, Docker deployment, GNU Radio
-  PHY, ffmpeg/tsp playout, SEM for QAM + encryption. Development tool
-  stack (build, discovery, capture, RE, CI) documented in the
+- Tech stack: **decided** — Rust workspace, GNU Radio PHY, ffmpeg/tsp
+  playout, SEM for QAM + encryption; rootless Podman for the daemons and
+  Console, the PHY flowgraph as a host `systemd` service (ADR-002).
+  Development tool stack (build, discovery, capture, RE, CI) documented in the
   Milestones & Stage Gates doc §6.
 - Process: **stage gates adopted** — every milestone G0–G6 now has entry
   criteria, exit criteria, an evidence-pack requirement, and a review
@@ -395,10 +400,9 @@ get folded in at the next revision.
   box-identifying data. One sqlite file is the installation, with
   one-click backup/restore (F6-5, amending F5-12). Contract drift swept
   and `docs/facts.yaml` added (F6-13).
-- Awaiting (Marshal's manual actions): ADR-001 approval (rev 8); branch
-  protection (AGENTS.md §6 checklist); the `gh` `project` scope so oob-pm
-  can build the Projects board + labels (`.github/agents/README.md` spec,
-  AGENTS.md §14); git-crypt init before G1 (F5-11) —
+- Awaiting (Marshal's manual actions): ADR-001 approval (rev 8); adding
+  `agent-guard` to the `main` ruleset's required checks (the ruleset itself
+  is in place; AGENTS.md §6 rule 6); git-crypt init before G1 (F5-11) —
   needs Marshal's key escrow; the buy list (OOB TX from the supported set,
   primary chosen at the G0.5 bench; RF chain, capture rig, flash tooling, sundries — see the Hardware
   Acquisition List).

@@ -180,8 +180,8 @@ Marshal) converts several §1 unknowns into engineering inputs:
   our acquisition test harness — no headend needed to point a box at our SDR.
 - **RF targets for the F3-7 chain** (Appendix A): data carrier QPSK, 1.5 MHz
   bandwidth, **level window −10…+5 dBmV** at the box input; tuner passes
-  54–860 MHz. Aim ≈0 dBmV at the tap — comfortably inside HackRF + filter +
-  small-PA territory.
+  54–860 MHz. Aim ≈0 dBmV at the tap through the SDR, filter
+  and small-PA chain; the F4-1 level log meters it at the G0.5 bench.
 - **Official E-code table** (B-5/B-6) confirms the W1/W6 message set:
   `E 01 NOT CONNECTED` = "did not receive a connect message" (remedy:
   restore OOB + send connect); `E 09 BATTERY` = NVRAM lost/uninitialized →
@@ -907,7 +907,7 @@ shows the same system on the bench.
 
 ```text
  API clients       Oob Console (browser SPA)      lab/harness
-                              │ REST + WS              │ REST, class C5
+                              │ REST + WS              │ API, class C5
                               ▼                        ▼
  rootless     ┌──────────────────────────────────────────────┐   ┌─────────────────┐
  Podman       │ PROCESS oob-dac, the control-plane daemon    │   │ PROCESS         │
@@ -916,9 +916,9 @@ shows the same system on the bench.
               │   crates/oob-msg    linked library           │   │ ffmpeg/tsp jobs │
               │   crates/oob-cdl    linked library           │   │ host network    │
               │   crates/oob-guide  linked library           │   └─────────────────┘
-              │   crates/oob-mux    linked library:          │
-              │     scheduler ► packetizer ► pacer ► seam    │
-              └──────────────────────▲───────────────────────┘
+              │   crates/oob-mux    linked library:          │   ┌─────────────────┐
+              │     scheduler ► packetizer ► pacer ► seam    │   │ SPA static files│
+              └──────────────────────▲───────────────────────┘   └─────────────────┘
  ════════════════════════════════════╪═══ the one data-plane boundary: the pull seam
  host systemd ┌──────────────────────┴───────────────────────┐
  service      │ PROCESS GNU Radio flowgraph (flowgraphs/)    │
@@ -1109,12 +1109,12 @@ fails the check (F6-9; ADR-002 action 6; tracked in #37).
 ```javascript
                 ┌──────────────┐   UDP/GigE   ┌─────────────┐
 playout host ──►│ ffmpeg/tsp   │─────────────►│ SEM V8      │── QAM (Annex B,
-(Docker)        └──────────────┘              │ 8×mod, 4×up │   STD/HRC plan)
+(Podman)        └──────────────┘              │ 8×mod, 4×up │   STD/HRC plan)
                                               │ ACP: FPK    │──┐
                 ┌──────────────┐  104.2-class │ DES or CSA  │  │
-OOB flowgraph ─►│ HackRF One   │── filter ────┴─────────────┘  ▼
+OOB flowgraph ─►│ OOB SDR      │── filter ────┴─────────────┘  ▼
                 └──────────────┘                    combiner ──► tap ──► plant
-  (Pluto = spare/second-carrier TX, F4-1)                     (dummy load
+  (supported set; primary at G0.5)                            (dummy load
                                                                first, F3-7)
 ```
 
