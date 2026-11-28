@@ -45,11 +45,18 @@ adapters ───► │ validate, resolve ─► policy check ─► pace, enc
               └───────────────────────────────────────────────────┘      scheduler
 ```
 
+A command that sends no message, such as a configuration save or a cancel,
+goes from the policy check to its handler.
+
 Targeting, the status lifecycle, campaign pacing and the safety policy
 therefore exist once, and the command layer is the only path into the
 scheduler. A Discovery Lab injection is ordinary class C5 traffic on this
-path, not a second stream source (ADR-002 decision 7). Detail:
-[the command layer](oob-dac-command.md) and
+path, not a second stream source (ADR-002 decision 7). How the Discovery
+Lab's door is reached is left to the issue that builds it.
+
+The policy layer still tells the doors apart: it accepts a destructive
+operation only from the owner, through REST or the Discovery Lab, with a
+confirmation token. Detail: [the command layer](oob-dac-command.md) and
 [the policy layer](oob-dac-policy.md).
 
 ### One failure domain
@@ -197,7 +204,8 @@ that changes it.
 | Backup, restore and export | not built | #24 |
 | `oob-msg` message catalog (the crate is empty) | not built | #19 |
 | Flowgraph pull source block and the 24 h loopback | not on `main` | #36 |
-| Flowgraph host `systemd` unit, radio udev rule or reachability check, restart canary; container definitions | not built | #37 (host side) |
+| Flowgraph host `systemd` unit, radio udev rule or reachability check, restart canary | not built | #37 |
+| Container build and run files for the daemons and Console | not built | — |
 | Pacer control channel and carousel statistics | not built | #49 |
 | E1 capture rig and lab harness | not built | #45 |
 | Seed data and box-type catalog under `ops/` | not built | #30 |
