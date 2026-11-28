@@ -39,6 +39,11 @@
   failure requires *both* no working ACP *and* the O3 routes failing),
   and the M3 milestone row aligned to the SEM-ACP reality (the SEM
   scrambles; playout stays clear). Rev 8 is the approval candidate.
+- **Rev 8 amendment (2026-11-28, issue #38; for Marshal to approve with
+  this ADR):** two passages brought into line with decisions Marshal has
+  accepted since, adding none. §4 names `oob-mux` inside `oob-dac`, no
+  longer tsduck, as the mux (ADR-002, accepted 2026-11-22). §9 states that
+  the repository and CI are on GitHub (r6 F6-8, accepted 2026-11-22).
 
 ---
 
@@ -154,11 +159,14 @@ falls in our lap cheaply it becomes a bonus reference instrument, nothing more.
 Build **Oob** (`oob-dac`), a Rust software DAC implementing the documented
 DAC/RADD/DLS/NC roles end-to-end: connect/configure/time, virtual channel map,
 Fixed-mode authorization, CDL carousel, guide (local-EPG-server equivalent),
-EAS, polling — muxed by tsduck (asynchronous, null-stuffed), QPSK via GNU
+EAS, polling — muxed by `oob-mux`, a Rust library inside the `oob-dac`
+daemon (asynchronous; the GNU Radio flowgraph is the clock master and pulls
+packets, and the mux's pacer null-fills — ADR-002), QPSK via GNU
 Radio, SDR-transmitted at the fleet's carrier frequency into a closed coax
-plant. In-band: Annex B 64/256-QAM playout; **one lineup as single source of
-truth** (in oob-dac's store at runtime, seeded from `lineup.yaml` —
-ADR-003). Return path: STARVUE II upstream demod (M6); STARFONE modem-bank
+plant. tsduck is bench scaffolding and an independent check of the stream in
+CI, not the production mux (ADR-002 Option C, r6 F6-15). In-band: Annex B
+64/256-QAM playout; **one lineup as single source of truth** (in oob-dac's
+store at runtime, seeded from `lineup.yaml` — ADR-003). Return path: STARVUE II upstream demod (M6); STARFONE modem-bank
 emulation via the mgetty NAS (M5, stretch). Admin API adopts the WireLink
 600/700 verbs and codes (660/662/663/664/666/680/684/685/688/694/720–726/
 760/770/794).
@@ -288,6 +296,10 @@ M2 = visibly working fleet. M3 + M4 = full parity per the agreed definition.
   configuration in oob-dac's store with revisions, journal and backup;
   secrets per §8; upstream discovery-lab evidence lands as commits
   (message hash → box response → verdict).
+- **Code hosting (r6 F6-8):** the repository and its CI are on GitHub, not
+  Gitea: GitHub-hosted Actions runners run the pull-request checks, and the
+  hardware canary below needs a separate lab runner that takes only
+  `schedule` and `workflow_dispatch` jobs from `main`, never `pull_request`.
 - **CI/observability:** nightly canary reboot → `AUTH` on the clear tier via
   diagnostics scrape on the instrumented DCT2500; OOB lock + TS bitrate into
   VictoriaMetrics; Zabbix on carrier loss; lineup-consistency check;

@@ -896,17 +896,57 @@ The platform matrix now has four rows: **DCT2000 (68k) · DCT2500
 
 ## 5. Repository and harness design
 
-```javascript
+### Runtime topology: which code runs where (ADR-002)
+
+Crates are not processes. This is the decided mapping from the repository to
+the running system; the
+[architecture chapter](architecture/runtime-architecture.md) explains it and
+says what is built so far, and the Overview's
+[lab topology](mini-headend%20Project%20Overview%20—%20Faithful%20Lab%20Reproduction.md#4-lab-topology)
+shows the same system on the bench.
+
+```text
+ API clients       Oob Console (browser SPA)      lab/harness
+                              │ REST + WS              │ REST, class C5
+                              ▼                        ▼
+ rootless     ┌──────────────────────────────────────────────┐   ┌─────────────────┐
+ Podman       │ PROCESS oob-dac, the control-plane daemon    │   │ PROCESS         │
+              │   crates/oob-dac    API adapters, command    │   │ oob-playout     │
+              │                     and policy layers, store ├──►│ supervisor      │
+              │   crates/oob-msg    linked library           │   │ ffmpeg/tsp jobs │
+              │   crates/oob-cdl    linked library           │   │ host network    │
+              │   crates/oob-guide  linked library           │   └─────────────────┘
+              │   crates/oob-mux    linked library:          │
+              │     scheduler ► packetizer ► pacer ► seam    │
+              └──────────────────────▲───────────────────────┘
+ ════════════════════════════════════╪═══ the one data-plane boundary: the pull seam
+ host systemd ┌──────────────────────┴───────────────────────┐
+ service      │ PROCESS GNU Radio flowgraph (flowgraphs/)    │
+              │   clock master: pulls n packets from pacer   │
+              └──────────────────────┬───────────────────────┘
+                                     ▼
+              OOB SDR: HackRF One clone or ADALM-Pluto (USB), LibreSDR (Ethernet)
+```
+
+- The Console SPA's static files are served from a rootless container too
+  (ADR-002 decision 6). That decision governs the deployment split where the
+  *Deployment* paragraph of §8 differs.
+- `oob-playout` is controlled by `oob-dac` through the command layer.
+- `oob-starfone` (stretch) is not placed by ADR-002.
+
+### Repository tree
+
+```text
 mini-headend/            # the Oob workspace
 ├── crates/
-│   ├── oob-dac/         # daemon: unit DB, entitlements, scheduler, schedule DB (W4 amendment), admin API (WireLink verbs)
-│   ├── oob-mux/         # TS writer, PSI/SI assemblers, PID plan, insertion-bandwidth shaper, software DES/CSA path (proposed placement; backlog, W5 note)
-│   ├── oob-msg/         # GI message layer: templates + discovered wire formats (the O4 protocol doc, as code)
-│   ├── oob-cdl/         # DLS: .obj/.dat loader, carousel builder, EMM download-control
+│   ├── oob-dac/         # DAEMON: unit DB, entitlements, scheduler, schedule DB (W4 amendment), admin API (WireLink verbs)
+│   ├── oob-mux/         # library in oob-dac: TS writer, PSI/SI assemblers, PID plan, insertion-bandwidth shaper, pull-seam endpoint, software DES/CSA path (proposed placement; backlog, W5 note)
+│   ├── oob-msg/         # library in oob-dac: GI message layer: templates + discovered wire formats (the O4 protocol doc, as code)
+│   ├── oob-cdl/         # library in oob-dac: DLS .obj/.dat loader, carousel builder, EMM download-control
 │   ├── oob-starfone/    # modem-bank bridge to mgetty NAS (stretch)
-│   ├── oob-playout/     # clear-tier playout → SEM GigE now, driven from the schedule DB (W4 amendment)
-│   └── oob-guide/       # VueGuide+: listings synthesizer + guide feed + R12 fallback grid (W8)
-├── flowgraphs/          # GNU Radio: qpsk_oob_tx.grc, starvue_rx.grc
+│   ├── oob-playout/     # SUPERVISOR PROCESS: clear-tier playout → SEM GigE now, driven from the schedule DB (W4 amendment)
+│   └── oob-guide/       # library in oob-dac: VueGuide+ listings synthesizer + guide feed + R12 fallback grid (W8)
+├── flowgraphs/          # GNU Radio (host systemd service): qpsk_oob_tx.grc, starvue_rx.grc
 ├── lab/
 │   ├── harness/         # message-lab runner: inject → capture box state → log
 │   └── captures/        # sniffed upstream, diagnostic scrapes (git-crypt tier)

@@ -104,8 +104,10 @@ systems. (This supersedes the ArchaiTel Digital Cable placeholder skin.)
 | **EPG inserter + TV Guide Interactive (i-Guide)** | Resident guide app fed listings over OOB | W8 / **VueGuide+**: donor app re-served over our own download system + synthesized listings feed |
 | **DAC operator terminals + WireLink interface** | Day-to-day operations: units, messages, lineups, downloads | **Oob Console** — web front-end over the WireLink-verb API (see Console spec) |
 
-Everything not marked "period hardware" is software we write, deployed as
-Docker/Podman containers on a Debian 13 host. The one deliberate hardware
+Everything not marked "period hardware" is software we write, deployed on a
+Debian 13 host: the Rust daemons and the Console in rootless Podman
+containers, the PHY flowgraph as a host `systemd` service (ADR-002
+decision 6, [§4](#4-lab-topology)). The one deliberate hardware
 exception — the SEM — collapsed our two largest risks (QAM modulation and
 MediaCipher FPK encryption) into a single period-correct appliance that was
 already in the estate.
@@ -130,28 +132,61 @@ only (ADR-003).
 
 ## 4. Lab topology
 
-```javascript
-┌─────────────────────────────────────────────────────────────────┐
-│  Debian 13 host (Docker/Podman)                                 │
-│                                                                 │
-│  oob-dac ── oob-mux ── oob-msg ── oob-cdl ── oob-playout        │
-│     │            │                        │                     │
-│     │            ▼                        ▼ UDP/GigE            │
-│     │      GNU Radio flowgraph     ┌──────────────┐             │
-│     │            │                 │ SEM V8 (ACP) │             │
-│     │            ▼                 │ FPK: DES/CSA │             │
-│     │      OOB SDR (set)           └──────┬───────┘             │
-│     │            │ QPSK ~104 MHz          │ QAM Annex B         │
-│     └────────────┼────────────────────────┼─────────────────────┘
-│                  ▼                        ▼                     │
-│               combiner ──► directional tap ──► plant            │
-│                              (dummy load first)                 │
-│                                                                 │
-│  Capture rig: camera→OCR (front panel), capture card (diag      │
-│  screens), RS-232 scrape (DCT2500) — the discovery feedback     │
-│  loop's eyes.                                                   │
-└─────────────────────────────────────────────────────────────────┘
+This is the runtime that ADR-002 decided. Not all of it is built yet; the
+[architecture chapter](architecture/runtime-architecture.md#built-and-not-yet-built)
+says which parts are.
+
+```text
+  API clients           Oob Console          lab harness,        billing,
+  (none of them         (browser SPA)        Discovery Lab       WireLink wire
+  feeds the stream           │ REST + WS          │ REST, C5          │
+  directly)                  │                    │                   │
+┌─ Debian 13 host ───────────┼────────────────────┼───────────────────┼───────┐
+│ rootless Podman            ▼                    ▼                   ▼       │
+│ ┌─ oob-dac: the one control-plane daemon ─────────────────┐ ┌─────────────┐ │
+│ │ API adapters ─► command layer + policy layer            │ │ oob-playout │ │
+│ │ all state: one sqlite file                              ├►│ supervisor  │ │
+│ │ linked libraries: oob-msg · oob-cdl · oob-guide         │ │ ffmpeg/tsp  │ │
+│ │ linked library oob-mux: scheduler ► packetizer ► pacer  │ │ host network│ │
+│ └───────────────────────────────────────────┬─────────────┘ └──────┬──────┘ │
+│                                request n  ▲ │ ▼  exactly n packets │        │
+│ ══ data-plane boundary ═════════════════════╪═══ pull seam ═════   │        │
+│ host systemd service                        │                      │        │
+│ ┌─ GNU Radio flowgraph: the CLOCK MASTER ───┴─────────────┐        │        │
+│ │ pulls transport packets; does the SCTE 55-1 coding,     │        │        │
+│ │ interleaving and randomization                          │        │        │
+│ └──────────────────────┬──────────────────────────────────┘        │        │
+└────────────────────────┼───────────────────────────────────────────┼────────┘
+                         ▼ USB or Ethernet                           ▼ UDP/GigE
+                  OOB SDR (supported set)                    ┌──────────────┐
+                         │ QPSK, hunt-table carrier          │ SEM V8 (ACP) │
+                         ▼                                   │ FPK: DES/CSA │
+                  BPF + attenuator                           └───────┬──────┘
+                         │                                           │ QAM Annex B
+                         └─────────────► combiner ◄──────────────────┘
+                                            │
+                                            ▼
+                                     directional tap ──► plant (dummy load first)
+                                                           │
+                                                           ▼
+       lab/captures/ ◄── lab harness ◄── capture rig ◄── boxes
 ```
+
+- **Processes.** `oob-dac` is the only control-plane daemon. `oob-msg`,
+  `oob-cdl`, `oob-guide` and `oob-mux` are libraries inside it, not services.
+  `oob-playout` is a separate supervisor, in the host-network container
+  (r4 F4-7), that `oob-dac` controls through its command layer.
+- **One data-plane boundary.** The flowgraph owns the OOB stream's clock and
+  pulls packets from `oob-mux`'s pacer, which fills any shortfall with null
+  packets.
+- **Deployment split.** The flowgraph is a host `systemd` service. The Rust
+  daemons and the Console SPA run in rootless Podman containers.
+- **API clients.** The Console and the lab tooling reach the system only
+  through `oob-dac`'s API. Discovery Lab injection is traffic class C5
+  through the same command layer and pacer.
+- **Capture rig.** Camera and OCR on the front panel, a capture card for the
+  diagnostic screens and an RS-232 scrape of the DCT2500: the discovery
+  feedback loop's eyes.
 
 The fleet: DCT2000 + DCT2500 boxes (DVR models included), each recorded at
 census with its platform/family/model IDs, tuner variant, firmware,
@@ -296,7 +331,7 @@ decides which governs.
 | `ADR-003 — Configuration, Extensibility and Distribution Model.md` | How Oob is configured and distributed: an operator system users run and configure themselves at runtime (no git, no PRs), three layers of change, `user-defined` trust label, community packs, firmware import tooling, server-side guardrails — **accepted (Marshal, 2026-11-22)**; the amended r6 F6-4 |
 | `ADR-004 — Dependency Licensing Tiers and External-Component Packaging.md` | Dependency licensing policy: the A/B/C tiers made normative (A permissive → in-process; B copyleft/LGPL/GPL → external process only; C reference-only/barred), the packaging and compliance obligations for non-GPL-3 tools Oob ships or deploys (aggregation boundary, digest pinning, notice + corresponding-source, GPL-2.0-only incompatibility), and cargo-deny alignment — **proposed**; makes the #83 survey normative |
 | `protocol/README.md` | The O4 protocol chapters: message families with documented/hypothesized/verified status and capture backrefs, generated from `oob-msg`, plus the PHY record |
-| `architecture/README.md` | The architecture chapter (ADR-002 action 7): runtime topology, PHY seam, traffic classes and configuration layers (#38), plus crate-internal pages that land with their code (the oob-dac store, the oob-dac command layer and the oob-dac policy layer); pages are picked up automatically |
+| `architecture/README.md` | The architecture chapter (ADR-002 action 7): the runtime architecture page (topology, the PHY pull seam, traffic classes and the ADR-003 configuration layers, and what is built so far), plus crate-internal pages that land with their code (the oob-dac store, command layer, policy layer and configuration store); pages are picked up automatically |
 | `runbook/README.md` | The lab runbook: one entry minimum per gate — what was attempted, what broke, lessons learned; entries are picked up automatically |
 | `ADR-001-adversarial-review.md`, `-r2.md` | Reviews of the ADR (rounds 1–2) |
 | `Reproduction Plan — Adversarial Review r3.md`, `r4.md`, `r5.md` | Reviews of the plan (rounds 3–5; r5 is the full-corpus pass with the dedicated Sci-Atlanta section). **All three dispositioned 2026-11-22 — all findings accepted** |

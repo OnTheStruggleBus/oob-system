@@ -31,8 +31,9 @@ interconnect them, share configs, and transfer subscribers.
 | **EPG inserter + TV Guide Interactive (i-Guide)** | Resident guide app fed listings over the OOB stream | **VueGuide+** (`oob-guide`) — donor app re-served over our own download system + synthesized listings feed |
 | **DAC operator terminals + WireLink BSI** | Day-to-day operations: units, messages, lineups, downloads, purchases | **Oob Console** — web front-end over the WireLink-verb API |
 
-Everything not marked "period hardware" is software we write, deployed as
-rootless Podman containers on a Debian 13 host.
+Everything not marked "period hardware" is software we write, deployed on a
+Debian 13 host: the Rust daemons and the Console in rootless Podman
+containers, the PHY flowgraph as a host `systemd` service (ADR-002).
 
 ## Features
 
