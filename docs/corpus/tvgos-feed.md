@@ -22,7 +22,7 @@ The authoring side is the
   - I6, for the object manifest and the operator message records: extracted
     from acquired image, sha256:167218a8b189…e72f56e.
 - **Interface facts:** [TVGOS interface facts](tvgos-ui-facts.md), second-hand
-  observations from I2.
+  static analysis of I2.
 - **Drafts:** two versions of a feed draft from another Oob session. The second
   (2026-11-28) was revised after that session's own adversarial review.
   Where they differ, this page follows the second. It grades its claims by

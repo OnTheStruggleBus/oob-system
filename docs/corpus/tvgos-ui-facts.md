@@ -14,8 +14,9 @@ On Screen 05.01. The rules and the meaning of the status are in the
   page opened neither of them nor an image. Offsets and format strings are as
   the drafts give them.
 
-These are observations of what the box does. They are not requirements for
-anything Oob builds: the box renders its own guide
+These are static-analysis reports about the guide application, not
+observations of a box. They are not requirements for anything Oob builds: the
+box renders its own guide
 ([VueGuide+ specification](../VueGuide+%20Specification%20—%20Guide%20Authoring%20and%20Management.md)).
 Menu and screen copy is described, not quoted.
 

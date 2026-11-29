@@ -43,7 +43,7 @@ not mention the fallback, so the plan's text on it is unchanged.
 
 ## 3. What the operator manages
 
-Box-side leads are `hypothesized` observations from
+Box-side leads are `hypothesized` static-analysis reports from
 [TVGOS interface facts](corpus/tvgos-ui-facts.md) and
 [TVGOS feed research](corpus/tvgos-feed.md). None is a confirmed format.
 
@@ -113,5 +113,7 @@ Until such a capture exists, nothing here is `verified`.
 - Whether the one-line definitions of VueGuide+ elsewhere (AGENTS.md §4, the
   README) should name authoring and management.
 - The data protocol, the message format and the transport (§3).
-- Music channel metadata is observed on the box but is not in the ruling's
-  list.
+- Static analysis of the guide image reports music channel metadata fields
+  (`hypothesized`,
+  [TVGOS interface facts](corpus/tvgos-ui-facts.md#music-channel-metadata)),
+  but music metadata is not in the ruling's list.
