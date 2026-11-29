@@ -82,7 +82,7 @@ DEFAULTS = {
 }
 
 # The DCT2000 hunt table, box scroll order (docs/facts.yaml).
-HUNT_TABLE_MHZ = (75.25, 104.20, 72.75, 92.25, 98.25, 107.25, 107.40, 110.25, 116.25, 103.75)
+HUNT_TABLE_MHZ = (75.25, 104.20, 72.75, 92.25, 98.25, 107.75, 107.40, 110.25, 116.25, 103.75)
 OOB_AGILE_MHZ = ps.OOB_AGILE_MHZ
 
 # Gray-mapped QPSK, unit energy. Dibit (MSB first) -> point. Hypothesized.

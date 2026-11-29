@@ -423,7 +423,7 @@ AGENTS.md §6.6).*
 **Release tags (r5 F5-13):** tags use the collision-safe format
 `rel/<carrier>` — hunt-table carriers in the box's d 02 scroll order:
 `rel/75.25`, `rel/104.20`, `rel/72.75`, `rel/92.25`, `rel/98.25`,
-`rel/107.25`, `rel/107.40`, `rel/110.25`, `rel/116.25`, `rel/103.75`.
+`rel/107.75`, `rel/107.40`, `rel/110.25`, `rel/116.25`, `rel/103.75`.
 
 ## 8. Documentation policy (in scope from build, Marshal's directive 2026-11-22)
 
