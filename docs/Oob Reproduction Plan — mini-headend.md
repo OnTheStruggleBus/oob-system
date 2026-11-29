@@ -178,12 +178,12 @@ Marshal) converts several §1 unknowns into engineering inputs:
   about 20 s. That figure is arithmetic, not an observation, and assumes no
   extra time for a lock attempt. The dwell is a different timer from the
   40 s no-lock timeout of the manual carrier select below.
-- **Open discrepancy — sixth carrier:** the GBI text extraction gives
-  **107.75 MHz** where this manual gives **107.25 MHz**, as does the DCH70
-  manual's frequency menu (§4.2). The table above, `docs/facts.yaml` and
-  the `rel/` tag list keep 107.25. It is not yet known whether the deck
-  prints 107.75 or the extraction misread it; Marshal's check of the slide,
-  or a d 02 capture of the list, settles it.
+- **Open discrepancy — sixth carrier:** the GBI gives **107.75 MHz**, and
+  Marshal states "6th is 107.75" (2026-11-28). This manual as recorded here,
+  and the DCH70 manual's frequency menu (§4.2), give **107.25 MHz**. The
+  table above, `docs/facts.yaml`, the `rel/` tag list and the FM-band notes
+  still carry 107.25: whether 107.75 replaces it across the project has not
+  been ruled. A d 02 capture shows what a box on this project lists.
 - **First concrete wire-format constraint:** the box accepts a stream only
   when it carries the proper **EMM provider ID — 0x0000 or 0x0001**.
   Receiving an `OOB_processor_config` message with a *different*
