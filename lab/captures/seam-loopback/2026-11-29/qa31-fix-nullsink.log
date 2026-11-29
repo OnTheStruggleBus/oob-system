@@ -1,8 +1,8 @@
-seam_serve: socket=/tmp/oob-qa31-evidence.sock source=stub fill=0.4 max_pull=128 rate_bps=2048000
 qpsk_oob_tx: sink=null freq=104.2MHz symbol_rate=1024000 sps=4 samp_rate=4096000 packet_rate=1361.70/s
 oob_pull_source :info: set_min_output_buffer on block 1 to 54144
-oob_pull_source: start socket=/tmp/oob-qa31-evidence.sock n=16 reply_timeout_ms=50 buffer_ms=200 stream_rate_bps=2048000
-oob_pull_source:        5s packets=7600 puller_underruns=0 puller_nulls=0 pacer_nulls=3040 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source: start socket=seam.sock n=16 reply_timeout_ms=50 buffer_ms=200 stream_rate_bps=2048000
+oob_pull_source:        5s packets=7616 puller_underruns=0 puller_nulls=0 pacer_nulls=3040 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3992
 oob_pull_source:       10s packets=14416 puller_underruns=0 puller_nulls=0 pacer_nulls=5760 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3996
-oob_pull_source:       10s FINAL packets=14656 puller_underruns=0 puller_nulls=0 pacer_nulls=5840 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3985
-RESULT: PASS elapsed=10.2s requested=10.0s expected=13859 moved=14656 unit=packets surplus_ppm=+57487.3 packets=14656 puller_underruns=0 puller_nulls=0 pacer_nulls=5840 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3985
+oob_pull_source:       10s FINAL packets=14624 puller_underruns=0 puller_nulls=0 pacer_nulls=5840 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3993
+RESULT: PASS elapsed=10.2s requested=10.0s expected=13831 moved=14624 unit=packets surplus_ppm=+57369.2 packets=14624 puller_underruns=0 puller_nulls=0 pacer_nulls=5840 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3993
+exit=0
