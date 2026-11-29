@@ -23,9 +23,9 @@ status are in the [corpus index](README.md): **everything on this page is
 | I4 | DCT700 boot 2.52, `Boot0252.bin` | 131,072 | `2b3be1240d9c5cd2…` |
 | I5 | DCT2500 boot 2.45, `Boot0245.bin` | 131,128 | `70357d15253f7bed…` |
 
-§3.3 writes provenance with the full digest and leaves a shortened form to
-the owner. The digests here are shortened as supplied. A further file whose
-name marks it as modified was not analyzed.
+The digests here are shortened. §3.3 leaves that choice to the owner, and
+Marshal chose it for these pages on 2026-11-28 ("Keep shortened"). A further
+file whose name marks it as modified was not analyzed.
 
 ## DCT2224 platform object (I1 and I2)
 

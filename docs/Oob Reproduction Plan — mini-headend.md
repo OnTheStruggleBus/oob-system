@@ -317,7 +317,10 @@ acquired image, sha256:DIGEST", with the full digest in place of DIGEST. Wire-fo
 Key material is not a wire-format constant: an FPK constant or any other key
 material is secrets-tier under AGENTS.md §5 and never goes into a corpus spec.
 Whether corpus specs carry the full digest or a truncated one is for the owner
-to confirm, since a full digest fingerprints the artifact.
+to confirm, since a full digest fingerprints the artifact. For the first
+corpus pages, the [donor image facts](corpus/donor-image-facts.md), Marshal
+chose the shortened form (2026-11-28): asked whether to keep the shortened
+file hashes in the new corpus pages, he answered "Keep shortened".
 Code and artwork are never copied. UI text is never copied verbatim: a
 diagnostic string the unit emits is recorded as a fact with provenance, while
 screen and menu copy is only described.
