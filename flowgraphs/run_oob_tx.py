@@ -263,7 +263,7 @@ def check(a) -> None:
         raise SystemExit("qpsk_oob_tx: --sps must be >= 2")
 
 
-def main(argv=None) -> int:  # pragma: no cover - needs GNU Radio
+def main(argv=None) -> int:
     a = parse(argv)
     if not ps.HAVE_GR:
         print("qpsk_oob_tx: GNU Radio 3.10 is not importable here", file=sys.stderr)
@@ -287,30 +287,22 @@ def main(argv=None) -> int:  # pragma: no cover - needs GNU Radio
     signal.signal(signal.SIGTERM, on_signal)
     tb.start()
     t0 = time.monotonic()
-    last_progress_pkts = 0
-    last_progress_t = t0
-    max_stall_s = 0.0
+    progress = ProgressTracker(t0)
     while not stop["now"] and (a.duration <= 0 or time.monotonic() - t0 < a.duration):
         time.sleep(0.2)
-        now = time.monotonic()
-        pkts = src.packets()
-        if pkts != last_progress_pkts:
-            gap = now - last_progress_t
-            if gap > max_stall_s:
-                max_stall_s = gap
-            last_progress_pkts = pkts
-            last_progress_t = now
-    elapsed = time.monotonic() - t0
-    final_stall = time.monotonic() - last_progress_t
-    if final_stall > max_stall_s:
-        max_stall_s = final_stall
+        progress.sample(time.monotonic(), src.packets())
+    # The last sample is the measurement cutoff, before tb.stop(), so a
+    # stall running into the end counts and teardown time does not.
+    now = time.monotonic()
+    elapsed = now - t0
+    progress.sample(now, src.packets())
     tb.stop()
     tb.wait()
     if stop["by"]:
         print(f"qpsk_oob_tx: stopped by {stop['by']}", file=sys.stderr, flush=True)
     facts = runner_facts(a, elapsed, stop["by"] is not None, src.packets(),
                          src.connects(), src.underruns(), rate,
-                         max_stall_s=max_stall_s)
+                         max_stall_s=progress.max_gap_s)
     v, reasons = verdict(facts)
     ppm_extra = f"surplus_ppm={facts.measured_ppm:+.1f}" if facts.measured_ppm != 0.0 else ""
     print(result_line(v, reasons, facts,
@@ -339,30 +331,25 @@ RATE_PPM_TOLERANCE = 200
 STALL_BOUND_S = 2.0
 
 
-def max_progress_gap(samples: list[tuple[float, int]]) -> float:
-    """Return the longest gap (seconds) between progress updates.
+class ProgressTracker:
+    """The stall watchdog: the longest time without packet progress.
 
-    *samples* is a time-ordered list of ``(monotonic_time, cumulative_count)``
-    pairs. A gap is the interval between consecutive pairs where the count
-    changed. The gap from the last change to the final sample is included
-    (the "tail" — covers the interval up to the measurement cutoff).
+    ``sample(t, count)`` takes a monotonic time and the cumulative packet
+    count; ``max_gap_s`` is the longest interval seen with no change in the
+    count, including one still open at the latest sample. It keeps three
+    numbers, however long the run (24 h soaks, open-ended runs).
     """
-    if len(samples) < 2:
-        return 0.0
-    last_t = samples[0][0]
-    last_count = samples[0][1]
-    worst = 0.0
-    for t, count in samples[1:]:
-        if count != last_count:
-            gap = t - last_t
-            if gap > worst:
-                worst = gap
-            last_t = t
-            last_count = count
-    tail = samples[-1][0] - last_t
-    if tail > worst:
-        worst = tail
-    return worst
+
+    def __init__(self, start_t: float, start_count: int = 0) -> None:
+        self._progress_t = start_t
+        self._count = start_count
+        self.max_gap_s = 0.0
+
+    def sample(self, t: float, count: int) -> None:
+        self.max_gap_s = max(self.max_gap_s, t - self._progress_t)
+        if count != self._count:
+            self._progress_t = t
+            self._count = count
 
 
 def runner_facts(a, elapsed, interrupted, packets, connects, underruns, rate,

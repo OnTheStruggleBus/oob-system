@@ -221,9 +221,12 @@ Three layers, all box-free:
    absence; endpoint dies mid-stream; refusal treated as absence; the
    harness verdicts (full run, SIGINT/SIGTERM early, never connected, a
    dead producer thread, a sink that stops draining, an impossible packet
-   count); and the `.grc` ↔ runner consistency (defaults, chain order,
-   QPSK table, RF sinks disabled, the carrier range snippet, hunt table
-   matching `docs/facts.yaml`).
+   count); the runner's stall watchdog as `main()` runs it (a fake
+   flowgraph on a fake clock: a mid-run freeze that catches up, a gap just
+   before the measurement cutoff, a slow teardown); and the `.grc` ↔
+   runner consistency (defaults, chain order, QPSK table, RF sinks
+   disabled, the carrier range snippet, hunt table matching
+   `docs/facts.yaml`).
 2. **The GNU Radio blocks** (`tests/test_gnuradio_blocks.py`, CI job
    `flowgraphs (gnuradio)` with Ubuntu 24.04's GNU Radio 3.10): the coding
    slot block against the helper it must match, the pull source's

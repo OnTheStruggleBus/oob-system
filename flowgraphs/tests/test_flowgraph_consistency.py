@@ -8,9 +8,12 @@ sink is enabled by hand at the bench, into a physical 75-ohm dummy load).
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import sys
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FG = os.path.dirname(HERE)
@@ -293,33 +296,135 @@ class RunnerVerdict(unittest.TestCase):
         self.assertAlmostEqual(f.measured_ppm, 50.0, delta=5.0)
 
 
-class ProgressGap(unittest.TestCase):
-    """QA3-1: max_progress_gap is a pure function, tested without GR."""
+class Progress(unittest.TestCase):
+    """QA3-1: the watchdog main() runs, sample by sample."""
+
+    def run_samples(self, samples) -> float:
+        p = run_oob_tx.ProgressTracker(0.0)
+        for t, count in samples:
+            p.sample(t, count)
+        return p.max_gap_s
 
     def test_healthy_200ms_spaced_no_stall(self) -> None:
         # 50 samples at ~200 ms with monotonically increasing counts.
-        samples = [(i * 0.2, (i + 1) * 16) for i in range(50)]
-        self.assertLess(run_oob_tx.max_progress_gap(samples), 0.3)
+        samples = [(i * 0.2, i * 16) for i in range(1, 51)]
+        self.assertAlmostEqual(self.run_samples(samples), 0.2)
 
-    def test_freeze_near_end_detected(self) -> None:
-        # Healthy for 5 s, then a 3 s freeze, then one more sample.
-        samples = [(i * 0.2, (i + 1) * 16) for i in range(25)]
-        last_t = samples[-1][0]
-        samples.append((last_t + 3.0, 25 * 16))  # count unchanged — freeze
-        samples.append((last_t + 3.2, 26 * 16))   # progress resumes
-        self.assertGreater(run_oob_tx.max_progress_gap(samples), 2.5)
+    def test_freeze_then_progress_detected(self) -> None:
+        # Healthy for 5 s, a 3 s freeze, then progress resumes; the gap
+        # stays recorded through the healthy samples that follow.
+        samples = [(i * 0.2, i * 16) for i in range(1, 26)]
+        samples += [(6.0, 400), (8.0, 400), (8.2, 416), (8.4, 432)]
+        self.assertAlmostEqual(self.run_samples(samples), 3.2)
 
-    def test_tail_gap_counted(self) -> None:
-        # Progress stops and measurement ends 2.5 s later.
-        samples = [(0.0, 0), (0.2, 16), (0.4, 32)]
-        samples.append((2.9, 32))  # count unchanged for 2.5 s tail
-        self.assertGreater(run_oob_tx.max_progress_gap(samples), 2.0)
+    def test_open_gap_counted_at_the_latest_sample(self) -> None:
+        # Progress stops and the last sample comes 2.5 s later.
+        samples = [(0.2, 16), (0.4, 32), (2.9, 32)]
+        self.assertAlmostEqual(self.run_samples(samples), 2.5)
 
-    def test_single_sample_returns_zero(self) -> None:
-        self.assertEqual(run_oob_tx.max_progress_gap([(0.0, 0)]), 0.0)
+    def test_no_progress_from_the_start(self) -> None:
+        self.assertAlmostEqual(self.run_samples([(1.0, 0), (3.0, 0)]), 3.0)
 
-    def test_empty_returns_zero(self) -> None:
-        self.assertEqual(run_oob_tx.max_progress_gap([]), 0.0)
+    def test_no_samples_is_zero(self) -> None:
+        self.assertEqual(self.run_samples([]), 0.0)
+
+
+class _Clock:
+    """Stands in for the ``time`` module inside run_oob_tx."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, s: float) -> None:
+        self.now += s
+
+
+class _FakeRun:
+    """The ``(tb, src)`` pair build() returns, on a fake clock: packets
+    arrive at the carrier rate, except while frozen (they catch up after).
+    """
+
+    RATE = ps.packet_rate(1.024e6, 188)
+
+    def __init__(self, clock: _Clock, freeze=(0.0, 0.0), teardown_s=0.0,
+                 slow_poll=(None, 0.0)) -> None:
+        self.clock, self.freeze, self.teardown_s = clock, freeze, teardown_s
+        self.slow_poll_at, self.slow_poll_s = slow_poll
+        self.t0 = self.stopped_at = None
+
+    # top block
+    def start(self) -> None:
+        self.t0 = self.clock.now
+
+    def stop(self) -> None:
+        self.stopped_at = self.clock.now
+        self.clock.now += self.teardown_s
+
+    def wait(self) -> None:
+        pass
+
+    # pull source
+    def packets(self) -> int:
+        end = self.clock.now if self.stopped_at is None else self.stopped_at
+        t = end - self.t0
+        lo, hi = self.freeze
+        count = int((lo if lo <= t < hi else t) * self.RATE)
+        if self.slow_poll_at is not None and t >= self.slow_poll_at:
+            # this poll returns, then time passes before the next one
+            self.slow_poll_at = None
+            self.clock.now += self.slow_poll_s
+        return count
+
+    def connects(self) -> int:
+        return 1
+
+    def underruns(self) -> int:
+        return 0
+
+    def log_line(self) -> str:
+        return "fake"
+
+
+class RunnerMainWatchdog(unittest.TestCase):
+    """QA4-1: the watchdog as main() runs it, without GNU Radio or a clock."""
+
+    def run_main(self, duration: str, **fake) -> tuple[int, str]:
+        clock = _Clock()
+        run = _FakeRun(clock, **fake)
+        out = io.StringIO()
+        with mock.patch.object(run_oob_tx.ps, "HAVE_GR", True), \
+                mock.patch.object(run_oob_tx, "build", lambda a: (run, run)), \
+                mock.patch.object(run_oob_tx, "time", clock), \
+                mock.patch.object(run_oob_tx, "signal"), \
+                contextlib.redirect_stdout(out), \
+                contextlib.redirect_stderr(io.StringIO()):
+            code = run_oob_tx.main(["--duration", duration])
+        return code, out.getvalue()
+
+    def assert_only_stall(self, code: int, out: str) -> None:
+        self.assertEqual(code, rv.EXIT[rv.FAIL], out)
+        self.assertIn("RESULT: FAIL", out)
+        self.assertIn("(stall_gap=", out)  # first reason: no other failure
+        self.assertNotIn(";", out.split("(stall_gap=")[1])
+
+    def test_healthy_run_passes(self) -> None:
+        code, out = self.run_main("10")
+        self.assertEqual(code, rv.EXIT[rv.PASS], out)
+
+    def test_mid_run_freeze_that_catches_up_fails(self) -> None:
+        # The packet total is whole at the end; only the watchdog sees it.
+        self.assert_only_stall(*self.run_main("10", freeze=(4.0, 7.0)))
+
+    def test_gap_before_the_cutoff_fails(self) -> None:
+        # 3 s pass between the last in-loop poll and the final sample.
+        self.assert_only_stall(*self.run_main("600", slow_poll=(599.9, 3.0)))
+
+    def test_slow_teardown_is_not_a_stall(self) -> None:
+        code, out = self.run_main("10", teardown_s=5.0)
+        self.assertEqual(code, rv.EXIT[rv.PASS], out)
 
 
 if __name__ == "__main__":
