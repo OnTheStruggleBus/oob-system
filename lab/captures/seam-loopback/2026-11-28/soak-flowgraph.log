@@ -1,0 +1,18 @@
+qpsk_oob_tx: sink=null freq=104.2MHz symbol_rate=1024000 sps=4 samp_rate=4096000 packet_rate=1361.70/s
+oob_pull_source :info: set_min_output_buffer on block 1 to 54144
+oob_pull_source: start socket=/tmp/oob-b47-soak-flowgraph.sock n=16 reply_timeout_ms=50 buffer_ms=200 stream_rate_bps=2048000
+oob_pull_source:      300s packets=409312 puller_underruns=0 puller_nulls=0 pacer_nulls=163720 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:      600s packets=817824 puller_underruns=0 puller_nulls=0 pacer_nulls=327120 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:      900s packets=1226336 puller_underruns=0 puller_nulls=0 pacer_nulls=490520 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     1200s packets=1634848 puller_underruns=0 puller_nulls=0 pacer_nulls=653920 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     1500s packets=2043360 puller_underruns=0 puller_nulls=0 pacer_nulls=817320 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     1800s packets=2451872 puller_underruns=0 puller_nulls=0 pacer_nulls=980732 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     2100s packets=2860384 puller_underruns=0 puller_nulls=0 pacer_nulls=1144144 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     2400s packets=3268880 puller_underruns=0 puller_nulls=0 pacer_nulls=1307540 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     2700s packets=3677392 puller_underruns=0 puller_nulls=0 pacer_nulls=1470952 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     3000s packets=4085904 puller_underruns=0 puller_nulls=0 pacer_nulls=1634360 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     3300s packets=4494416 puller_underruns=0 puller_nulls=0 pacer_nulls=1797760 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     3600s packets=4902928 puller_underruns=0 puller_nulls=0 pacer_nulls=1961160 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+oob_pull_source:     3600s FINAL packets=4902944 puller_underruns=0 puller_nulls=0 pacer_nulls=1961160 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+RESULT: PASS elapsed=3600.0s requested=3600.0s expected=4902160 moved=4902944 unit=packets packets=4902944 puller_underruns=0 puller_nulls=0 pacer_nulls=1961160 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+exit=0

@@ -166,7 +166,7 @@ The manual (GI, Dec 2001; archive.org `manualzilla-id-7370782`, uploaded by
 Marshal) converts several §1 unknowns into engineering inputs:
 
 - **Full OOB hunt table — ten carriers, fixed scroll order** (d 02):
-  75.25 → 104.20 → 72.75 → 92.25 → 98.25 → 107.25 → 107.40 → 110.25 →
+  75.25 → 104.20 → 72.75 → 92.25 → 98.25 → 107.75 → 107.40 → 110.25 →
   116.25 → 103.75 MHz. After a cold reset the box round-robin hunts ("hunt"
   on the LED) until it finds a valid stream.
 - **Hunt dwell and triggers** (from the Motorola GBI training deck, not
@@ -189,6 +189,11 @@ Marshal) converts several §1 unknowns into engineering inputs:
 - **Manual carrier select exists** (d 02): scroll to a frequency, SELECT to
   search; 40 s without lock → warm reset back to last-known carrier. This is
   our acquisition test harness — no headend needed to point a box at our SDR.
+- **Sixth carrier, corrected 2026-11-28:** Marshal states "6th is 107.75" and
+  supplied the ten-carrier list with **107.75 MHz** sixth. This section had
+  recorded 107.25 MHz, and so does the DCH70 manual's menu as recorded in
+  §4.2. Whether those readings were transcription errors or the sources differ
+  has not been checked; a d 02 capture shows what a box on this project lists.
 - **RF targets for the F3-7 chain** (Appendix A): data carrier QPSK, 1.5 MHz
   bandwidth, **level window −10…+5 dBmV** at the box input; tuner passes
   54–860 MHz. Aim ≈0 dBmV at the tap through the SDR, filter
@@ -871,7 +876,7 @@ family** alongside DCT2000 (68k) and DCT2500 (Broadcom/MIPS):
 
 | Layer | Verdict | Basis |
 | --- | --- | --- |
-| OOB control channel (G0.5/G1) | **Compatible** | SCTE 55-1 OOB transmitter/receiver, agile 70–130 MHz, 2.048 Mbps QPSK. Hunt mode RR is documented as "searching OOB frequencies trying to find an EMM Provider of 0 or 1" — our 0x0000/0x0001 provider-ID constraint — and the manual frequency menu enumerates the same ten carriers in the same scroll order as our hunt table (75.25, 104.20, 72.75, 92.25, 98.25, 107.25, 107.40, 110.25, 116.25, 103.75). Same OOB stream taxonomy on its Unit Address screen (Multicast-16: Net/EMM/SCC_ECM/DWLD/DATA/POLL). |
+| OOB control channel (G0.5/G1) | **Compatible** | SCTE 55-1 OOB transmitter/receiver, agile 70–130 MHz, 2.048 Mbps QPSK. Hunt mode RR is documented as "searching OOB frequencies trying to find an EMM Provider of 0 or 1" — our 0x0000/0x0001 provider-ID constraint — and the manual frequency menu enumerates ten carriers in the same scroll order as our hunt table, nine of them identical; the sixth is recorded here as 107.25 where the table has 107.75, see §3.1 (menu as recorded: 75.25, 104.20, 72.75, 92.25, 98.25, 107.25, 107.40, 110.25, 116.25, 103.75). Same OOB stream taxonomy on its Unit Address screen (Multicast-16: Net/EMM/SCC_ECM/DWLD/DATA/POLL). |
 | Clear-tier playout (G2) | **Compatible on spec** | MPEG-2 MP@ML SD-only video processor; ITU 64/256 QAM + Annex B FEC. Caveat: the manual states the M-Card "is required to view cable television programs" — whether a cardless unit tunes clear QAM is a bench question for E3, not an assumption (boxes are the referee). |
 | Encrypted tier (G3) | **Not reachable** | DES/DCII access control runs via inserted M-Card CableCARD (**separable security**), not embedded MediaCipher/FPK. No FPK story on this platform; no card infrastructure in the estate. First separable-security data point if one ever joins. |
 | Code download / donor objects (G4) | **Does not cross** | Own platform family (MIPS RISC, but distinct Platform/Family/Model ID in its d 01-equivalent General Status screen). Donor objects never cross platforms (F4-5). |
@@ -1232,7 +1237,7 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
   tuner passes 54–860 MHz — keep the lineup ≤860 MHz. STD vs HRC/IRC is our
   free choice via the VCM; the SEM's plan setting, the lineup store row, and the
   VCM must agree — **STD is the default**, recorded here deliberately. Three
-  hunt carriers (104.2/107.25/107.40 MHz) sit in the FM broadcast band — a
+  hunt carriers (104.2/107.75/107.40 MHz) sit in the FM broadcast band — a
   closed, terminated plant radiates nothing of consequence, but this is a
   third reason the dummy-load-first discipline and shielded passives in the
   F3-7 chain are policy, not preference.

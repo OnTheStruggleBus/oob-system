@@ -53,6 +53,85 @@ jobs:
       - name: doctests (nextest skips these)
         run: cargo test --doc --locked
 
+  # #36 / r6 F6-2: the flowgraph's seam pull block, box-free and
+  # GNU-Radio-free. stdlib unittest (protocol, timeout/stall/absence,
+  # harness verdicts, .grc <-> runner consistency), then a short loopback
+  # of the block's puller against the real Rust endpoint over the stub
+  # pacer: zero underruns, zero carrier gaps. The 24 h run is a bench step,
+  # not CI. Python comes from .python-version (3.12, the AGENTS.md §10 pin)
+  # via setup-python, not the image's python3 (PR #91 QA-5).
+  flowgraphs:
+    name: flowgraphs (python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # actions/setup-python v7.1.0, SHA resolved from the release tag
+      # (refs/tags/v7.1.0).
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install && rustc --version
+      - name: build the seam endpoint example
+        run: cargo build --release --locked -p oob-mux --example seam_serve
+      - name: unit tests (incl. a 10 s loopback against seam_serve)
+        env:
+          OOB_SEAM_SERVE: ${{ github.workspace }}/target/release/examples/seam_serve
+        run: python3 --version && python3 -m unittest discover -s flowgraphs/tests -v
+      - name: 120 s stub-pacer loopback (zero underruns, zero carrier gaps)
+        run: |
+          ./target/release/examples/seam_serve --socket "$RUNNER_TEMP/seam.sock" \
+              --fill 0.4 --log-every 30s --duration 135s &
+          for _ in $(seq 50); do [ -S "$RUNNER_TEMP/seam.sock" ] && break; sleep 0.1; done
+          python3 flowgraphs/seam_loopback.py --socket "$RUNNER_TEMP/seam.sock" \
+              --duration 120s --log-every 30s
+          wait
+
+  # #36 / PR #91 QA-6: the GNU Radio side, which the job above cannot
+  # import. Ubuntu 24.04 packages GNU Radio 3.10 for its system python3
+  # (3.12, the §10 pin), so this job uses /usr/bin/python3, not
+  # setup-python. It runs the GR block tests (coding slot vs helper, pull
+  # source work(), runner build()), compiles the .grc with grcc and checks
+  # the generated script refuses an out-of-range carrier, then runs the
+  # real flowgraph (null sink, no RF) against seam_serve.
+  flowgraphs-gnuradio:
+    name: flowgraphs (gnuradio)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: install GNU Radio 3.10 (Ubuntu 24.04 packages)
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y gnuradio
+          /usr/bin/python3 --version
+          /usr/bin/python3 -c "from gnuradio import gr; print('GNU Radio', gr.version())"
+      - name: install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install && rustc --version
+      - name: build the seam endpoint example
+        run: cargo build --release --locked -p oob-mux --example seam_serve
+      - name: unit tests with GNU Radio importable (GR block tests included)
+        run: /usr/bin/python3 -m unittest discover -s flowgraphs/tests -v
+      - name: grcc compiles qpsk_oob_tx.grc; the generated script refuses 200 MHz
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/grc"
+          mkdir -p "$out"
+          GRC_BLOCKS_PATH=flowgraphs/grc grcc -o "$out" flowgraphs/qpsk_oob_tx.grc
+          cp flowgraphs/oob_pull_source.py "$out/"
+          if (cd "$out" && /usr/bin/python3 qpsk_oob_tx.py --freq-mhz 200 --socket "$RUNNER_TEMP/none.sock") >"$out/range.log" 2>&1; then
+            echo "::error::the generated flowgraph accepted a 200 MHz carrier"; cat "$out/range.log"; exit 1
+          fi
+          grep -q "outside the OOB agile range" "$out/range.log"
+      - name: 30 s real flowgraph (null sink, no RF) against seam_serve
+        run: |
+          ./target/release/examples/seam_serve --socket "$RUNNER_TEMP/seam.sock" \
+              --fill 0.4 --log-every 10s --duration 45s &
+          for _ in $(seq 50); do [ -S "$RUNNER_TEMP/seam.sock" ] && break; sleep 0.1; done
+          /usr/bin/python3 flowgraphs/run_oob_tx.py --socket "$RUNNER_TEMP/seam.sock" \
+              --sink null --duration 30 --log-every 10
+          wait
+
   doc:
     name: cargo doc (warnings denied)
     runs-on: ubuntu-latest

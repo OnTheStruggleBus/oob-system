@@ -1,0 +1,41 @@
+# GRC definition for flowgraphs/oob_pull_source.py :: oob_coding_slot (#36).
+# The SCTE 55-1 coding slot. Placeholder until O7: NOT 55-1 coding.
+id: oob_coding_slot
+label: OOB Coding Slot (O7 placeholder)
+category: '[Oob]'
+flags: [python]
+
+parameters:
+- id: packet_size
+  label: Packet size
+  dtype: int
+  default: '188'
+  hide: part
+- id: coded_packet_bytes
+  label: Coded bytes per packet
+  dtype: int
+  default: '188'
+
+asserts:
+- ${ coded_packet_bytes >= packet_size }
+
+inputs:
+- domain: stream
+  dtype: byte
+
+outputs:
+- domain: stream
+  dtype: byte
+
+templates:
+  imports: import oob_pull_source
+  make: oob_pull_source.oob_coding_slot(${packet_size}, ${coded_packet_bytes})
+
+documentation: |-
+  Where SCTE 55-1 FEC, interleaving, randomization and framing go (r6 F6-2:
+  they stay in the flowgraph). Until O7 it appends zero filler so each
+  packet takes coded_packet_bytes of airtime, which makes the packet rate a
+  parameter. With coded_packet_bytes == 188 it is a pass-through. Byte streams
+  in and out: whole packets, aligned to the pull source's output.
+
+file_format: 1

@@ -30,13 +30,14 @@ lineup:
 
 release_tags:
   format: "rel/<carrier>"          # r5 F5-13
+  # Sixth carrier is 107.75 per Marshal, 2026-11-28 (Reproduction Plan 3.1).
   carriers_in_box_scroll_order:
     - "75.25"
     - "104.20"
     - "72.75"
     - "92.25"
     - "98.25"
-    - "107.25"
+    - "107.75"
     - "107.40"
     - "110.25"
     - "116.25"

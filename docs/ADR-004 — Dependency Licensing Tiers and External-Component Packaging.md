@@ -87,7 +87,17 @@ third-party component Oob depends on, ships, or deploys is classified:
 | --- | --- | --- |
 | **A — permissive** | MIT, Apache-2.0, BSD-2/3-Clause, ISC, Zlib, MPL-2.0, Unicode-3.0, CC0-1.0 | **In-process allowed.** May be a compiled Rust dependency, adapted, or statically linked into the GPL-3.0-only binary. Capture the notice/attribution the license requires. |
 | **B — copyleft / LGPL / GPL** | LGPL-2.1/3.0, GPL-2.0, GPL-3.0 (third-party), and their `-or-later` forms | **External process / executable ONLY.** Never static-linked, dynamic-linked, FFI-bound, `-sys`-wrapped, or loaded into the GPL-3.0-only Rust binary. Invoked across a process/CLI/socket boundary as a separate program (mere aggregation). Packaging obligations in §2 apply. |
-| **C — reference-only / AVOID** | AGPL (9eye, LibreTime, OBServer, SDR-CMTS); otherwise-permissive-but-unlisted (SoapySDR BSL-1.0); unverified/incompatible (`tstools` MPL-1.1, `dsmcc-mhp-tools`); and the barred ecosystems below | **Excluded from the product.** May be read as reference where the survey allows, never adopted as code or shipped. **Card-sharing, subscriber-authorization-injection, and payware-bypass ecosystems are barred entirely — not even as references** (survey; AGENTS.md §11). |
+| **C — reference-only / AVOID** | AGPL (9eye, LibreTime, OBServer, SDR-CMTS); otherwise-permissive-but-unlisted licenses (SoapySDR, BSL-1.0, was listed here: see the amendment below); unverified/incompatible (`tstools` MPL-1.1, `dsmcc-mhp-tools`); and the barred ecosystems below | **Excluded from the product.** May be read as reference where the survey allows, never adopted as code or shipped. **Card-sharing, subscriber-authorization-injection, and payware-bypass ecosystems are barred entirely — not even as references** (survey; AGENTS.md §11). |
+
+**Amendment — SoapySDR (Marshal, 2026-11-28, PR #91).** "Let's keep
+SoapySDR to keep things plug and play, it's a 'bring what you have' kind
+of project." SoapySDR (BSL-1.0) and its device modules leave Tier C. They
+take **Tier B's integration rule**: used only inside the GNU Radio
+flowgraph process (gr-soapy, in-tree in GNU Radio 3.10), a host service
+separate from the GPL-3.0-only Rust binary, which never links, binds or
+loads them. Oob does not ship them; a bench installs them as host
+packages, and §2's obligations apply to any install step Oob later
+documents or deploys.
 
 Tier assignment follows the survey's verdicts. `verified`/`watch`/`adopt`
 status in the survey is an adoption-readiness note, not a tier change; a
