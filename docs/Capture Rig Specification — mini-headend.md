@@ -116,14 +116,15 @@ that numbers some of the same screens differently.
 copyright document held outside this repository and is not committed; only
 facts are recorded here, in our own words.
 
-**Status.** What a field means is **documented** (vendor source). How the
-screen is laid out, spelled and numbered on a given box stays
-**hypothesized** until a capture from that box confirms it. Nothing here is
-box-verified. The facts were taken from a text extraction of the deck and
-have **not been independently checked against it**. The identifiers and
-module names in the extraction are DCT2500 ones; do not assume another box
-type shows the same screens or fields. The DCT2500 identifiers from d 01 are
-in the
+**Status: unchecked transcription**, not box-verified. The facts this
+section takes from the GBI, field meanings included, came from a text
+extraction of the deck and have **not been independently checked against
+it**, so none of them is `documented` yet: until a fact has been compared
+with the deck, treat it as `hypothesized`. How a screen is laid out, spelled
+and numbered on a given box stays `hypothesized` even after that comparison,
+until a capture from that box confirms it. The identifiers and module names
+in the extraction are DCT2500 ones; do not assume another box type shows the
+same screens or fields. The DCT2500 identifiers from d 01 are in the
 [Reproduction Plan §4.3](Oob%20Reproduction%20Plan%20—%20mini-headend.md#43-motorola-model-feature-matrix-gbi).
 
 #### Entering the diagnostics

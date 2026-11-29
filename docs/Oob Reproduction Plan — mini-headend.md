@@ -169,10 +169,11 @@ Marshal) converts several §1 unknowns into engineering inputs:
   75.25 → 104.20 → 72.75 → 92.25 → 98.25 → 107.25 → 107.40 → 110.25 →
   116.25 → 103.75 MHz. After a cold reset the box round-robin hunts ("hunt"
   on the LED) until it finds a valid stream.
-- **Hunt dwell and triggers** (documented in the Motorola GBI training
-  deck, not in this manual; source and status in the
-  [Capture Rig Specification §4.1](Capture%20Rig%20Specification%20—%20mini-headend.md#41-vendor-field-reference-motorola-gbi);
-  not box-verified): the box stays **2 seconds on each frequency** while it
+- **Hunt dwell and triggers** (from the Motorola GBI training deck, not
+  from this manual; **unchecked transcription**, not box-verified:
+  `hypothesized` until compared with the deck; source and status in the
+  [Capture Rig Specification §4.1](Capture%20Rig%20Specification%20—%20mini-headend.md#41-vendor-field-reference-motorola-gbi)):
+  the box stays **2 seconds on each frequency** while it
   hunts. One pass over the ten carriers is therefore about 20 s. That figure
   is arithmetic, not an observation, and assumes no extra time for a lock
   attempt. The dwell is a different timer from the 40 s no-lock timeout of
