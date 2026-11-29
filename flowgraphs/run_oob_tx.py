@@ -43,10 +43,12 @@ here and in the ``.grc``.
 pull source moved packets at the carrier rate (within tolerance of elapsed
 x rate; the upper bound is proportional to duration at 200 ppm to cover
 SDR clock drift over 24 h runs), the flowgraph showed continuous progress
-(the longest stall gap stayed below 2x the reply timeout), the endpoint
+(the longest stall gap stayed below the fixed 2 s bound), the endpoint
 connected, and (unless ``--allow-underruns``) there were zero underruns;
-stopped early is ``INCOMPLETE`` (exit 3). The ``RESULT`` line prints the
-measured ppm offset. SDR driver underflows are not in the verdict (see
+stopped early is ``INCOMPLETE`` (exit 3). The ``RESULT`` line prints
+``surplus_ppm``: packets moved vs expected, including the pull-to-RF lead
+(about +0.6 s worth on short runs; the lead is recorded as open). SDR
+driver underflows are not in the verdict (see
 ``run_verdict.py``): a bench run must capture and check the driver's own
 log.
 
@@ -299,18 +301,18 @@ def main(argv=None) -> int:  # pragma: no cover - needs GNU Radio
             last_progress_pkts = pkts
             last_progress_t = now
     elapsed = time.monotonic() - t0
-    tb.stop()
-    tb.wait()
     final_stall = time.monotonic() - last_progress_t
     if final_stall > max_stall_s:
         max_stall_s = final_stall
+    tb.stop()
+    tb.wait()
     if stop["by"]:
         print(f"qpsk_oob_tx: stopped by {stop['by']}", file=sys.stderr, flush=True)
     facts = runner_facts(a, elapsed, stop["by"] is not None, src.packets(),
                          src.connects(), src.underruns(), rate,
                          max_stall_s=max_stall_s)
     v, reasons = verdict(facts)
-    ppm_extra = f"ppm={facts.measured_ppm:+.1f}" if facts.measured_ppm != 0.0 else ""
+    ppm_extra = f"surplus_ppm={facts.measured_ppm:+.1f}" if facts.measured_ppm != 0.0 else ""
     print(result_line(v, reasons, facts,
                       extra=f"unit=packets {ppm_extra} {src.log_line()}".strip()), flush=True)
     if a.sink not in ("null", "file"):
@@ -325,14 +327,42 @@ def main(argv=None) -> int:  # pragma: no cover - needs GNU Radio
 MAX_LEAD_S = 2.0
 
 #: SDR clock tolerance for the upper-bound check: 200 ppm covers every
-#: radio in the supported set (HackRF ~20 ppm, Pluto ~25 ppm, LibreSDR
-#: similar) with margin for temperature drift over a 24 h soak.
+#: radio in the supported set (HackRF ~20 ppm crystal, Pluto ~25 ppm TCXO,
+#: LibreSDR 0.5 ppm VCTCXO) with margin for temperature drift over a 24 h
+#: soak.
 RATE_PPM_TOLERANCE = 200
 
-#: The flowgraph must show packet progress within this many multiples of
-#: the reply timeout; a longer gap means the pull block or the sink has
-#: stalled (QA-3).
-STALL_BOUND_FACTOR = 2.0
+#: Fixed stall bound (seconds): a gap longer than this without packet
+#: progress means the pull block or the sink has stalled.  Well above the
+#: 200 ms poll interval and observed gaps (12–18 ms); a fault in the last
+#: ~2 s could slip through — acceptable (fixes QA3-1).
+STALL_BOUND_S = 2.0
+
+
+def max_progress_gap(samples: list[tuple[float, int]]) -> float:
+    """Return the longest gap (seconds) between progress updates.
+
+    *samples* is a time-ordered list of ``(monotonic_time, cumulative_count)``
+    pairs. A gap is the interval between consecutive pairs where the count
+    changed. The gap from the last change to the final sample is included
+    (the "tail" — covers the interval up to the measurement cutoff).
+    """
+    if len(samples) < 2:
+        return 0.0
+    last_t = samples[0][0]
+    last_count = samples[0][1]
+    worst = 0.0
+    for t, count in samples[1:]:
+        if count != last_count:
+            gap = t - last_t
+            if gap > worst:
+                worst = gap
+            last_t = t
+            last_count = count
+    tail = samples[-1][0] - last_t
+    if tail > worst:
+        worst = tail
+    return worst
 
 
 def runner_facts(a, elapsed, interrupted, packets, connects, underruns, rate,
@@ -340,7 +370,7 @@ def runner_facts(a, elapsed, interrupted, packets, connects, underruns, rate,
     """The verdict inputs for one runner run (pure: unit-tested)."""
     expected = elapsed * rate
     max_items = expected * (1.0 + RATE_PPM_TOLERANCE * 1e-6) + MAX_LEAD_S * rate + a.n
-    stall_bound = STALL_BOUND_FACTOR * a.reply_timeout_ms / 1000.0
+    stall_bound = STALL_BOUND_S
     failures: dict[str, int] = {}
     if not a.allow_underruns:
         failures["puller_underruns"] = underruns

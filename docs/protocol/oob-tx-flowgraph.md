@@ -245,11 +245,13 @@ harnesses): the run lasted the requested duration (stopped early is
 of elapsed × rate (sink ticks in the clock model, packets in the runner,
 with an upper bound proportional to duration at 200 ppm to cover SDR
 clock drift over 24 h runs); the flowgraph showed continuous progress
-(the longest stall gap stayed below 2× the reply timeout); the endpoint
+(the longest stall gap stayed below the fixed 2 s bound); the endpoint
 connected (unless an absence run says otherwise); every worker thread was
 alive; and zero carrier gaps, sync or CC breaks, and (unless the run
 allows them) underruns. The `RESULT` line prints elapsed, expected and
-moved counts, and the measured ppm offset. SDR driver underflows are
+moved counts, and `surplus_ppm` — packets moved versus expected, including
+the pull-to-RF lead (about +0.6 s worth on short runs; the lead is
+recorded as open). SDR driver underflows are
 **not** in the verdict: a bench log captures the driver's output and
 checks it separately.
 

@@ -12,7 +12,7 @@ counter moved (PR #91 QA-3). A run passes only when all of these hold:
 - every worker thread was still alive at the end;
 - the failure counters are zero (carrier gaps, sync, CC, underruns
   unless the run allows them, and stall gaps — the longest interval
-  without packet progress, checked against 2x the reply timeout).
+  without packet progress, checked against a fixed 2 s bound).
 
 SDR driver underflows (UHD's ``U``, SoapySDR's ``UUU`` / underflow log) are
 **not** in this verdict: the runner cannot see them. A bench log must

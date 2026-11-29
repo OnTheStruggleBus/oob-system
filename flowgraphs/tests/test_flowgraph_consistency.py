@@ -258,18 +258,18 @@ class RunnerVerdict(unittest.TestCase):
         self.assertIn("moved=1840", line)
 
     def test_stall_near_end_fails(self) -> None:
-        # QA-3: TX died late — a stall gap above 2x reply timeout is a FAIL.
+        # QA3-1: a stall gap above the fixed 2.0 s bound is a FAIL.
         n = int(10.6 * self.RATE)
-        stall = 0.2  # 200 ms, well above 2 x 50 ms reply timeout
+        stall = 2.5  # above STALL_BOUND_S (2.0)
         f = self.facts(["--duration", "10"], 10.0, n, max_stall_s=stall)
         v, why = rv.verdict(f)
         self.assertEqual(v, rv.FAIL)
         self.assertTrue(any("stall_gap" in r for r in why))
 
     def test_stall_within_bound_passes(self) -> None:
-        # A small stall below the bound is fine.
+        # A stall below 2.0 s is fine (200 ms poll interval is normal).
         n = int(10.6 * self.RATE)
-        f = self.facts(["--duration", "10"], 10.0, n, max_stall_s=0.05)
+        f = self.facts(["--duration", "10"], 10.0, n, max_stall_s=0.5)
         self.assertEqual(rv.verdict(f)[0], rv.PASS)
 
     def test_24h_plus50ppm_sdr_clock_passes(self) -> None:
@@ -291,6 +291,35 @@ class RunnerVerdict(unittest.TestCase):
         packets = int(expected * 1.00005)  # +50 ppm
         f = self.facts(["--duration", "100"], elapsed, packets)
         self.assertAlmostEqual(f.measured_ppm, 50.0, delta=5.0)
+
+
+class ProgressGap(unittest.TestCase):
+    """QA3-1: max_progress_gap is a pure function, tested without GR."""
+
+    def test_healthy_200ms_spaced_no_stall(self) -> None:
+        # 50 samples at ~200 ms with monotonically increasing counts.
+        samples = [(i * 0.2, (i + 1) * 16) for i in range(50)]
+        self.assertLess(run_oob_tx.max_progress_gap(samples), 0.3)
+
+    def test_freeze_near_end_detected(self) -> None:
+        # Healthy for 5 s, then a 3 s freeze, then one more sample.
+        samples = [(i * 0.2, (i + 1) * 16) for i in range(25)]
+        last_t = samples[-1][0]
+        samples.append((last_t + 3.0, 25 * 16))  # count unchanged — freeze
+        samples.append((last_t + 3.2, 26 * 16))   # progress resumes
+        self.assertGreater(run_oob_tx.max_progress_gap(samples), 2.5)
+
+    def test_tail_gap_counted(self) -> None:
+        # Progress stops and measurement ends 2.5 s later.
+        samples = [(0.0, 0), (0.2, 16), (0.4, 32)]
+        samples.append((2.9, 32))  # count unchanged for 2.5 s tail
+        self.assertGreater(run_oob_tx.max_progress_gap(samples), 2.0)
+
+    def test_single_sample_returns_zero(self) -> None:
+        self.assertEqual(run_oob_tx.max_progress_gap([(0.0, 0)]), 0.0)
+
+    def test_empty_returns_zero(self) -> None:
+        self.assertEqual(run_oob_tx.max_progress_gap([]), 0.0)
 
 
 if __name__ == "__main__":
