@@ -10,8 +10,9 @@ counter moved (PR #91 QA-3). A run passes only when all of these hold:
   thread or a stopped clock fails here);
 - the endpoint connected at least once, unless the run is an absence run;
 - every worker thread was still alive at the end;
-- the failure counters are zero (carrier gaps, sync, CC, and underruns
-  unless the run allows them).
+- the failure counters are zero (carrier gaps, sync, CC, underruns
+  unless the run allows them, and stall gaps — the longest interval
+  without packet progress, checked against 2x the reply timeout).
 
 SDR driver underflows (UHD's ``U``, SoapySDR's ``UUU`` / underflow log) are
 **not** in this verdict: the runner cannot see them. A bench log must
@@ -56,6 +57,7 @@ class RunFacts:
     allow_absent: bool = False
     dead_threads: list[str] = field(default_factory=list)
     failures: dict[str, int] = field(default_factory=dict)
+    measured_ppm: float = 0.0  # (moved/expected - 1) in ppm; informational
 
 
 def verdict(f: RunFacts) -> tuple[str, list[str]]:

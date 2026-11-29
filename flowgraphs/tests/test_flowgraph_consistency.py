@@ -205,10 +205,11 @@ class RunnerVerdict(unittest.TestCase):
 
     RATE = ps.packet_rate(1.024e6, 188)
 
-    def facts(self, argv, elapsed, packets, interrupted=False, connects=1, underruns=0):
+    def facts(self, argv, elapsed, packets, interrupted=False, connects=1, underruns=0,
+              max_stall_s=0.0):
         a = run_oob_tx.parse(argv)
         return run_oob_tx.runner_facts(a, elapsed, interrupted, packets, connects,
-                                       underruns, self.RATE)
+                                       underruns, self.RATE, max_stall_s=max_stall_s)
 
     def test_full_run_passes(self) -> None:
         f = self.facts(["--duration", "10"], 10.0, int(10.65 * self.RATE))
@@ -255,6 +256,41 @@ class RunnerVerdict(unittest.TestCase):
         line = rv.result_line(v, why, f)
         self.assertTrue(line.startswith("RESULT: FAIL elapsed=10.0s requested=10.0s expected="))
         self.assertIn("moved=1840", line)
+
+    def test_stall_near_end_fails(self) -> None:
+        # QA-3: TX died late — a stall gap above 2x reply timeout is a FAIL.
+        n = int(10.6 * self.RATE)
+        stall = 0.2  # 200 ms, well above 2 x 50 ms reply timeout
+        f = self.facts(["--duration", "10"], 10.0, n, max_stall_s=stall)
+        v, why = rv.verdict(f)
+        self.assertEqual(v, rv.FAIL)
+        self.assertTrue(any("stall_gap" in r for r in why))
+
+    def test_stall_within_bound_passes(self) -> None:
+        # A small stall below the bound is fine.
+        n = int(10.6 * self.RATE)
+        f = self.facts(["--duration", "10"], 10.0, n, max_stall_s=0.05)
+        self.assertEqual(rv.verdict(f)[0], rv.PASS)
+
+    def test_24h_plus50ppm_sdr_clock_passes(self) -> None:
+        # QA-9: +50 ppm over 86400 s must PASS (within 200 ppm tolerance).
+        elapsed = 86400.0
+        expected = elapsed * self.RATE
+        packets = int(expected * (1.0 + 50e-6))
+        f = self.facts(["--duration", "86400"], elapsed, packets)
+        self.assertEqual(rv.verdict(f)[0], rv.PASS)
+
+    def test_impossible_count_still_fails(self) -> None:
+        # The existing 49,984-in-30s case must still FAIL.
+        f = self.facts(["--duration", "30"], 30.0, 49984)
+        self.assertEqual(rv.verdict(f)[0], rv.FAIL)
+
+    def test_measured_ppm_in_facts(self) -> None:
+        elapsed = 100.0
+        expected = elapsed * self.RATE
+        packets = int(expected * 1.00005)  # +50 ppm
+        f = self.facts(["--duration", "100"], elapsed, packets)
+        self.assertAlmostEqual(f.measured_ppm, 50.0, delta=5.0)
 
 
 if __name__ == "__main__":

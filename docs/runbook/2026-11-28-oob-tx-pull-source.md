@@ -139,7 +139,7 @@ pull-to-RF-port lead.
 **24 h** loopback with zero pull underruns and the null ratio logged, with
 the SDR named, TX into a 75 Ω dummy load or a terminated loopback RX
 (AGENTS.md §7). On the bench: pick the SDR from the supported set by the
-F4-1 level log; run `run_oob_tx.py --sink <hackrf|pluto> --closed-plant`
+F4-1 level log; run `run_oob_tx.py --sink <hackrf|pluto> --closed-plant --duration 86400`
 (`--uri ip:<address>` for a LibreSDR on Ethernet) at minimum gain against `seam_serve` (or the daemon) for
 24 h; commit both logs, the SDR driver's own output (underflows are not in the
 harness verdict) and the level log under `lab/captures/`; and re-measure

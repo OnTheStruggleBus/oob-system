@@ -41,10 +41,14 @@ here and in the ``.grc``.
 
 **Verdict.** ``RESULT: PASS`` only when the run lasted ``--duration``, the
 pull source moved packets at the carrier rate (within tolerance of elapsed
-x rate), the endpoint connected, and (unless ``--allow-underruns``) there
-were zero underruns; stopped early is ``INCOMPLETE`` (exit 3). SDR driver
-underflows are not in the verdict (see ``run_verdict.py``): a bench run
-must capture and check the driver's own log.
+x rate; the upper bound is proportional to duration at 200 ppm to cover
+SDR clock drift over 24 h runs), the flowgraph showed continuous progress
+(the longest stall gap stayed below 2x the reply timeout), the endpoint
+connected, and (unless ``--allow-underruns``) there were zero underruns;
+stopped early is ``INCOMPLETE`` (exit 3). The ``RESULT`` line prints the
+measured ppm offset. SDR driver underflows are not in the verdict (see
+``run_verdict.py``): a bench run must capture and check the driver's own
+log.
 
 **Hypothesized PHY.** Symbol rate and QPSK are documented (1.024 Msym/s,
 2 bits/symbol). Gray mapping, no differential coding, RRC alpha 0.5
@@ -281,17 +285,34 @@ def main(argv=None) -> int:  # pragma: no cover - needs GNU Radio
     signal.signal(signal.SIGTERM, on_signal)
     tb.start()
     t0 = time.monotonic()
+    last_progress_pkts = 0
+    last_progress_t = t0
+    max_stall_s = 0.0
     while not stop["now"] and (a.duration <= 0 or time.monotonic() - t0 < a.duration):
         time.sleep(0.2)
+        now = time.monotonic()
+        pkts = src.packets()
+        if pkts != last_progress_pkts:
+            gap = now - last_progress_t
+            if gap > max_stall_s:
+                max_stall_s = gap
+            last_progress_pkts = pkts
+            last_progress_t = now
     elapsed = time.monotonic() - t0
     tb.stop()
     tb.wait()
+    final_stall = time.monotonic() - last_progress_t
+    if final_stall > max_stall_s:
+        max_stall_s = final_stall
     if stop["by"]:
         print(f"qpsk_oob_tx: stopped by {stop['by']}", file=sys.stderr, flush=True)
     facts = runner_facts(a, elapsed, stop["by"] is not None, src.packets(),
-                         src.connects(), src.underruns(), rate)
+                         src.connects(), src.underruns(), rate,
+                         max_stall_s=max_stall_s)
     v, reasons = verdict(facts)
-    print(result_line(v, reasons, facts, extra=f"unit=packets {src.log_line()}"), flush=True)
+    ppm_extra = f"ppm={facts.measured_ppm:+.1f}" if facts.measured_ppm != 0.0 else ""
+    print(result_line(v, reasons, facts,
+                      extra=f"unit=packets {ppm_extra} {src.log_line()}".strip()), flush=True)
     if a.sink not in ("null", "file"):
         print("qpsk_oob_tx: note: SDR driver underflows are not in this verdict; "
               "check the driver's log", flush=True)
@@ -303,19 +324,39 @@ def main(argv=None) -> int:  # pragma: no cover - needs GNU Radio
 #: driver buffers) before the verdict calls the count impossible.
 MAX_LEAD_S = 2.0
 
+#: SDR clock tolerance for the upper-bound check: 200 ppm covers every
+#: radio in the supported set (HackRF ~20 ppm, Pluto ~25 ppm, LibreSDR
+#: similar) with margin for temperature drift over a 24 h soak.
+RATE_PPM_TOLERANCE = 200
 
-def runner_facts(a, elapsed, interrupted, packets, connects, underruns, rate) -> RunFacts:
+#: The flowgraph must show packet progress within this many multiples of
+#: the reply timeout; a longer gap means the pull block or the sink has
+#: stalled (QA-3).
+STALL_BOUND_FACTOR = 2.0
+
+
+def runner_facts(a, elapsed, interrupted, packets, connects, underruns, rate,
+                 max_stall_s: float = 0.0) -> RunFacts:
     """The verdict inputs for one runner run (pure: unit-tested)."""
     expected = elapsed * rate
+    max_items = expected * (1.0 + RATE_PPM_TOLERANCE * 1e-6) + MAX_LEAD_S * rate + a.n
+    stall_bound = STALL_BOUND_FACTOR * a.reply_timeout_ms / 1000.0
+    failures: dict[str, int] = {}
+    if not a.allow_underruns:
+        failures["puller_underruns"] = underruns
+    if max_stall_s > stall_bound and elapsed > stall_bound:
+        failures["stall_gap"] = int(max_stall_s * 1000)
+    measured_ppm = ((packets / expected) - 1.0) * 1e6 if expected > 0 else 0.0
     return RunFacts(
         requested_s=a.duration,
         elapsed_s=elapsed,
         interrupted=interrupted,
         expected_items=expected,
         moved_items=packets,
-        max_items=expected + MAX_LEAD_S * rate + a.n,
+        max_items=max_items,
         connected=connects > 0,
-        failures={} if a.allow_underruns else {"puller_underruns": underruns},
+        failures=failures,
+        measured_ppm=measured_ppm,
     )
 
 

@@ -243,12 +243,15 @@ Three layers, all box-free:
 harnesses): the run lasted the requested duration (stopped early is
 `INCOMPLETE`, exit 3); items moved at the carrier's rate within tolerance
 of elapsed × rate (sink ticks in the clock model, packets in the runner,
-with an upper bound so an impossible count fails too); the endpoint
+with an upper bound proportional to duration at 200 ppm to cover SDR
+clock drift over 24 h runs); the flowgraph showed continuous progress
+(the longest stall gap stayed below 2× the reply timeout); the endpoint
 connected (unless an absence run says otherwise); every worker thread was
 alive; and zero carrier gaps, sync or CC breaks, and (unless the run
 allows them) underruns. The `RESULT` line prints elapsed, expected and
-moved counts. SDR driver underflows are **not** in the verdict: a bench
-log captures the driver's output and checks it separately.
+moved counts, and the measured ppm offset. SDR driver underflows are
+**not** in the verdict: a bench log captures the driver's output and
+checks it separately.
 
 The representative runs, the absence drill and what broke are in the
 runbook entry for #36
@@ -259,7 +262,7 @@ runbook entry for #36
 The G0.5 exit evidence is a **24 h loopback with zero pull underruns and
 the null ratio logged** (F6-2), with the SDR named. It runs on the bench
 host once the SDR and the F3-7 chain are there: the real block through
-`run_oob_tx.py --sink <hackrf|pluto> --closed-plant` (the supported-set
+`run_oob_tx.py --sink <hackrf|pluto> --closed-plant --duration 86400` (the supported-set
 radio the F4-1 level log picks) into a 75 Ω dummy load or a
 terminated loopback RX, pulling from `seam_serve` (or the daemon), both
 logs committed under `lab/captures/` and referenced from the gate. The
