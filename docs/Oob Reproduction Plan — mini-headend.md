@@ -178,16 +178,11 @@ Marshal) converts several §1 unknowns into engineering inputs:
   about 20 s. That figure is arithmetic, not an observation, and assumes no
   extra time for a lock attempt. The dwell is a different timer from the
   40 s no-lock timeout of the manual carrier select below.
-- **Sixth carrier is 107.75 MHz — project-wide change pending:** Marshal
-  supplied the ten-carrier list with **107.75 MHz** sixth (2026-11-28, "6th
-  is 107.75"), matching the GBI. The other nine carriers and the order agree
-  with the list above. That list, `docs/facts.yaml`, the `rel/` tag list and
-  the FM-band notes still carry **107.25 MHz**, as does the DCH70 manual's
-  menu as recorded in §4.2. The project's own values are to change together,
-  after [PR #91](https://github.com/OnTheStruggleBus/oob-system/pull/91)
-  merges, because its flowgraph test ties the code's hunt table to the facts
-  file. Whether the earlier 107.25 readings were transcription errors has not
-  been checked; a d 02 capture shows what a box on this project lists.
+- **Sixth carrier — the GBI agrees with 107.75 MHz:** the GBI gives
+  **107.75 MHz**, as Marshal states ("6th is 107.75", 2026-11-28). The
+  project's own values change in
+  [PR #91](https://github.com/OnTheStruggleBus/oob-system/pull/91), with the
+  flowgraph code that a test ties to `docs/facts.yaml`.
 - **First concrete wire-format constraint:** the box accepts a stream only
   when it carries the proper **EMM provider ID — 0x0000 or 0x0001**.
   Receiving an `OOB_processor_config` message with a *different*
