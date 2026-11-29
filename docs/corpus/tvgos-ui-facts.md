@@ -5,12 +5,14 @@ On Screen 05.01. The rules and the meaning of the status are in the
 [corpus index](README.md): **everything on this page is `hypothesized`**.
 
 - **Recorded:** 2026-11-28, rewritten from a draft made in another Oob
-  session.
+  session; updated 2026-11-29 from later versions of that session's analysis.
 - **Source:** I2 in [donor image facts](donor-image-facts.md), extracted from
-  acquired image, sha256:76b9ee9ce388…6ee27f9.
-- **Weight:** second-hand. The draft cites these offsets through an interface
-  extraction that was not supplied, and the author of this page opened neither
-  it nor the image. Offsets and format strings are as the draft gives them.
+  acquired image, sha256:76b9ee9ce388…6ee27f9. The
+  [favorites section](#favorites-from-a-personality-flash) alone comes from I6.
+- **Weight:** second-hand. The drafts cite these offsets through an interface
+  extraction and a string catalog that were not supplied, and the author of this
+  page opened neither of them nor an image. Offsets and format strings are as
+  the drafts give them.
 
 These are observations of what the box does. They are not requirements for
 anything Oob builds: the box renders its own guide
@@ -26,12 +28,20 @@ Menu and screen copy is described, not quoted.
 | Program information | Title, episode, description, cast, rating, advisory, genre, audio and caption indicators | none given |
 | Operator message | Shows a message from the operator, with an empty state | 0x14B8A8 |
 | Purchase and parental | Price display; a rating block that sends the viewer to a settings web address (the address is not recorded) | 0x15C3D8 |
-| On-demand menus | Asset menus; see below | 0x14C382–0x14C75A |
+| On-demand menus | Asset menus; see below | 0x14C382–0x14C76A |
 | Service pages | Diagnostic readouts; see below | various |
 
-The draft also describes a favorites flow. It is **not recorded**: the offset
-it cites falls outside the guide region of this image, and the analysis
-reports the matching strings from a personality flash that has no digest.
+## Favorites, from a personality flash
+
+I6: extracted from acquired image, sha256:167218a8b189…e72f56e.
+
+These strings are in a [personality flash](donor-image-facts.md#what-i6-holds),
+not in the guide image. They are **not evidence about the guide application**.
+
+- Described: a favorites list with a sort choice, an off-air state, an action
+  that clears the list, a prompt for adding a channel, an empty state and a wait
+  state (0x36A0C–0x36B25).
+- Blocks of about 0x46A bytes repeat. *Inference:* one block per language.
 
 ## Grid
 
@@ -48,18 +58,21 @@ English, French, Spanish and Portuguese. Per-language entries for the
 to-be-announced label are at 0x14C038, 0x14C045, 0x14C052 and 0x14C062, and
 for the adult-rating label at 0x14C072, 0x14C07A, 0x14C082 and 0x14C08A.
 Country code and language appear to be provisioned values (about 0x14BE8E).
+A later draft reports English and Portuguese as complete and French and Spanish
+as fragments.
 
 ## Records and database
 
 - Record ID format `%03u-%05ld-%05ld-%03u` (0x14B8CE). The meaning of each
-  field is unknown.
+  field is unknown. The client prints records with it; it is not evidence of a
+  wire encoding.
 - A database status report (0x14C09C) covers content slots, the density of
   gaps and to-be-announced entries, purges with 16-bit reason codes, and the
   accounting of two heaps labelled S and L.
 
 ## On-demand markup
 
-Format strings between 0x14C382 and 0x14C75A:
+Format strings between 0x14C382 and 0x14C76A:
 
 | Use | Format string |
 | --- | --- |

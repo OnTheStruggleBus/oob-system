@@ -16,10 +16,25 @@ The authoring side is the
 - **Image facts:** [donor image facts](donor-image-facts.md), image I2 unless
   stated.
 - **Interface facts:** [TVGOS interface facts](tvgos-ui-facts.md), second-hand
-  observations from the same image.
+  observations from I2.
+- **Drafts:** two versions of a feed draft from another Oob session. The second
+  (2026-11-28) was revised after that session's own adversarial review.
+  Where they differ, this page follows the second. It grades its claims by
+  source and calls some of them build targets; this page does not take over
+  either scheme. Every claim here is `hypothesized`.
 - **Unsupplied source** marks a claim the drafts take from a user interface
   extraction that was not supplied, and for which they give no offset. These
-  carry the least weight.
+  carry the least weight. The second draft's offset corrections rest on a
+  string catalog that was not supplied either.
+
+## Which images this covers
+
+- Only I2 has a resident guide application. Everything below about the
+  application comes from that one image of a DCT2224.
+- The DCT2500 platform (I3) refers to a `TVGOS1` object that it does not hold,
+  and a manifest in I6 names download types for several box classes.
+- *Open:* whether one feed would serve more than one class of box. The answer
+  affects channel allocation and provisioning.
 
 ## Transport
 
@@ -27,16 +42,21 @@ The authoring side is the
   **frequency, TSID and virtual channel number**. The evidence is the tune
   diagnostic format strings and the structured tune records. Per-field decode
   is unknown.
+- Only the tuning target has evidence. What carries the data on that channel
+  (a PSI or PSIP carousel, private packets, or an out-of-band path) is
+  unknown. The first draft treated "the data rides this channel" as settled;
+  the second downgrades it to the leading hypothesis.
 - **Whether listings travel in-band or out-of-band is still open (O13).** The
   strings above point to a tuned channel for this build. They do not settle
   it, and they say nothing about the boxes in this project's fleet. The
   [plan's test](../Oob%20Reproduction%20Plan%20—%20mini-headend.md#31-what-the-dct2000-installation-manual-pins-down-in-hand-2026-11-22)
   stands: feed candidate records and watch which side's message counters move.
-- The platform has reacquisition triggers, including the guide key (I3
-  diagnostic strings; the analysis repeats them for I2 without an offset).
-  *Inference:* a feed has to tolerate a re-tune in mid-session.
-- The draft gives a bandwidth figure from a document that is not in this
-  repository. It is not adopted.
+- The DCT2500 platform (I3) has a reacquisition trigger on the guide key. The
+  second draft reports that the guide application in I2 does **not** hold that
+  string, correcting an earlier attribution. *Inference:* a feed should still
+  tolerate a re-tune in mid-session.
+- The drafts give a bandwidth figure from a document that is not in this
+  repository, and the second calls it a heuristic. It is not adopted.
 
 ## Listings source and locale
 
@@ -45,7 +65,8 @@ The authoring side is the
   time, chosen by provisioning.
 - Country code and language are fields on the guide statistics page.
 - Four languages: English, French, Spanish and Portuguese
-  ([interface facts](tvgos-ui-facts.md#languages)).
+  ([interface facts](tvgos-ui-facts.md#languages)). The second draft reports
+  English and Portuguese as complete and French and Spanish as fragments.
 
 ## Capability fields
 
@@ -56,8 +77,16 @@ meanings and bit layouts are unknown.
   `NDB`, `ENS`.
 - Software filtering state, extended types, VOD clip support, recorder
   enabled, VOD, and high-resolution or scaled video.
-- A software version. Delivery-object version and application version appear
-  to be separate numbers.
+- A software version.
+
+## Object versions
+
+- The [manifest in I6](donor-image-facts.md#what-i6-holds) lists the objects a
+  deployed box expected to hold, by name and version. It is a download registry
+  in the box's flash.
+- The guide delivery object (73.04) and the application (05.01) carry separate
+  version numbers.
+- *Open:* whether the feed itself carries expected versions.
 
 ## Logical data model
 
@@ -66,7 +95,8 @@ meanings and bit layouts are unknown.
 - Groupings called **pack**, **msg** and **seg** (unsupplied source).
 - A record ID format, and a client database report that covers gap and
   to-be-announced density
-  ([interface facts](tvgos-ui-facts.md#records-and-database)).
+  ([interface facts](tvgos-ui-facts.md#records-and-database)). The format is
+  one the client uses to print records. It is not evidence of a wire encoding.
 - *Inference:* genre and category tables arrive with the feed, since the image
   holds none.
 
@@ -74,10 +104,17 @@ How any of this is encoded on the wire is unknown.
 
 ## Operator messages
 
-The application has an operator message screen. The record format and delivery
-of those messages rest on images that have no digest yet, so nothing about
-them is recorded here. *Open:* whether they arrive as a downloaded object, a
-path that might be tested without knowing the data protocol.
+- The application has an operator message screen.
+- A personality flash (I6) holds
+  [length-prefixed message records](donor-image-facts.md#what-i6-holds) dated a
+  few months after the build stamp of the 0793 platform. The draft reads them
+  as slot-based, with a variant per language. *Inference:* this application
+  generation displays them. Their content is not recorded.
+- An unavailable-state string (0x14B8BA) is read as what an expired slot shows.
+- **Delivery is a hypothesis.** The records were cached in flash; how they
+  arrived is unknown. The leading candidate is the download-object path that a
+  vendor document, not in this repository, describes for code and background
+  objects. That the same path carries message data is not shown.
 
 ## Video-on-demand markup
 
@@ -108,19 +145,28 @@ A proposal for when the gates allow it. It runs only on the closed plant
 (AGENTS.md §7), each step is a captured experiment, and a screen showing an
 address or serial goes in the git-crypt tier.
 
-1. With no feed, capture the guide statistics page as the baseline.
-2. Put an empty carrier at the candidate channel and compare the page.
+1. Baseline, which passes or fails nothing: with no feed, capture the guide
+   statistics page. *Expectation:* filtering not acquired and no connected PID.
+2. Second baseline: put an empty carrier at the candidate channel and compare
+   the page. This step learns what the fields mean.
 3. Send candidate data, comparing the page after each attempt.
-4. Separately, trace the platform's section-filter driver and the
+4. Separately, and without needing the data protocol: deliver a candidate
+   message object and watch the operator message screen.
+5. Separately, trace the platform's section-filter driver and the
    application's filter setup in a disassembler. This is a workstream of its
    own, under the cleanroom doctrine.
 
 ## Open items
 
 - The data protocol.
-- Transport: in-band or out-of-band (O13).
-- Capability and flag meanings.
+- What carries the data on the tuned channel, and whether listings are in-band
+  or out-of-band (O13).
+- One feed or several across box classes.
+- The fields of the tune records.
+- Capability and flag meanings, including the
+  [grid cell flags](tvgos-ui-facts.md#grid).
 - The software filtering state machine.
-- Operator message format, delivery and slot count.
-- The unsupplied extraction: supply it under the corpus rules, or drop the
-  claims that rest on it.
+- Operator message format, delivery path and slot count.
+- Whether the feed carries object versions.
+- The unsupplied extraction and string catalog: supply them under the corpus
+  rules, or drop the claims that rest on them.

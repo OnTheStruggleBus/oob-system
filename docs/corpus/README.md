@@ -37,7 +37,7 @@ extracted. They do not replace those routes or promote any message family.
 ## Pages
 
 - [Donor image facts](donor-image-facts.md): what static analysis found in
-  five DCT-family images.
+  eleven DCT-family and DVi-family images.
 - [TVGOS feed research](tvgos-feed.md): what those facts suggest about the
   guide feed, and what is still unknown.
 - [TVGOS interface facts](tvgos-ui-facts.md): screens and data formats
