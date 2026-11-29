@@ -121,17 +121,34 @@ check.
 **Pull-to-air lead (open).** The pacer is pulled ahead of airtime by
 everything queued downstream, not just this block's buffer. Measured on
 GNU Radio 3.10.12 (macOS, 16 KiB pages) with the null sink, the chain runs
-about **0.65 s** ahead of the sink clock in steady state: the 200 ms
+about **0.58–0.60 s** ahead of the sink clock in steady state: the 200 ms
 source buffer (rounded up to whole pages) plus the default byte, symbol
-and sample buffers behind it. A DAC message therefore reaches the RF port
-about 0.65 s after the pacer releases it, plus whatever the SDR driver
-buffers on the bench. No source bounds what the box tolerates, so the
+and sample buffers behind it. The figure is packets moved minus elapsed ×
+rate, over the rate, from the committed logs in
+`lab/captures/seam-loopback/2026-11-28/`: `soak-flowgraph.log`, +784
+packets in 1 h at 1361.7/s, 0.58 s; `coded204-flowgraph.log`, +752 at
+1254.9/s, 0.60 s. A DAC message therefore reaches the RF port about 0.6 s
+after the pacer releases it, plus whatever the SDR driver buffers on the
+bench.
+
+**A late reply adds to that, once.** Under the one-outstanding rule a
+reply that misses its timeout is still aired when it lands (step 3
+above), so its packets reach the RF port up to about `stall_drop_s`
+(10 s by default) plus the steady lead after the request was sent. When
+the endpoint stamped them before the stall rather than after it, a
+time-bearing message among them airs that much older than its stamp. A
+stall the endpoint itself causes delays the stamp too, so the packets
+leave fresh. Only a stall between stamping and the reply's arrival
+ages them (a slow socket or a descheduled flowgraph host). No source bounds what the box tolerates, so the
 lead is **not** claimed acceptable. It is queue latency on every
 time-bearing message that ADR-002 decision 2 stamps at pull (F6-16), and
-it stays open against that decision: before a time-bearing message
-reaches a box at G1, the lead is either bounded (smaller buffers) or
-compensated (a stamp offset in `oob-mux`), and measured again with the
-driver's buffers included. Follow-up for oob-po (PR #91 A-4). The chain
+it stays open against that decision. Before a time-bearing message
+reaches a box at G1, the steady lead must be bounded (smaller buffers) or
+compensated (a stamp offset in `oob-mux`) and measured again with the
+driver's buffers included. The late-reply case needs its own answer, in
+the same place: either a bound on how old a late reply may be when it
+airs, below `stall_drop_s`, or the block dropping a late reply that
+carries time-bearing packets. Follow-up for oob-po (PR #91 A-4). The chain
 stays on byte streams for the same reason: a first version wrapped the
 coding slot in 188-byte vectors, GNU Radio rounded each vector buffer up
 to 4096 packets, and the chain queued about 6.6 s ahead.

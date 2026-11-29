@@ -40,20 +40,24 @@ every run used the null sink (no RF) or the GR-free clock model.
   on the mmap tmpfile factory. The fix keeps every block referenced from
   the top block for its lifetime. The GRC-generated script was never
   affected, because it stores blocks as attributes.
-- *The chain queued 6.6 s ahead of the antenna.* The first chain wrapped
+- *The chain queued 6.6 s ahead of the RF port.* The first chain wrapped
   the coding slot in `stream_to_vector(188)` / `vector_to_stream`. GNU
   Radio rounds every buffer up to the page granularity (16 KiB here), so
   a 188-byte item buffer holds at least 4096 packets, about 3 s of
   airtime, and two of them sat in the chain. About 9,000 packets were
   queued at startup, so the pacer was being pulled more than six seconds
   ahead of airtime. The coding slot is now a byte-stream `basic_block`
-  that handles whole packets; the steady-state lead fell to about 0.6 s.
+  that handles whole packets; the steady-state lead fell to about
+  0.58–0.60 s (the flowgraph rows below: packets moved minus expected,
+  over the rate).
   A test now refuses packet-vector blocks in the `.grc`.
 - *The first long soak ran against no endpoint.* `seam_serve` was
   started with `--duration 2h3m`; its parser takes one unit only, so it
   printed a usage error and exited, and the puller null-filled for 18 min
-  before the `connects=0` in its log gave it away. The run is kept as an
-  absence soak (below): 91,411 null-filled requests, zero carrier gaps.
+  before the `connects=0` in its log gave it away. That run was
+  discarded: its endpoint log survived only as a re-typed line, and it
+  ran pre-fix code. A deliberate 10 min absence soak on the fixed code
+  (`--allow-absent`, below) replaces it.
   The nominal soak was restarted with `--duration 125m` behind a check
   that the socket exists. `docs/protocol/seam.md` had the same trap in its
   24 h recipe (`--duration 24h30m`); it now says `1470m`.

@@ -63,7 +63,7 @@ the endpoint, the reference puller and the tests all use it.
 | 8 | seq | u32 | increments per request, wraps |
 | 12 | n | u16 | packets requested, `1..=max_pull` |
 | 14 | packet_size | u16 | `188` (`hypothesized`, see above) |
-| 16 | puller_underruns | u32 | flowgraph's cumulative count of requests it null-filled itself (timeout or absence) |
+| 16 | puller_underruns | u32 | flowgraph's cumulative count of packet slots of `n` it null-filled itself: a request that timed out, each slot filled while that request was still outstanding (no request is sent for those), and each slot during absence or after a refusal |
 | 20 | puller_nulls | u32 | flowgraph's cumulative count of packets it null-filled itself |
 
 **Response, endpoint → flowgraph, 16-byte header then `n × packet_size` bytes:**
@@ -102,7 +102,14 @@ the sync byte 0x47. A status-1 response has no body.
   connection, which is then absence. The Rust reference puller
   (`seam_pull`) predates this rule: it discards late replies by `seq` and
   sends a new request each slot; aligning it is a follow-up
-  ([the OOB TX flowgraph](oob-tx-flowgraph.md#the-pull-block)).
+  ([the OOB TX flowgraph](oob-tx-flowgraph.md#the-pull-block)). **This
+  supersedes the #15 design note §2 and §7 on late replies**, which
+  discard them by `seq`. Under that rule a stall sent a new request each
+  slot, so it broke the note's own one-request-outstanding invariant
+  (PR #91 QA-1, QA-2). No frame changes. The architect accepted the rule
+  in the PR #91 re-review (A-11). How old a late reply can be when it
+  airs is recorded with the pull-to-air lead in
+  [the OOB TX flowgraph](oob-tx-flowgraph.md#timeout-versus-buffer-why-a-late-reply-is-not-a-carrier-gap).
 - **Absence (flowgraph side).** If connect fails or the connection drops,
   the block emits null packets at its own pace and retries about once a
   second. Each `work()` call served that way counts toward

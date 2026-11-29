@@ -4,7 +4,9 @@ The GNU Radio OOB TX flowgraph is the clock master (ADR-002 decision 2,
 r6 F6-2). This module is the block that pulls transport packets from the
 oob-mux seam endpoint (``crates/oob-mux/src/seam``, #15) over an
 ``AF_UNIX`` ``SOCK_STREAM`` socket, speaking seam protocol v1 exactly as
-the #15 design note §2 and ``docs/protocol/seam.md`` define it.
+``docs/protocol/seam.md`` defines it. The frames are the #15 design note
+§2's. The late-reply rule below follows ``seam.md``, which supersedes the
+note's discard-by-``seq`` rule (PR #91 QA-1, QA-2, A-11).
 
 Two layers, so the seam behaviour is testable without GNU Radio:
 
@@ -15,7 +17,12 @@ Two layers, so the seam behaviour is testable without GNU Radio:
     once, without sending or waiting, so a stalled endpoint costs the
     carrier nothing (QA-1). The late reply, when it lands, is aired in the
     next pull's slot rather than thrown away, because the pacer has already
-    released its packets (QA-2). A request outstanding for longer than
+    released its packets (QA-2). So a late reply's packets can air up to
+    about ``stall_drop_s`` after their request was sent (plus the chain's
+    steady lead). A time-bearing packet the endpoint stamped before the
+    stall airs that much older than its stamp. That case is open with the
+    pull-to-air lead (``docs/protocol/oob-tx-flowgraph.md``, ADR-002
+    decision 2 / F6-16; A-11). A request outstanding for longer than
     ``stall_drop_s`` drops the connection and reconnects. Absence or a
     dropped/refused connection -> local nulls with a reconnect about once
     per ``reconnect_interval_s``; the two cumulative counters ride in every
@@ -448,8 +455,9 @@ if HAVE_GR:  # pragma: no cover
         Output: ``uint8`` stream, whole packets, ``n * packet_size`` bytes
         per call. ``buffer_ms`` sizes this block's output buffer in airtime;
         the reply timeout must stay at or under half of it (design note
-        §2), so a late reply is covered by bytes already queued downstream
-        and the carrier never gaps.
+        §2), so the wait before a timeout is covered by bytes already
+        queued downstream; after it, pulls do not wait (``SeamPuller``),
+        so the carrier never gaps.
         """
 
         def __init__(
@@ -539,7 +547,7 @@ if HAVE_GR:  # pragma: no cover
         Byte streams, not 188-byte vectors, on purpose: GNU Radio rounds a
         buffer up to its page granularity, so a 188-byte item buffer holds
         at least 4096 packets (3 s of airtime) on a 16 KiB-page host, and
-        two of them made the chain queue ~6.6 s ahead of the antenna.
+        two of them made the chain queue ~6.6 s ahead of the RF port.
         """
 
         def __init__(

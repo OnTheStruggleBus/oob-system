@@ -8,8 +8,8 @@ GR-style backpressure), and a sink-clock thread drains one request's worth
 every airtime, as the SDR's sample clock would. Two failure counts come out
 of that, and they are different things:
 
-- ``puller_underruns`` — requests the block null-filled itself (seam
-  timeout or absence). Allowed while the daemon is gone; must be zero in a
+- ``puller_underruns`` — slots the block null-filled itself (seam
+  timeout, stall while a request is outstanding, or absence). Allowed while the daemon is gone; must be zero in a
   nominal run (G0.5, F6-2).
 - ``carrier_gaps`` — sink-clock ticks that found the buffer empty. On air
   this is a carrier gap, which reads as ``E 01`` on the box. Must be zero

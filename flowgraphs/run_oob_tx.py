@@ -299,8 +299,8 @@ def main(argv=None) -> int:  # pragma: no cover - needs GNU Radio
 
 
 #: The chain may run this far ahead of airtime (pull-to-RF-port lead, about
-#: 0.65 s measured with the null sink, plus driver buffers) before the
-#: verdict calls the count impossible.
+#: 0.58-0.60 s measured with the null sink in the committed logs, plus
+#: driver buffers) before the verdict calls the count impossible.
 MAX_LEAD_S = 2.0
 
 
