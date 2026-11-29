@@ -166,7 +166,10 @@ The stream inflates to 2,463,276 bytes. The table's length, 0x259624, is
 | Guide | `TVGOS1` (one reference), `<GUIDE> CLEAR COUNTS`, `Guide key toggles Reacq` |
 
 - *Inference:* the platform waits for EMM data on a carrier and moves to the
-  next one on timeout. No dwell duration was extracted.
+  next one on timeout. No dwell duration was extracted. A vendor document
+  gives a 2-second hunt dwell
+  ([Reproduction Plan §3.1](../Oob%20Reproduction%20Plan%20—%20mini-headend.md#31-what-the-dct2000-installation-manual-pins-down-in-hand-2026-11-22));
+  nothing here shows that it is the same timer.
 - `DVS208` sits beside SCTE 18. The `DVS` prefix is the form of SCTE Digital
   Video Subcommittee document numbers; this repository cites SCTE 55-2 as
   DVS-178. The source analysis called it a Motorola designation, which is not
