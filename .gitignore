@@ -6,3 +6,10 @@ rustc-ice-*.txt
 
 # macOS
 .DS_Store
+
+# Python
+__pycache__/
+*.pyc
+
+# GRC output: generated from flowgraphs/qpsk_oob_tx.grc (run_oob_tx.py is the versioned runner)
+/flowgraphs/qpsk_oob_tx.py

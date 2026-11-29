@@ -1,0 +1,69 @@
+# GRC definition for flowgraphs/oob_pull_source.py :: oob_pull_source (#36).
+# Point GRC at this directory: GRC_BLOCKS_PATH=flowgraphs/grc (see
+# flowgraphs/README.md). The generated script imports the module from
+# the flowgraphs/ directory it is written to.
+id: oob_pull_source
+label: OOB Seam Pull Source
+category: '[Oob]'
+flags: [python]
+
+parameters:
+- id: socket_path
+  label: Seam socket
+  dtype: string
+  default: /run/oob/seam.sock
+- id: n
+  label: Packets per request
+  dtype: int
+  default: '16'
+- id: reply_timeout_ms
+  label: Reply timeout (ms)
+  dtype: real
+  default: '50'
+- id: packet_size
+  label: Packet size
+  dtype: int
+  default: '188'
+  hide: part
+- id: stream_rate_bps
+  label: Packet stream rate (b/s)
+  dtype: real
+  default: '2048000'
+- id: buffer_ms
+  label: Output buffer (ms airtime)
+  dtype: real
+  default: '200'
+- id: log_every_s
+  label: Log every (s)
+  dtype: real
+  default: '10'
+
+asserts:
+- ${ n >= 1 and n <= 65535 }
+- ${ packet_size == 188 }
+- ${ reply_timeout_ms > 0 }
+
+outputs:
+- domain: stream
+  dtype: byte
+
+templates:
+  imports: import oob_pull_source
+  make: |-
+    oob_pull_source.oob_pull_source(
+        socket_path=${socket_path},
+        n=${n},
+        reply_timeout_ms=${reply_timeout_ms},
+        packet_size=${packet_size},
+        stream_rate_bps=${stream_rate_bps},
+        buffer_ms=${buffer_ms},
+        log_every_s=${log_every_s},
+    )
+
+documentation: |-
+  Pulls n transport packets per work() call from the oob-mux seam over an
+  AF_UNIX stream socket (seam protocol v1, docs/protocol/seam.md). Null-fills
+  on reply timeout, absence or refusal, so the carrier never gaps. Logs
+  underruns, own nulls, pacer nulls and the null ratio every log_every_s.
+
+file_format: 1

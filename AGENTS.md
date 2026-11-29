@@ -187,7 +187,7 @@ each deployment fills it with its own ("powered by Oob"); this supersedes
 the ArchaiTel Digital Cable placeholder. Release tags are `rel/<carrier>`
 (r5 F5-13), named for hunt-table carriers in box scroll order:
 `rel/75.25`, `rel/104.20`, `rel/72.75`, `rel/92.25`, `rel/98.25`,
-`rel/107.25`, `rel/107.40`, `rel/110.25`, `rel/116.25`, `rel/103.75` — in
+`rel/107.75`, `rel/107.40`, `rel/110.25`, `rel/116.25`, `rel/103.75` — in
 that sequence. Do not invent new component names; extend this set only
 via Marshal.
 
@@ -367,7 +367,9 @@ Marshal's merge, no review comments required.
    checks by CI job display name — today exactly `rustfmt`,
    `clippy (-D warnings)`, `nextest`, `cargo doc (warnings denied)`,
    `cargo-deny`, `gitleaks`, `agent-guard`, `mdbook (link check)`,
-   `docs facts`, `openapi drift`; require branches up to date; do
+   `docs facts`, `openapi drift`, `flowgraphs (python)`,
+   `flowgraphs (gnuradio)`; require
+   branches up to date; do
    not allow bypassing these settings; block force pushes and deletion.
    **Required checks grow with CI:** a required check that never reports
    blocks every merge, so each new CI job (schema + lineup CI next) is
@@ -380,7 +382,7 @@ These are hard rules with legal weight:
 
 - **Closed plant, always.** RF lives in terminated coax. Dummy load first
   on every new TX path; leakage sweep before connecting the plant. OOB
-  carriers sit in the FM broadcast band (104.2/107.25/107.40 MHz) —
+  carriers sit in the FM broadcast band (104.2/107.75/107.40 MHz) —
   shielding and termination are policy, not preference. A hub or bench
   that radiates gets shut down.
 - **Destructive box operations default to the sacrificial unit.** Code

@@ -120,6 +120,7 @@ cargo test --doc --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo deny check
 python3 ops/docs-summary.py --check && mdbook build && python3 ops/docs-anchors.py && python3 ops/docs-facts.py
+python3 -m unittest discover -s flowgraphs/tests -v   # flowgraphs (python); GR tests run when gnuradio imports
 ```
 
 The `agent-guard`, `gitleaks`, `openapi drift` and `mdbook (link check)` CI jobs run server-side and don't need a pre-push equivalent. Just don't weaken the hook files.
@@ -171,7 +172,7 @@ Acceptance is recorded by the PO role on the linked issue, against its acceptanc
 
 Read these every time. They have legal weight (AGENTS.md §7).
 
-- **Closed plant, always.** RF lives in terminated coax. Use a dummy load first on every new transmit path, and run a leakage sweep before connecting the plant. OOB carriers sit in the FM broadcast band (the OOB carriers at 104.2, 107.25 and 107.40 MHz), so shielding and termination are policy. A hub or bench that radiates gets shut down.
+- **Closed plant, always.** RF lives in terminated coax. Use a dummy load first on every new transmit path, and run a leakage sweep before connecting the plant. OOB carriers sit in the FM broadcast band (the OOB carriers at 104.2, 107.75 and 107.40 MHz), so shielding and termination are policy. A hub or bench that radiates gets shut down.
 - **Destructive box operations default to the sacrificial unit.** That covers code download campaigns, cold initialize, and flash write-back. Each needs typed confirmation from Marshal first. State exactly what will happen, then wait for an explicit yes.
 - **Flash recovery before download.** No download enable until a dump and a verified restore work by two routes (TL866 and 68k BDM). The recovery path (D0) is verified before any fleet box is touched.
 - **Never commit secrets.** No firmware, flash dumps, serials, Unit Addresses, key material, or the FPK in plaintext git, in chat, in issues, or in PRs. Box-identifying captures and key material live in the git-crypt tier or outside git, and are referenced by path only (AGENTS.md §5). gitleaks runs in CI.

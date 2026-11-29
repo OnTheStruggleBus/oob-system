@@ -415,6 +415,9 @@ get folded in at the next revision.
 - Awaiting (owner action from F5-10): add `mdbook (link check)`,
   `docs facts` and `openapi drift` to the `main` ruleset's required
   checks once they have reported green (AGENTS.md §6 rule 6).
+- Awaiting (owner action from #36): add `flowgraphs (python)` and
+  `flowgraphs (gnuradio)` to the `main` ruleset's required checks once
+  they have reported green on the #36 PR (AGENTS.md §6 rule 6).
 - Next physical actions: box census, SEM bench bring-up, PHY bench at a
   high hunt carrier, first connect-message experiment.
 

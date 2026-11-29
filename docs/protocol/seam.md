@@ -4,8 +4,10 @@ How the GNU Radio flowgraph pulls transport packets from the daemon's pacer.
 Source of truth: `oob_mux::seam` (`cargo doc -p oob-mux`); this page is the
 contract both sides build against. Built by issue #15 to ADR-002 decision 2
 and r6 F6-2 (both accepted 2026-11-22); the transport is Marshal's ruling
-of 2026-11-23 on the #15 design note. The flowgraph side is #36
-(hardware-blocked), which implements the block against this page.
+of 2026-11-23 on the #15 design note. The flowgraph side is #36: the
+block and the flowgraph are described in
+[the OOB TX flowgraph](oob-tx-flowgraph.md); only its 24 h RF run waits
+on the bench hardware.
 
 This is Oob's own protocol between two of its processes, not a box wire
 format, so it has no `documented` / `hypothesized` / `verified` status. One
@@ -61,7 +63,7 @@ the endpoint, the reference puller and the tests all use it.
 | 8 | seq | u32 | increments per request, wraps |
 | 12 | n | u16 | packets requested, `1..=max_pull` |
 | 14 | packet_size | u16 | `188` (`hypothesized`, see above) |
-| 16 | puller_underruns | u32 | flowgraph's cumulative count of requests it null-filled itself (timeout or absence) |
+| 16 | puller_underruns | u32 | flowgraph's cumulative count of packet slots of `n` it null-filled itself: a request that timed out, each slot filled while that request was still outstanding (no request is sent for those), and each slot during absence or after a refusal |
 | 20 | puller_nulls | u32 | flowgraph's cumulative count of packets it null-filled itself |
 
 **Response, endpoint → flowgraph, 16-byte header then `n × packet_size` bytes:**
@@ -90,10 +92,24 @@ the sync byte 0x47. A status-1 response has no body.
   `reply_timeout` for a reply; default no more than half the airtime of its
   downstream buffer, a block parameter and not a constant. On timeout it
   emits `n` null packets itself, increments `puller_underruns` and
-  `puller_nulls`, and goes on. A reply to an earlier request arrives later
-  carrying an old `seq`: the block reads it off the socket in full and
-  discards it, and a frame left half-read by a timeout is finished before
-  the next one is parsed.
+  `puller_nulls`, and goes on — but the request stays outstanding. Until
+  its reply lands the block sends nothing new and fills each slot with
+  nulls at once, without waiting again, so a stalled endpoint never sees a
+  second request and never slows the carrier. The late reply, read off in
+  full (a frame left half-read is finished first), is aired in the next
+  slot rather than discarded, because the pacer has already released its
+  packets. A request outstanding past a bound (10 s by default) drops the
+  connection, which is then absence. The Rust reference puller
+  (`seam_pull`) predates this rule: it discards late replies by `seq` and
+  sends a new request each slot; aligning it is a follow-up
+  ([the OOB TX flowgraph](oob-tx-flowgraph.md#the-pull-block)). **This
+  supersedes the #15 design note §2 and §7 on late replies**, which
+  discard them by `seq`. Under that rule a stall sent a new request each
+  slot, so it broke the note's own one-request-outstanding invariant
+  (PR #91 QA-1, QA-2). No frame changes. The architect accepted the rule
+  in the PR #91 re-review (A-11). How old a late reply can be when it
+  airs is recorded with the pull-to-air lead in
+  [the OOB TX flowgraph](oob-tx-flowgraph.md#timeout-versus-buffer-why-a-late-reply-is-not-a-carrier-gap).
 - **Absence (flowgraph side).** If connect fails or the connection drops,
   the block emits null packets at its own pace and retries about once a
   second. Each `work()` call served that way counts toward
@@ -197,14 +213,14 @@ is the 24 h step below.
 
 The G0.5 exit needs a **24 h loopback with zero underruns** (F6-2). That
 is not run inside the build task. It is an ops step that pairs with #36,
-which is hardware-blocked: the same 24 h window, on the bench host, with the
+whose software is built and whose RF run waits on the bench hardware: the same 24 h window, on the bench host, with the
 real GNU Radio block pulling from `seam_serve` (or the daemon), logs from
 both sides committed as G0.5 evidence, and the F5-10/F6-2 exit criteria
 checked off by Marshal at the gate. Until then the harness above is the
 short representative run. To run the box-free 24 h variant on any host:
 
 ```text
-seam_serve --duration 24h30m --log-every 5m   # endpoint first
+seam_serve --duration 1470m --log-every 5m    # endpoint first (24 h 30 min; one unit only)
 seam_pull  --duration 24h    --log-every 5m   # then the clock master
 ```
 

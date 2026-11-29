@@ -83,7 +83,8 @@ history.
      (LO) spike in a DATV test that a genuine Pluto did not show — right where a
      narrowband carrier lives — so it goes through the same metered
      dummy-load bench rule; full profile in P3-4. Choose this over the
-     HackRF clone if the gr-iio flowgraph stack and Ethernet placement
+     HackRF clone if the Pluto-family flowgraph path (SoapyPlutoSDR, or
+     gr-iio) and Ethernet placement
      are worth more than the HackRF's wider community support (a bench
      input, not a ranking).
 3. **Decision point:** G0.5 exit records the primary and its level log as
@@ -242,7 +243,8 @@ decide from the first STARVUE capture, not before.)
   returns, and current price before any order).
 - **What it is:** PlutoSDR-firmware-compatible clone — AD9363
   transceiver + Zynq 7020, runs the unofficial Pluto firmware port, so
-  the project's gr-iio flowgraphs and libiio tooling work unchanged.
+  the project's flowgraph (SoapyPlutoSDR by default, gr-iio as the
+  alternative) and libiio tooling work unchanged.
 - **Why it fits this project:** native **70 MHz–6 GHz** range (the
   whole hunt table with no firmware hack); 0.5 ppm-class VCTCXO +
   external reference option (drift answers P3-1); built-in Gigabit
@@ -255,11 +257,12 @@ decide from the first STARVUE capture, not before.)
   QPSK carrier that spike sits mid-channel, so the P0-1 metering rule
   (dummy load, spectrum + level log) applies in full; seller variance
   and a thinner support trail than genuine Analog hardware; Ethernet
-  support varies by software stack (verify gr-iio-over-network on
+  support varies by software stack (verify SoapyPlutoSDR and gr-iio over
+  the network, `run_oob_tx.py --sink pluto --uri ip:<address>`, on
   arrival).
 - **Status:** eventual option, not an immediate buy. Enters through
   one of three doors: (a) the P0-1 supported set, if its level log and
-  gr-iio/Ethernet fit make it the bench-chosen primary;
+  flowgraph/Ethernet fit make it the bench-chosen primary;
   (b) a second-radio need where full-duplex + Ethernet beats a dongle;
   (c) the Interconnect hub radio (Appendix A), where its Ethernet
   native placement is the best fit of any radio on this list.

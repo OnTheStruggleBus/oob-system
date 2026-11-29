@@ -31,3 +31,10 @@ messages — ECM40, ECM41 and EMM95 — plus the key-hierarchy roles and the
 box-internal ACP oracle. Synthesized from reverse-engineering research, it
 carries structure and field roles only: no key values, no Unit Addresses,
 and every family at `hypothesized`, never `documented` and never `verified`.
+
+The fifth chapter, [the OOB TX flowgraph](oob-tx-flowgraph.md), is the
+other end of the seam: the GNU Radio clock master, its pull block, the
+QPSK 1.024 Msym/s chain with the SCTE 55-1 coding slot still a
+placeholder until O7, the closed-plant sink rules and the box-free
+loopback. It is the start of the PHY record; `phy.md` takes the O7
+parameters when they arrive.

@@ -347,8 +347,8 @@ Pinned where it matters, FOSS where possible, everything scriptable.
 
 | Tool | Role | Notes |
 | --- | --- | --- |
-| GNU Radio 3.10 + gr-osmosdr + gr-iio | OOB PHY | Flowgraphs versioned in-repo |
-| hackrf and libiio host tools | OOB TX supported set / upstream RX | Supported set: ADALM-Pluto (gr-iio, range hack), HackRF One clone, LibreSDR (gr-iio over Ethernet). Primary chosen at the G0.5 bench by the F4-1 level log (Marshal, 2026-11-23) |
+| GNU Radio 3.10 + gr-soapy (SoapySDR), with gr-osmosdr + gr-iio as alternatives | OOB PHY | Flowgraphs versioned in-repo. SoapySDR is the default RF path, "plug and play … a 'bring what you have' kind of project" (Marshal, 2026-11-28); it stays inside the flowgraph process (ADR-004 §1) |
+| hackrf, SoapySDR and libiio host tools | OOB TX supported set / upstream RX | Supported set: ADALM-Pluto (SoapyPlutoSDR or gr-iio, range hack), HackRF One clone (SoapyHackRF or gr-osmosdr), LibreSDR (SoapyPlutoSDR or gr-iio, over Ethernet). Primary chosen at the G0.5 bench by the F4-1 level log (Marshal, 2026-11-23). Another radio the bench already has (UHD, any SoapySDR device) may run the flowgraph, metered the same way; it is not a primary candidate |
 | inspectrum | Capture analysis | Symbol/constellation inspection of recorded baseband |
 | tsduck (`tsp`, `tsdump`, tables plugins) | Mux scaffolding + PSI/SI inspection | Also early playout; dvbsnoop as cross-check |
 | ffmpeg/ffprobe | Playout + encode lint | MPEG-2 MP@ML only (F3-6) — lint runs in CI and in the Console |
@@ -423,7 +423,7 @@ AGENTS.md §6.6).*
 **Release tags (r5 F5-13):** tags use the collision-safe format
 `rel/<carrier>` — hunt-table carriers in the box's d 02 scroll order:
 `rel/75.25`, `rel/104.20`, `rel/72.75`, `rel/92.25`, `rel/98.25`,
-`rel/107.25`, `rel/107.40`, `rel/110.25`, `rel/116.25`, `rel/103.75`.
+`rel/107.75`, `rel/107.40`, `rel/110.25`, `rel/116.25`, `rel/103.75`.
 
 ## 8. Documentation policy (in scope from build, Marshal's directive 2026-11-22)
 
