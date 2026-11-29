@@ -169,6 +169,21 @@ Marshal) converts several §1 unknowns into engineering inputs:
   75.25 → 104.20 → 72.75 → 92.25 → 98.25 → 107.25 → 107.40 → 110.25 →
   116.25 → 103.75 MHz. After a cold reset the box round-robin hunts ("hunt"
   on the LED) until it finds a valid stream.
+- **Hunt dwell and triggers** (documented in the Motorola GBI training
+  deck, not in this manual; source and status in the
+  [Capture Rig Specification §4.1](Capture%20Rig%20Specification%20—%20mini-headend.md#41-vendor-field-reference-motorola-gbi);
+  not box-verified): the box stays **2 seconds on each frequency** while it
+  hunts. A hunt starts on a new installation, a front-panel diagnostic
+  override, or a cold reset. One pass over the ten carriers is therefore
+  about 20 s. That figure is arithmetic, not an observation, and assumes no
+  extra time for a lock attempt. The dwell is a different timer from the
+  40 s no-lock timeout of the manual carrier select below.
+- **Open discrepancy — sixth carrier:** the GBI text extraction gives
+  **107.75 MHz** where this manual gives **107.25 MHz**, as does the DCH70
+  manual's frequency menu (§4.2). The table above, `docs/facts.yaml` and
+  the `rel/` tag list keep 107.25. It is not yet known whether the deck
+  prints 107.75 or the extraction misread it; Marshal's check of the slide,
+  or a d 02 capture of the list, settles it.
 - **First concrete wire-format constraint:** the box accepts a stream only
   when it carries the proper **EMM provider ID — 0x0000 or 0x0001**.
   Receiving an `OOB_processor_config` message with a *different*
@@ -214,6 +229,8 @@ Marshal) converts several §1 unknowns into engineering inputs:
 - **Census fields for O2** (d 01): Platform ID / Family ID / Model ID
   (sample: 0x0008 / 0x0000 / 0x008F) plus tuner variant
   (V1000D2 / V1000D3C / V860 / V860D / V860DL) — record per box at census.
+  A DCT2500 sample from a second source is in
+  [§4.3](#43-motorola-model-feature-matrix-gbi).
 - **Scope note:** the platform also supports *analog* descrambling (gated
   sync suppression, dynamic gated sync, video inversion, audio privacy,
   Hamlin compatibility). Interesting period-authentic stretch, but out of
@@ -893,6 +910,71 @@ goes hunting, a DCT6200/6412 is worth more to this project than any DCH.
 The platform matrix now has four rows: **DCT2000 (68k) · DCT2500
 (Broadcom/MIPS) · DCH70 (DCT700-line, card security) · DCT6000
 (Broadcom/MIPS HD, integrated security).**
+
+## 4.3 Motorola model feature matrix (GBI)
+
+Source: *Motorola General Business Information, Set Top Box, Rev. 2.2,
+2005* (the GBI). It is a Motorola copyright document held outside this
+repository and is not committed. **Status: documented** (vendor source),
+not box-verified. The cells below were taken from a text extraction of the
+deck and have **not been independently checked against it**; the cells
+named under *Cells to check* are in doubt.
+
+This is reference data. It adds no box to the estate, gives no model any
+planning weight, and creates no box type: new types enter only by upstream
+PR (ADR-003 §2). The box-type catalog, `ops/units.yaml`, does not exist
+yet; [#30](https://github.com/OnTheStruggleBus/oob-system/issues/30)
+creates it and settles its schema. This section is an input to that work.
+
+`X` = the deck marks the capability. `X*` = optional. A blank cell means no
+mark in the extraction, which is not proof that the model lacks the
+capability. "Adv AV" is the deck's advanced audio/video column.
+
+| Model | M-Card | Analog | Digital | HD | DVR | Dual tuner | OOB | RF return | DOCSIS/DSG | MoCA | Adv AV |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DCT700 | | | X | | | | X | X | | | |
+| DCT1000/2000 | | X | X | | | | X | X | | | |
+| DCT1800 | | X | X | | | | X | X | | | |
+| DCT2500 | | X | X | | | | X | X | | | |
+| DCT3080 | | | X | X | X | | X | X | X | | |
+| DCT3400 series | | | X | X | X | X | X | X | | X | |
+| DCT5100 | X | X | X | | | | X | X | | X | |
+| DCT6200 series | X | X | X | 6208 | | | X | X | | X | |
+| DCT6400 series | X | X | X | X | X | | X | X | | X | |
+| QIP2500 | | | X | | | | X | | X | | |
+| QIP6200 | | X | X | | | | X | | X | X | |
+| QIP6416 | | X | X | X | X | | X | | X | X | |
+| DCH100 | X | | X | | | | X | X | | X | |
+| DCH200 | X | X | X | | | | X | X | | | |
+| DCH3200 | X | | X | X | | | X | X | X* | | X |
+| DCH6200 | X | X | X | X | | | X | X | X* | | X |
+| DCH3416 | X | | X | X | X | X | X | X | X* | | X |
+| DCH6416 | X | X | X | X | X | X | X | X | X | | X |
+
+**Cells to check** against the deck before any of them seeds the catalog.
+Each disagrees with §4.2:
+
+- **M-Card on the DCT6200 and DCT6400 series.** §4.2 records the DCT6200,
+  6208, 6412 and 6416 as integrated security with no CableCARD slot.
+- **Dual tuner blank on the DCT6400 series.** §4.2 records the 6412 and
+  6416 as dual-tuner.
+- **`6208` in the HD cell of the DCT6200 series.** §4.2 calls the whole
+  line the HD generation and lists the 6208 as a single-tuner DVR variant.
+  Which column the entry belongs to is unclear.
+
+The extraction may have shifted marks between columns, so a check of these
+rows should cover the whole table.
+
+**DCT2500 identifiers** (GBI, from its d 01 General Status screen; one
+sample, to be recorded per box at census, E3):
+
+| Field | Value |
+| --- | --- |
+| Platform ID | 0x0053 |
+| Family ID | 0x000C |
+| Model ID | 0x0007 |
+| Tuner | ACD2204 |
+| Remod channel (North American) | 3 or 4 |
 
 ## 5. Repository and harness design
 
