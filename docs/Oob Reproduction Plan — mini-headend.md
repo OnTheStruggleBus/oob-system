@@ -305,6 +305,8 @@ Code and artwork are never copied. UI text is never copied verbatim: a
 diagnostic string the unit emits is recorded as a fact with provenance, while
 screen and menu copy is only described.
 
+Corpus specs live in [`docs/corpus/`](corpus/README.md).
+
 **Solo cleanroom hygiene.** This is cleanroom discipline at solo weight, not a
 two-team clean room. Implementation works from the spec document. The binary
 is not open during implementation. The discipline is kept by process, not by
