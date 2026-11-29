@@ -62,9 +62,11 @@ I2: extracted from acquired image, sha256:76b9ee9ce388…6ee27f9.
 ### The two files agree
 
 I2 holds the 0793 platform object at the same base offset, 99.1 % identical
-to I1 (6,101 differing bytes). The differences are confined to the exception
-vector table (0x00000A–0x000467), the boot block (0x00060C–0x001D0D) and four
-sites of at most 74 bytes.
+to I1 (6,101 differing bytes). The differences are confined to a vector-table
+region (0x00000A–0x000467), the boot block (0x00060C–0x001D0D) and four
+sites of at most 74 bytes. A 68k vector table ends at 0x3FF, so the region
+runs past the table; the copyright notice listed under
+[Identity](#identity) (0x441) falls inside it.
 
 - The agreement shows that the two files are consistent with each other. It
   does not show that either is genuine: the flash read is as the distributing
@@ -93,12 +95,16 @@ sites of at most 74 bytes.
   the pSOS family, which came from a different company; that reading is not
   adopted.
 - **CPU:** m68k family. The table at the start of the image is a 68k
-  exception table (initial stack pointer 0x00200400; reset handlers
-  0x0040610A and 0x00400B0C) and the guide code has standard 68k function
-  prologues. An earlier pass of the analysis said PowerPC; the revision
-  withdraws that. It also cites a public board photograph showing an
-  MC68LK331, which was not checked here. Compare the community-quoted 68k
-  controller in
+  exception table (initial stack pointer 0x00200400; reset PC 0x0040610A, at
+  offset 4) and the guide code has standard 68k function prologues. The
+  revision also names 0x00400B0C as an alternate or secondary reset handler
+  site. It is not the reset PC, since the table has one reset vector, and the
+  analysis does not say what refers to it. *Inference:* I1 and I2 share the
+  stack pointer and reset PC, because the first difference range starts later,
+  at 0x00000A (the offsets of the four small sites are not given). An earlier
+  pass of the analysis said PowerPC; the revision withdraws that. It also
+  cites a public board photograph showing an MC68LK331, which was not checked
+  here. Compare the community-quoted 68k controller in
   [Prior Art §3.2](../Prior%20Art%20&%20External%20References%20—%20mini-headend.md#32-cromwell-intlcom-motorola-dct-2000-diagnostics--community-tier-one-unit).
 
 ## DCT2224 guide objects (I2 only)

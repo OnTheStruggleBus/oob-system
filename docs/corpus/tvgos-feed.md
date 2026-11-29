@@ -14,7 +14,13 @@ The authoring side is the
 ## Sources
 
 - **Image facts:** [donor image facts](donor-image-facts.md), image I2 unless
-  stated.
+  stated. The images this page draws on:
+  - I2: extracted from acquired image, sha256:76b9ee9ce388…6ee27f9.
+  - I3, for the DCT2500 platform: extracted from acquired image, with the
+    digest [unreconciled](donor-image-facts.md#digests-that-disagree) between
+    sha256:889f2fd7b5de3943… and sha256:dced54337c4e…af2a0f0.
+  - I6, for the object manifest and the operator message records: extracted
+    from acquired image, sha256:167218a8b189…e72f56e.
 - **Interface facts:** [TVGOS interface facts](tvgos-ui-facts.md), second-hand
   observations from I2.
 - **Drafts:** two versions of a feed draft from another Oob session. The second

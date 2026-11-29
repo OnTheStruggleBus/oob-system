@@ -173,16 +173,12 @@ Marshal) converts several §1 unknowns into engineering inputs:
   deck, not in this manual; source and status in the
   [Capture Rig Specification §4.1](Capture%20Rig%20Specification%20—%20mini-headend.md#41-vendor-field-reference-motorola-gbi);
   not box-verified): the box stays **2 seconds on each frequency** while it
-  hunts. A hunt starts on a new installation, a front-panel diagnostic
-  override, or a cold reset. One pass over the ten carriers is therefore
-  about 20 s. That figure is arithmetic, not an observation, and assumes no
-  extra time for a lock attempt. The dwell is a different timer from the
-  40 s no-lock timeout of the manual carrier select below.
-- **Sixth carrier — the GBI agrees with 107.75 MHz:** the GBI gives
-  **107.75 MHz**, as Marshal states ("6th is 107.75", 2026-11-28). The
-  project's own values change in
-  [PR #91](https://github.com/OnTheStruggleBus/oob-system/pull/91), with the
-  flowgraph code that a test ties to `docs/facts.yaml`.
+  hunts. One pass over the ten carriers is therefore about 20 s. That figure
+  is arithmetic, not an observation, and assumes no extra time for a lock
+  attempt. The dwell is a different timer from the 40 s no-lock timeout of
+  the manual carrier select below. The GBI names three hunt triggers: a new
+  installation, a front-panel diagnostic override, and a cold reset. The
+  install manual adds a fourth, the EMM provider ID re-hunt in the next item.
 - **First concrete wire-format constraint:** the box accepts a stream only
   when it carries the proper **EMM provider ID — 0x0000 or 0x0001**.
   Receiving an `OOB_processor_config` message with a *different*
@@ -919,10 +915,12 @@ The platform matrix now has four rows: **DCT2000 (68k) · DCT2500
 
 Source: *Motorola General Business Information, Set Top Box, Rev. 2.2,
 2005* (the GBI). It is a Motorola copyright document held outside this
-repository and is not committed. **Status: documented** (vendor source),
-not box-verified. The cells below were taken from a text extraction of the
-deck and have **not been independently checked against it**; the cells
-named under *Cells to check* are in doubt.
+repository and is not committed. **Status: unchecked transcription**, not
+box-verified. The matrix and the identifiers below were taken from a text
+extraction of the deck and have **not been independently checked against
+it**, so none of them is `documented` yet: until a value has been compared
+with the deck, treat it as `hypothesized`. The cells named under *Cells to
+check* are in doubt.
 
 This is reference data. It adds no box to the estate, gives no model any
 planning weight, and creates no box type: new types enter only by upstream
@@ -956,8 +954,13 @@ capability. "Adv AV" is the deck's advanced audio/video column.
 | DCH6416 | X | X | X | X | X | X | X | X | X | | X |
 
 **Cells to check** against the deck before any of them seeds the catalog.
-Each disagrees with §4.2:
+Each disagrees with, or sits oddly beside, something else these docs record:
 
+- **DCT5100: HD cell blank, M-Card marked.**
+  [Prior Art §3.3](Prior%20Art%20&%20External%20References%20—%20mini-headend.md#33-drew1440com-motorola-cable--secondary-historical-index-lowest-authority),
+  the lowest-authority of its box-side sources, puts the DCT5100/5200 in the
+  HD and DVR line. The M-Card mark sits oddly with §4.2, which has the DCH
+  card-host line replacing integrated security in 2007.
 - **M-Card on the DCT6200 and DCT6400 series.** §4.2 records the DCT6200,
   6208, 6412 and 6416 as integrated security with no CableCARD slot.
 - **Dual tuner blank on the DCT6400 series.** §4.2 records the 6412 and
