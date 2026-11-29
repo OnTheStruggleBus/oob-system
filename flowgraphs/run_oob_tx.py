@@ -14,21 +14,37 @@ packets whenever there is room.
 
 Sinks (``--sink``):
 
-``null``     throttle at the sample rate, then a null sink. The software
-             dummy load: the throttle stands in for the SDR clock. Default.
+``null``     throttle at the sample rate, then a null sink: no RF; the
+             throttle stands in for the SDR clock. Default.
 ``file``     throttle, then complex64 IQ to ``--file`` (32 MB/s at sps 4).
-``uhd``      gr-uhd (``--device-args``, e.g. ``type=b200``).
 ``hackrf``   gr-soapy HackRF sink (in-tree in GR 3.10; needs SoapyHackRF).
 ``pluto``    gr-soapy PlutoSDR sink: ADALM-Pluto or LibreSDR (needs
-             SoapyPlutoSDR). The Pluto needs the AD9364 range hack at
-             every hunt carrier.
+             SoapyPlutoSDR). USB by default; a network-attached unit
+             (LibreSDR over Ethernet) by ``--uri ip:<address>``. The Pluto
+             needs the AD9364 range hack at every hunt carrier.
+``uhd``      gr-uhd (``--device-args``, e.g. ``type=b200``): a radio the
+             bench already has ("bring what you have", Marshal 2026-11-28),
+             not one of the three F4-1 primary candidates.
 ``osmosdr``  gr-osmosdr, an alternative HackRF path (``--device-args``).
-``iio``      gr-iio FMComms2 sink, an alternative Pluto path (``--uri``).
+``iio``      gr-iio FMComms2 sink, an alternative Pluto/LibreSDR path
+             (``--uri``, default ``ip:192.168.2.1``).
+
+SoapySDR is the default RF path because it is plug and play across
+radios (Marshal, 2026-11-28: "Let's keep SoapySDR to keep things plug and
+play, it's a 'bring what you have' kind of project.").
 
 **Closed plant (AGENTS.md §7).** An RF sink opens only with
 ``--closed-plant``, the operator's statement that the TX port is into a
 75-ohm dummy load or terminated loopback, and the level log is committed
-before the plant is connected. Carriers outside 70-130 MHz are refused.
+before the plant is connected. Carriers outside 70-130 MHz are refused
+here and in the ``.grc``.
+
+**Verdict.** ``RESULT: PASS`` only when the run lasted ``--duration``, the
+pull source moved packets at the carrier rate (within tolerance of elapsed
+x rate), the endpoint connected, and (unless ``--allow-underruns``) there
+were zero underruns; stopped early is ``INCOMPLETE`` (exit 3). SDR driver
+underflows are not in the verdict (see ``run_verdict.py``): a bench run
+must capture and check the driver's own log.
 
 **Hypothesized PHY.** Symbol rate and QPSK are documented (1.024 Msym/s,
 2 bits/symbol). Gray mapping, no differential coding, RRC alpha 0.5
@@ -48,6 +64,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import oob_pull_source as ps  # noqa: E402
+from run_verdict import EXIT, RunFacts, result_line, verdict  # noqa: E402
 
 # Defaults; mirrored in qpsk_oob_tx.grc (checked by the consistency test).
 DEFAULTS = {
@@ -66,7 +83,7 @@ DEFAULTS = {
 
 # The DCT2000 hunt table, box scroll order (docs/facts.yaml).
 HUNT_TABLE_MHZ = (75.25, 104.20, 72.75, 92.25, 98.25, 107.25, 107.40, 110.25, 116.25, 103.75)
-OOB_AGILE_MHZ = (70.0, 130.0)
+OOB_AGILE_MHZ = ps.OOB_AGILE_MHZ
 
 # Gray-mapped QPSK, unit energy. Dibit (MSB first) -> point. Hypothesized.
 QPSK_POINTS = (
@@ -135,8 +152,7 @@ def make_sink(args, samp_rate, gr, blocks):  # pragma: no cover - needs GNU Radi
     if args.sink in ("hackrf", "pluto"):
         from gnuradio import soapy
 
-        dev = "driver=hackrf" if args.sink == "hackrf" else "driver=plutosdr"
-        s = soapy.sink(dev, "fc32", 1, args.device_args, "", [""], [""])
+        s = soapy.sink(soapy_device(args), "fc32", 1, args.device_args, "", [""], [""])
         s.set_sample_rate(0, samp_rate)
         s.set_frequency(0, freq)
         if args.sink == "hackrf":
@@ -153,15 +169,18 @@ def make_sink(args, samp_rate, gr, blocks):  # pragma: no cover - needs GNU Radi
         s = osmosdr.sink(args=args.device_args or "hackrf=0")
         s.set_sample_rate(samp_rate)
         s.set_center_freq(freq, 0)
-        s.set_gain(args.gain, 0)
-        s.set_if_gain(0, 0)
+        # HackRF via gr-osmosdr: set_gain() is the on/off 14 dB RF amp and
+        # set_if_gain() the TX VGA, so --gain steps the VGA and the amp stays
+        # off, as with --sink hackrf (QA-8).
+        s.set_gain(0, 0)
+        s.set_if_gain(min(max(args.gain, 0.0), 47.0), 0)
         s.set_bb_gain(0, 0)
         s.set_bandwidth(0, 0)
         return s
     if args.sink == "iio":
         from gnuradio import iio
 
-        s = iio.fmcomms2_sink_fc32(args.uri, [True, True], 32768, False)
+        s = iio.fmcomms2_sink_fc32(args.uri or IIO_DEFAULT_URI, [True, True], 32768, False)
         s.set_len_tag_key("")
         s.set_bandwidth(int(2e6))
         s.set_frequency(int(freq))
@@ -170,6 +189,18 @@ def make_sink(args, samp_rate, gr, blocks):  # pragma: no cover - needs GNU Radi
         s.set_filter_params("Auto", "", 0, 0)
         return s
     raise SystemExit(f"unknown sink {args.sink}")
+
+
+IIO_DEFAULT_URI = "ip:192.168.2.1"
+
+
+def soapy_device(args) -> str:
+    """The SoapySDR device string for ``--sink hackrf|pluto``. ``--uri``
+    addresses a network-attached Pluto-family radio (LibreSDR over
+    Ethernet, A-9); without it SoapyPlutoSDR finds a USB unit."""
+    if args.sink == "hackrf":
+        return "driver=hackrf"
+    return "driver=plutosdr" + (f",uri={args.uri}" if args.uri else "")
 
 
 def parse(argv=None):
@@ -190,13 +221,20 @@ def parse(argv=None):
     ap.add_argument("--sink", choices=("null", "file", "uhd", "hackrf", "pluto", "osmosdr", "iio"), default="null")
     ap.add_argument("--file", default="oob_tx.cf32")
     ap.add_argument("--device-args", default="")
-    ap.add_argument("--uri", default="ip:192.168.2.1")
+    ap.add_argument("--uri", default=None,
+                    help="Pluto/LibreSDR address, e.g. ip:192.168.2.1 (pluto: optional, "
+                         f"USB if unset; iio: default {IIO_DEFAULT_URI})")
     ap.add_argument("--freq-mhz", type=float, default=d["freq_mhz"])
-    ap.add_argument("--gain", type=float, default=0.0, help="TX gain (dB): uhd, osmosdr, HackRF VGA, Pluto RF gain; starts at 0")
+    ap.add_argument("--gain", type=float, default=0.0,
+                    help="TX gain (dB), starts at 0: UHD gain; HackRF VGA (hackrf, osmosdr; "
+                         "the RF amp stays off); Pluto RF gain")
     ap.add_argument("--attenuation-db", type=float, default=60.0, help="iio TX attenuation")
     ap.add_argument("--closed-plant", action="store_true",
                     help="TX port is into a dummy load / terminated loopback (required for RF)")
-    ap.add_argument("--duration", type=float, default=0.0, help="seconds; 0 = until Ctrl-C")
+    ap.add_argument("--duration", type=float, default=0.0,
+                    help="seconds; 0 = until Ctrl-C (open-ended: a signal ends it normally)")
+    ap.add_argument("--allow-underruns", action="store_true",
+                    help="absence or stall drill: underruns do not fail the run")
     ap.add_argument("--log-every", type=float, default=10.0)
     a = ap.parse_args(argv)
     check(a)
@@ -209,9 +247,10 @@ def check(a) -> None:
             "qpsk_oob_tx: refusing an RF sink without --closed-plant "
             "(AGENTS.md §7: dummy load first, terminated coax, level log committed)"
         )
-    lo, hi = OOB_AGILE_MHZ
-    if not lo <= a.freq_mhz <= hi:
-        raise SystemExit(f"qpsk_oob_tx: {a.freq_mhz} MHz is outside the OOB agile range {lo}-{hi} MHz")
+    try:
+        ps.check_carrier_mhz(a.freq_mhz)
+    except ValueError as e:
+        raise SystemExit(f"qpsk_oob_tx: {e}") from None
     if a.coded_packet_bytes < ps.PACKET_SIZE_V1:
         raise SystemExit("qpsk_oob_tx: --coded-packet-bytes must be >= 188")
     if a.sps < 2:
@@ -232,10 +271,11 @@ def main(argv=None) -> int:  # pragma: no cover - needs GNU Radio
         file=sys.stderr, flush=True,
     )
     tb, src = build(a)
-    stop = {"now": False}
+    stop = {"now": False, "by": None}
 
-    def on_signal(*_):
+    def on_signal(signum, _frame):
         stop["now"] = True
+        stop["by"] = signal.Signals(signum).name
 
     signal.signal(signal.SIGINT, on_signal)
     signal.signal(signal.SIGTERM, on_signal)
@@ -243,11 +283,40 @@ def main(argv=None) -> int:  # pragma: no cover - needs GNU Radio
     t0 = time.monotonic()
     while not stop["now"] and (a.duration <= 0 or time.monotonic() - t0 < a.duration):
         time.sleep(0.2)
+    elapsed = time.monotonic() - t0
     tb.stop()
     tb.wait()
-    ok = src.underruns() == 0
-    print(f"RESULT: {'PASS (zero underruns)' if ok else 'FAIL'} {src.log_line()}", flush=True)
-    return 0 if ok else 1
+    if stop["by"]:
+        print(f"qpsk_oob_tx: stopped by {stop['by']}", file=sys.stderr, flush=True)
+    facts = runner_facts(a, elapsed, stop["by"] is not None, src.packets(),
+                         src.connects(), src.underruns(), rate)
+    v, reasons = verdict(facts)
+    print(result_line(v, reasons, facts, extra=f"unit=packets {src.log_line()}"), flush=True)
+    if a.sink not in ("null", "file"):
+        print("qpsk_oob_tx: note: SDR driver underflows are not in this verdict; "
+              "check the driver's log", flush=True)
+    return EXIT[v]
+
+
+#: The chain may run this far ahead of airtime (pull-to-RF-port lead, about
+#: 0.65 s measured with the null sink, plus driver buffers) before the
+#: verdict calls the count impossible.
+MAX_LEAD_S = 2.0
+
+
+def runner_facts(a, elapsed, interrupted, packets, connects, underruns, rate) -> RunFacts:
+    """The verdict inputs for one runner run (pure: unit-tested)."""
+    expected = elapsed * rate
+    return RunFacts(
+        requested_s=a.duration,
+        elapsed_s=elapsed,
+        interrupted=interrupted,
+        expected_items=expected,
+        moved_items=packets,
+        max_items=expected + MAX_LEAD_S * rate + a.n,
+        connected=connects > 0,
+        failures={} if a.allow_underruns else {"puller_underruns": underruns},
+    )
 
 
 if __name__ == "__main__":

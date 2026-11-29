@@ -9,13 +9,19 @@ the #15 design note §2 and ``docs/protocol/seam.md`` define it.
 Two layers, so the seam behaviour is testable without GNU Radio:
 
 ``SeamPuller``
-    Pure stdlib. One request outstanding; reply timeout -> ``n`` local
-    null packets and an underrun; a late reply is recognised by its
-    ``seq`` and discarded whole (a half-read frame is finished later);
-    absence or a dropped/refused connection -> local nulls with a
-    reconnect about once per ``reconnect_interval_s``; the two cumulative
-    counters ride in every request. It mirrors the Rust reference puller
-    (``crates/oob-mux/examples/support/puller.rs``).
+    Pure stdlib. Exactly one request outstanding, ever (``seam.md``). A
+    request that misses its reply timeout stays outstanding: that pull and
+    every pull until the reply lands return ``n`` local null packets at
+    once, without sending or waiting, so a stalled endpoint costs the
+    carrier nothing (QA-1). The late reply, when it lands, is aired in the
+    next pull's slot rather than thrown away, because the pacer has already
+    released its packets (QA-2). A request outstanding for longer than
+    ``stall_drop_s`` drops the connection and reconnects. Absence or a
+    dropped/refused connection -> local nulls with a reconnect about once
+    per ``reconnect_interval_s``; the two cumulative counters ride in every
+    request. The Rust reference puller
+    (``crates/oob-mux/examples/support/puller.rs``) still waits a full
+    timeout per request during a stall; aligning it is a follow-up.
 
 ``oob_pull_source`` / ``oob_coding_slot``
     GNU Radio 3.10 Python blocks (byte stream in and out), defined only when ``gnuradio`` and
@@ -115,9 +121,13 @@ def null_packet(packet_size: int = PACKET_SIZE_V1) -> bytes:
 # --- the puller ------------------------------------------------------------
 
 SERVED = "served"
+LATE = "late"
 TIMEOUT = "timeout"
+STALLED = "stalled"
 ABSENT = "absent"
 DROPPED = "dropped"
+#: Deliveries that carry the endpoint's packets (not local fill).
+FROM_ENDPOINT = (SERVED, LATE)
 
 
 class SeamPuller:
@@ -125,8 +135,19 @@ class SeamPuller:
 
     ``pull()`` always returns exactly ``n * packet_size`` bytes: the
     endpoint's packets, or local null packets when it could not answer in
-    time. It never blocks longer than ``reply_timeout_s`` (plus one
-    non-blocking connect attempt), so the carrier never gaps.
+    time. Only a pull that sends a new request waits, and for at most
+    ``reply_timeout_s`` (plus one connect attempt bounded by the same
+    timeout); while that request is still unanswered, later pulls read
+    without blocking and return at once. So the wait per pull is bounded,
+    a stall cannot slow the block below the carrier's rate, and the
+    endpoint never sees a second request while one is outstanding.
+
+    Delivery kinds (``last_delivery``): ``served`` (the reply to the
+    request this pull sent), ``late`` (a reply that missed its timeout,
+    aired in this later slot), ``timeout`` (this pull's request missed the
+    timeout), ``stalled`` (a request is still outstanding from an earlier
+    pull), ``absent``, ``dropped``. All but ``served`` and ``late`` are
+    null-filled and count as underruns.
     """
 
     def __init__(
@@ -136,6 +157,7 @@ class SeamPuller:
         reply_timeout_s: float = 0.05,
         packet_size: int = PACKET_SIZE_V1,
         reconnect_interval_s: float = 1.0,
+        stall_drop_s: float = 10.0,
     ) -> None:
         if not 1 <= n <= 0xFFFF:
             raise ValueError(f"n must be 1..=65535, not {n}")
@@ -144,14 +166,20 @@ class SeamPuller:
             raise ValueError(f"seam v1 carries {PACKET_SIZE_V1}-byte packets")
         if reply_timeout_s <= 0:
             raise ValueError("reply_timeout_s must be positive")
+        if stall_drop_s < reply_timeout_s:
+            raise ValueError("stall_drop_s must be >= reply_timeout_s")
         self.socket_path = socket_path
         self.n = n
         self.packet_size = packet_size
         self.reply_timeout_s = reply_timeout_s
         self.reconnect_interval_s = reconnect_interval_s
+        self.stall_drop_s = stall_drop_s
         self._sock: socket.socket | None = None
         self._inbuf = bytearray()
         self._seq = 0
+        # The one outstanding request: its seq is self._seq, sent at this
+        # monotonic time. None when nothing is outstanding.
+        self._pending_since: float | None = None
         self._last_attempt: float | None = None
         self._nulls_chunk = null_packet(packet_size) * n
         self._frame_len = RESPONSE_HEADER_LEN + n * packet_size
@@ -162,6 +190,9 @@ class SeamPuller:
         self.packets = 0
         self.stale_discarded = 0
         self.timeouts = 0
+        self.stalls = 0
+        self.late_served = 0
+        self.stall_drops = 0
         self.absences = 0
         self.drops = 0
         self.connects = 0
@@ -189,18 +220,21 @@ class SeamPuller:
             f"packets={self.packets} puller_underruns={self.underruns} "
             f"puller_nulls={self.puller_nulls} pacer_nulls={self.pacer_nulls} "
             f"stale_discarded={self.stale_discarded} timeouts={self.timeouts} "
-            f"absent={self.absences} dropped={self.drops} "
+            f"stalls={self.stalls} late_served={self.late_served} "
+            f"stall_drops={self.stall_drops} absent={self.absences} dropped={self.drops} "
             f"connects={self.connects} null_ratio={self.null_ratio():.4f}"
         )
 
     def pull(self) -> bytes:
         """Exactly ``n * packet_size`` bytes for the next ``n`` packet slots."""
         try:
-            body, pacer_nulls = self._try_pull()
+            kind, body, pacer_nulls = self._try_pull()
         except _Fail as why:
             self.last_delivery = why.kind
             if why.kind == TIMEOUT:
                 self.timeouts += 1
+            elif why.kind == STALLED:
+                self.stalls += 1
             elif why.kind == ABSENT:
                 self.absences += 1
             else:
@@ -209,7 +243,9 @@ class SeamPuller:
             self.puller_nulls = (self.puller_nulls + self.n) & _U32
             self.packets += self.n
             return self._nulls_chunk
-        self.last_delivery = SERVED
+        self.last_delivery = kind
+        if kind == LATE:
+            self.late_served += 1
         self.pacer_nulls += pacer_nulls
         self.packets += self.n
         return body
@@ -222,6 +258,7 @@ class SeamPuller:
                 pass
         self._sock = None
         self._inbuf.clear()
+        self._pending_since = None
 
     # -- internals -----------------------------------------------------------
 
@@ -246,13 +283,16 @@ class SeamPuller:
             raise _Fail(ABSENT) from None
         self._sock = s
         self._inbuf.clear()
+        self._pending_since = None
         self.connects += 1
 
-    def _try_pull(self) -> tuple[bytes, int]:
+    def _try_pull(self) -> tuple[str, bytes, int]:
         if self._sock is None:
             self._connect()
         sock = self._sock
         assert sock is not None
+        if self._pending_since is not None:
+            return self._poll_pending(sock)
         self._seq = (self._seq + 1) & _U32
         req = encode_request(
             self._seq, self.n, self.packet_size, self.underruns, self.puller_nulls
@@ -263,34 +303,65 @@ class SeamPuller:
         except OSError:
             self._drop()
             raise _Fail(DROPPED) from None
-        deadline = time.monotonic() + self.reply_timeout_s
+        sent = time.monotonic()
+        self._pending_since = sent
+        deadline = sent + self.reply_timeout_s
         while True:
             got = self._parse()
             if got is not None:
-                return got
+                self._pending_since = None
+                return (SERVED, *got)
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise _Fail(TIMEOUT)
-            try:
-                sock.settimeout(remaining)
-                chunk = sock.recv(65536)
-            except socket.timeout:
-                raise _Fail(TIMEOUT) from None
-            except InterruptedError:
-                continue
-            except OSError as e:
-                if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
-                    raise _Fail(TIMEOUT) from None
-                self._drop()
-                raise _Fail(DROPPED) from None
-            if not chunk:
-                self._drop()
-                raise _Fail(DROPPED)
-            self._inbuf += chunk
+            if not self._recv(sock, remaining):
+                raise _Fail(TIMEOUT)
+
+    def _poll_pending(self, sock: socket.socket) -> tuple[str, bytes, int]:
+        """A request is already outstanding: never send another, never wait.
+        Return its reply if it has landed, else fill locally."""
+        while True:
+            got = self._parse()
+            if got is not None:
+                self._pending_since = None
+                return (LATE, *got)
+            if not self._recv(sock, 0.0):
+                break
+        assert self._pending_since is not None
+        if time.monotonic() - self._pending_since > self.stall_drop_s:
+            self.stall_drops += 1
+            self._drop()
+            raise _Fail(DROPPED)
+        raise _Fail(STALLED)
+
+    def _recv(self, sock: socket.socket, wait_s: float) -> bool:
+        """Read what is there into the input buffer, waiting up to
+        ``wait_s`` (0 = do not wait). ``False`` when nothing arrived in
+        time; a closed or failed connection is dropped and raises."""
+        try:
+            if wait_s > 0:
+                sock.settimeout(wait_s)
+            else:
+                sock.setblocking(False)
+            chunk = sock.recv(65536)
+        except (socket.timeout, BlockingIOError, InterruptedError):
+            return False
+        except OSError as e:
+            if e.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
+                return False
+            self._drop()
+            raise _Fail(DROPPED) from None
+        if not chunk:
+            self._drop()
+            raise _Fail(DROPPED)
+        self._inbuf += chunk
+        return True
 
     def _parse(self) -> tuple[bytes, int] | None:
-        """Consume whole frames: stale ones are discarded, the current one
-        is returned. ``None`` means more bytes are needed."""
+        """Consume whole frames: a frame that does not answer the
+        outstanding request is discarded (with one request outstanding this
+        is a protocol fault, counted in ``stale_discarded``); the answer is
+        returned. ``None`` means more bytes are needed."""
         while True:
             if len(self._inbuf) < RESPONSE_HEADER_LEN:
                 return None
@@ -306,7 +377,7 @@ class SeamPuller:
             frame = RESPONSE_HEADER_LEN + h.n * self.packet_size
             if len(self._inbuf) < frame:
                 return None
-            if h.seq != self._seq:
+            if self._pending_since is None or h.seq != self._seq:
                 del self._inbuf[:frame]
                 self.stale_discarded += 1
                 continue
@@ -336,6 +407,21 @@ def coding_placeholder(packet: bytes, coded_packet_bytes: int) -> bytes:
     if coded_packet_bytes < len(packet):
         raise ValueError("coded_packet_bytes must be >= the packet size")
     return packet + bytes(coded_packet_bytes - len(packet))
+
+
+#: The OOB agile tuning range of the DCT2000 OOB receiver (MHz). Both the
+#: runner and the ``.grc`` refuse a carrier outside it (QA-7).
+OOB_AGILE_MHZ = (70.0, 130.0)
+
+
+def check_carrier_mhz(freq_mhz: float) -> float:
+    """``freq_mhz`` if it is inside the OOB agile range, else ``ValueError``."""
+    lo, hi = OOB_AGILE_MHZ
+    if not lo <= freq_mhz <= hi:
+        raise ValueError(
+            f"{freq_mhz} MHz is outside the OOB agile range {lo:g}-{hi:g} MHz"
+        )
+    return freq_mhz
 
 
 def packet_rate(symbol_rate: float, coded_packet_bytes: int) -> float:
@@ -432,6 +518,12 @@ if HAVE_GR:  # pragma: no cover
 
         def log_line(self) -> str:
             return self._puller.log_line()
+
+        def packets(self) -> int:
+            return self._puller.packets
+
+        def connects(self) -> int:
+            return self._puller.connects
 
     class oob_coding_slot(gr.basic_block):  # noqa: N801
         """SCTE 55-1 coding slot: whole 188-byte packets in, coded packets

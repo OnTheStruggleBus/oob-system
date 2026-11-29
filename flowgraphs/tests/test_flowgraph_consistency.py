@@ -2,8 +2,8 @@
 
 The .grc is the GRC view of the flowgraph; run_oob_tx.py is the versioned
 headless runner. Both must carry the same chain and defaults, and the .grc
-must ship with only the software dummy load enabled (AGENTS.md §7: an RF
-sink is enabled by hand at the bench, into a dummy load).
+must ship with only the null sink (no RF) enabled (AGENTS.md §7: an RF
+sink is enabled by hand at the bench, into a physical 75-ohm dummy load).
 """
 
 from __future__ import annotations
@@ -16,7 +16,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FG = os.path.dirname(HERE)
 sys.path.insert(0, FG)
 
+import oob_pull_source as ps  # noqa: E402
 import run_oob_tx  # noqa: E402
+import run_verdict as rv  # noqa: E402
 
 
 def _unquote(v: str) -> str:
@@ -119,7 +121,7 @@ class GrcMatchesRunner(unittest.TestCase):
             re_, im = int(round(p.real * 2**0.5)), int(round(p.imag * 2**0.5))
             self.assertIn(f"complex({re_}, {im})", table)
 
-    def test_only_the_software_dummy_load_is_enabled(self) -> None:
+    def test_only_the_null_sink_is_enabled(self) -> None:
         for rf in ("uhd_usrp_sink", "soapy_hackrf_sink", "soapy_plutosdr_sink"):
             name = self.by_id[rf]
             self.assertEqual(self.blocks[name]["state"], "disabled", rf)
@@ -131,6 +133,30 @@ class GrcMatchesRunner(unittest.TestCase):
         self.assertIn("freq_mhz", self.blocks[self.by_id["uhd_usrp_sink"]]["params"]["center_freq0"])
         self.assertIn("freq_mhz", self.blocks[self.by_id["soapy_hackrf_sink"]]["params"]["center_freq"])
         self.assertIn("freq_mhz", self.blocks[self.by_id["soapy_plutosdr_sink"]]["params"]["center_freq"])
+
+    def test_grc_refuses_carriers_outside_the_agile_range(self) -> None:
+        # QA-7: the generated script checks the carrier before any sink is
+        # made, with the same range the runner enforces.
+        snip = self.blocks[self.by_id["snippet"]]
+        self.assertEqual(snip["state"], "enabled")
+        self.assertEqual(snip["params"]["section"], "init_before_blocks")
+        lo, hi = ps.OOB_AGILE_MHZ
+        self.assertIn(f"if not {lo} <= self.freq_mhz <= {hi}: raise SystemExit(", snip["params"]["code"])
+        # and the check works as written
+        code = snip["params"]["code"]
+        for f, ok in ((104.2, True), (69.9, False), (130.1, False), (200.0, False)):
+            ns = {"self": type("tb", (), {"freq_mhz": f})()}
+            if ok:
+                exec(code, ns)  # noqa: S102 - the .grc's own one-line snippet
+            else:
+                with self.assertRaises(SystemExit):
+                    exec(code, ns)  # noqa: S102
+
+    def test_pluto_sink_is_addressable(self) -> None:
+        # A-9: a network-attached LibreSDR is reached by URI.
+        self.assertEqual(self.val("pluto_uri"), "")
+        dev_args = self.blocks[self.by_id["soapy_plutosdr_sink"]]["params"]["dev_args"]
+        self.assertIn("pluto_uri", dev_args)
 
     def test_rf_sinks_start_at_minimum_gain(self) -> None:
         hackrf = self.blocks[self.by_id["soapy_hackrf_sink"]]["params"]
@@ -162,8 +188,73 @@ class RunnerGuards(unittest.TestCase):
         carriers = [float(x.strip().strip('-').strip().strip('"')) for x in block.strip().splitlines()]
         self.assertEqual(tuple(carriers), run_oob_tx.HUNT_TABLE_MHZ)
 
-    def test_default_sink_is_software(self) -> None:
+    def test_default_sink_is_the_null_sink(self) -> None:
         self.assertEqual(run_oob_tx.parse([]).sink, "null")
+
+    def test_pluto_uri_reaches_the_soapy_device(self) -> None:
+        a = run_oob_tx.parse(["--sink", "pluto", "--closed-plant"])
+        self.assertEqual(run_oob_tx.soapy_device(a), "driver=plutosdr")
+        a = run_oob_tx.parse(["--sink", "pluto", "--closed-plant", "--uri", "ip:10.0.0.9"])
+        self.assertEqual(run_oob_tx.soapy_device(a), "driver=plutosdr,uri=ip:10.0.0.9")
+        a = run_oob_tx.parse(["--sink", "hackrf", "--closed-plant", "--uri", "ip:10.0.0.9"])
+        self.assertEqual(run_oob_tx.soapy_device(a), "driver=hackrf")
+
+
+class RunnerVerdict(unittest.TestCase):
+    """QA-3: the runner's RESULT line means the run happened."""
+
+    RATE = ps.packet_rate(1.024e6, 188)
+
+    def facts(self, argv, elapsed, packets, interrupted=False, connects=1, underruns=0):
+        a = run_oob_tx.parse(argv)
+        return run_oob_tx.runner_facts(a, elapsed, interrupted, packets, connects,
+                                       underruns, self.RATE)
+
+    def test_full_run_passes(self) -> None:
+        f = self.facts(["--duration", "10"], 10.0, int(10.65 * self.RATE))
+        self.assertEqual(rv.verdict(f), (rv.PASS, []))
+
+    def test_sigterm_early_is_incomplete(self) -> None:
+        f = self.facts(["--duration", "86400"], 4.0, int(4.65 * self.RATE), interrupted=True)
+        v, why = rv.verdict(f)
+        self.assertEqual(v, rv.INCOMPLETE)
+        self.assertNotEqual(rv.EXIT[v], 0)
+        self.assertTrue(any("requested" in r for r in why))
+
+    def test_sink_that_stops_draining_fails(self) -> None:
+        # QA's injected sink: 10 s run, 1,840 packets instead of ~13,600
+        f = self.facts(["--duration", "10"], 10.0, 1840)
+        v, why = rv.verdict(f)
+        self.assertEqual(v, rv.FAIL)
+        self.assertTrue(any("expected at least" in r for r in why))
+
+    def test_impossible_count_fails(self) -> None:
+        # 49,984 packets cannot come out of 30 s of this chain (QA-4)
+        f = self.facts(["--duration", "30"], 30.0, 49984)
+        self.assertEqual(rv.verdict(f)[0], rv.FAIL)
+
+    def test_never_connected_fails(self) -> None:
+        f = self.facts(["--duration", "10", "--allow-underruns"], 10.0,
+                       int(10.6 * self.RATE), connects=0, underruns=850)
+        self.assertEqual(rv.verdict(f)[0], rv.FAIL)
+
+    def test_underruns_fail_unless_allowed(self) -> None:
+        n = int(10.6 * self.RATE)
+        self.assertEqual(rv.verdict(self.facts(["--duration", "10"], 10.0, n, underruns=3))[0], rv.FAIL)
+        self.assertEqual(
+            rv.verdict(self.facts(["--duration", "10", "--allow-underruns"], 10.0, n, underruns=3))[0],
+            rv.PASS)
+
+    def test_open_ended_run_ends_by_signal(self) -> None:
+        f = self.facts([], 30.0, int(30.6 * self.RATE), interrupted=True)
+        self.assertEqual(rv.verdict(f)[0], rv.PASS)
+
+    def test_result_line_carries_elapsed_and_counts(self) -> None:
+        f = self.facts(["--duration", "10"], 10.0, 1840)
+        v, why = rv.verdict(f)
+        line = rv.result_line(v, why, f)
+        self.assertTrue(line.startswith("RESULT: FAIL elapsed=10.0s requested=10.0s expected="))
+        self.assertIn("moved=1840", line)
 
 
 if __name__ == "__main__":

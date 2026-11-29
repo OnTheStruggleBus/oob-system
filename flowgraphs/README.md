@@ -7,12 +7,13 @@ contract it pulls against is [the pull seam](../docs/protocol/seam.md).
 
 | File | What it is |
 | --- | --- |
-| `oob_pull_source.py` | The seam pull block (#36). `SeamPuller` is pure stdlib (protocol v1, timeout/absence/stale-seq behaviour); `oob_pull_source` and `oob_coding_slot` are GR 3.10 Python blocks defined when GNU Radio imports |
-| `qpsk_oob_tx.grc` | The OOB TX flowgraph for GRC: pull source → coding slot (O7 placeholder) → QPSK 1.024 Msym/s → RRC → sink. Ships with only the software dummy load (throttle → null sink) enabled |
-| `run_oob_tx.py` | The same chain as a headless runner with `--sink null\|file\|uhd\|hackrf\|pluto\|osmosdr\|iio`; RF sinks need `--closed-plant` |
+| `oob_pull_source.py` | The seam pull block (#36). `SeamPuller` is pure stdlib (protocol v1; one request outstanding, timeout/stall/absence behaviour); `oob_pull_source` and `oob_coding_slot` are GR 3.10 Python blocks defined when GNU Radio imports |
+| `qpsk_oob_tx.grc` | The OOB TX flowgraph for GRC: pull source → coding slot (O7 placeholder) → QPSK 1.024 Msym/s → RRC → sink. Ships with only the null sink path (throttle → null sink, no RF) enabled; refuses carriers outside 70–130 MHz |
+| `run_oob_tx.py` | The same chain as a headless runner with `--sink null\|file\|hackrf\|pluto\|uhd\|osmosdr\|iio` (`--uri ip:<address>` for a LibreSDR on Ethernet); RF sinks need `--closed-plant` |
 | `seam_loopback.py` | GR-free loopback: `SeamPuller` inside a model of the flowgraph clock (bounded buffer + sink clock); counts underruns and carrier gaps |
+| `run_verdict.py` | The PASS / FAIL / INCOMPLETE verdict both harnesses print: full duration, carrier-rate throughput, endpoint connected, threads alive, zero failures |
 | `grc/*.block.yml` | GRC definitions for the two Oob blocks |
-| `tests/` | stdlib `unittest`: protocol, failure paths, `.grc` ↔ runner consistency |
+| `tests/` | stdlib `unittest`: protocol, failure paths, harness verdicts, `.grc` ↔ runner consistency; `test_gnuradio_blocks.py` runs the GR blocks when `gnuradio` imports (CI job `flowgraphs (gnuradio)`) |
 
 ## Run
 
@@ -36,8 +37,9 @@ and git-ignored. `run_oob_tx.py` is the versioned runner.
 On macOS, Homebrew's `gnuradio` (3.10.12) works: run the runner with
 Homebrew's Python (`/opt/homebrew/bin/python3.15` at the time of writing),
 which is the one GNU Radio's bindings are built for. Its build has no
-gr-osmosdr or gr-iio, which is why the `.grc` uses the in-tree gr-soapy
-sinks.
+gr-osmosdr or gr-iio. The `.grc` uses the in-tree gr-soapy sinks anyway:
+SoapySDR is the project's default RF path, plug and play for whatever radio
+the bench has (Marshal, 2026-11-28).
 
 ## Closed plant (AGENTS.md §7)
 

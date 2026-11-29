@@ -92,10 +92,17 @@ the sync byte 0x47. A status-1 response has no body.
   `reply_timeout` for a reply; default no more than half the airtime of its
   downstream buffer, a block parameter and not a constant. On timeout it
   emits `n` null packets itself, increments `puller_underruns` and
-  `puller_nulls`, and goes on. A reply to an earlier request arrives later
-  carrying an old `seq`: the block reads it off the socket in full and
-  discards it, and a frame left half-read by a timeout is finished before
-  the next one is parsed.
+  `puller_nulls`, and goes on — but the request stays outstanding. Until
+  its reply lands the block sends nothing new and fills each slot with
+  nulls at once, without waiting again, so a stalled endpoint never sees a
+  second request and never slows the carrier. The late reply, read off in
+  full (a frame left half-read is finished first), is aired in the next
+  slot rather than discarded, because the pacer has already released its
+  packets. A request outstanding past a bound (10 s by default) drops the
+  connection, which is then absence. The Rust reference puller
+  (`seam_pull`) predates this rule: it discards late replies by `seq` and
+  sends a new request each slot; aligning it is a follow-up
+  ([the OOB TX flowgraph](oob-tx-flowgraph.md#the-pull-block)).
 - **Absence (flowgraph side).** If connect fails or the connection drops,
   the block emits null packets at its own pace and retries about once a
   second. Each `work()` call served that way counts toward

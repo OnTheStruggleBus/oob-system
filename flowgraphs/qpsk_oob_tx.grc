@@ -243,6 +243,38 @@ blocks:
     coordinate: [640, 260]
     rotation: 0
     state: enabled
+- name: pluto_uri
+  id: parameter
+  parameters:
+    alias: ''
+    comment: 'ADALM-Pluto / LibreSDR address, e.g. ip:192.168.2.1 for a LibreSDR on Ethernet; empty = USB'
+    hide: none
+    label: Pluto/LibreSDR URI
+    short_id: ''
+    type: str
+    value: ''
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [640, 340]
+    rotation: 0
+    state: enabled
+- name: carrier_range_check
+  id: snippet
+  parameters:
+    alias: ''
+    code: 'if not 70.0 <= self.freq_mhz <= 130.0: raise SystemExit(f"qpsk_oob_tx: {self.freq_mhz} MHz is outside the OOB agile range 70-130 MHz")'
+    comment: 'Refuses a carrier outside the OOB agile range before any sink is made (same range as run_oob_tx.py)'
+    priority: '0'
+    section: init_before_blocks
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [640, 420]
+    rotation: 0
+    state: enabled
 - name: amplitude
   id: parameter
   parameters:
@@ -393,7 +425,7 @@ blocks:
   parameters:
     affinity: ''
     alias: ''
-    comment: 'Software dummy load: the throttle stands in for the SDR clock'
+    comment: 'Null sink path (no RF): the throttle stands in for the SDR clock'
     ignoretag: 'True'
     limit: auto
     maximum: '0.1'
@@ -482,8 +514,8 @@ blocks:
     alias: ''
     bandwidth: '2e6'
     center_freq: 'freq_mhz * 1e6'
-    comment: 'CLOSED PLANT (AGENTS.md 7): enable only with the TX port into a 75-ohm dummy load or terminated loopback; disable the throttle path. ADALM-Pluto / LibreSDR: AD9364 range hack needed at every hunt carrier.'
-    dev_args: ''''''
+    comment: 'CLOSED PLANT (AGENTS.md 7): enable only with the TX port into a 75-ohm dummy load or terminated loopback; disable the throttle path. ADALM-Pluto / LibreSDR: AD9364 range hack needed at every hunt carrier; address by the Pluto/LibreSDR URI parameter.'
+    dev_args: '(''uri='' + pluto_uri) if pluto_uri else '''''
     gain: '0'
     samp_rate: samp_rate
     type: fc32

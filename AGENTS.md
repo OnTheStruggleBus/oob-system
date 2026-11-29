@@ -367,7 +367,8 @@ Marshal's merge, no review comments required.
    checks by CI job display name — today exactly `rustfmt`,
    `clippy (-D warnings)`, `nextest`, `cargo doc (warnings denied)`,
    `cargo-deny`, `gitleaks`, `agent-guard`, `mdbook (link check)`,
-   `docs facts`, `openapi drift`, `flowgraphs (python)`; require
+   `docs facts`, `openapi drift`, `flowgraphs (python)`,
+   `flowgraphs (gnuradio)`; require
    branches up to date; do
    not allow bypassing these settings; block force pushes and deletion.
    **Required checks grow with CI:** a required check that never reports

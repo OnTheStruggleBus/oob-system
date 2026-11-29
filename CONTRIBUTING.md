@@ -120,6 +120,7 @@ cargo test --doc --locked
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo deny check
 python3 ops/docs-summary.py --check && mdbook build && python3 ops/docs-anchors.py && python3 ops/docs-facts.py
+python3 -m unittest discover -s flowgraphs/tests -v   # flowgraphs (python); GR tests run when gnuradio imports
 ```
 
 The `agent-guard`, `gitleaks`, `openapi drift` and `mdbook (link check)` CI jobs run server-side and don't need a pre-push equivalent. Just don't weaken the hook files.

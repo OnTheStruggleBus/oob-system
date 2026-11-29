@@ -187,7 +187,7 @@ Detail: [the store](oob-dac-store.md) and
 
 ## Built and not yet built
 
-State of `main` on 2026-11-28. "Built" means code with box-free tests; no
+State of `main` on 2026-11-28, with #36 (PR #91) merged. "Built" means code with box-free tests; no
 gate has passed on any of it (G0.5 is open). Update this table in the commit
 that changes it.
 
@@ -203,7 +203,8 @@ that changes it.
 | WireLink-wire adapter | not built | #28 |
 | Backup, restore and export | not built | #24 |
 | `oob-msg` message catalog (the crate is empty) | not built | #19 |
-| Flowgraph pull source block and the 24 h loopback | not on `main` | #36 |
+| Flowgraph pull source block, OOB TX flowgraph (`.grc` + runner) and box-free loopbacks | built (box-free, null sink; no RF) | #36 |
+| The 24 h RF loopback into a dummy load (G0.5 evidence) | not done (bench hardware) | #36 |
 | Flowgraph host `systemd` unit, radio udev rule or reachability check, restart canary | not built | #37 |
 | Container build and run files for the daemons and Console | not built | — |
 | Pacer control channel and carousel statistics | not built | #49 |

@@ -21,7 +21,7 @@ seam ──► oob_pull_source        bytes; exactly n whole 188-byte packets pe
      ──► chunks_to_symbols      QPSK
      ──► interp FIR (RRC, sps)  pulse shaping
      ──► multiply_const         baseband amplitude
-     ──► sink                   software dummy load, or an SDR from the supported set
+     ──► sink                   null sink (no RF), or an SDR into a 75 Ω dummy load
 ```
 
 | Stage | Value | Status |
@@ -33,7 +33,7 @@ seam ──► oob_pull_source        bytes; exactly n whole 188-byte packets pe
 | Symbol mapping | Gray, unit energy, no differential coding | `hypothesized` |
 | Pulse shape | root-raised-cosine, α = 0.5, 11-symbol span | `hypothesized`: α chosen so (1 + α) × 1.024 MHz ≈ the documented 1.5 MHz bandwidth |
 | Samples per symbol | 4 (4.096 MS/s) | lab choice, inside every supported SDR's range |
-| Carrier | 104.20 MHz default, any hunt carrier by parameter | primary decided at census; 70–130 MHz enforced |
+| Carrier | 104.20 MHz default, any hunt carrier by parameter | primary decided at census; 70–130 MHz enforced by `run_oob_tx.py` and by a range snippet in the `.grc` |
 
 **Why the coding slot exists now.** F6-2 keeps 55-1 coding, interleaving
 and randomization in the flowgraph, not the Rust seam. The slot marks
@@ -56,15 +56,39 @@ protocol v1 exactly as [the seam chapter](seam.md#semantics) defines it:
 one request outstanding, exactly `n` packets out per `work()`, the two
 cumulative counters (`puller_underruns`, `puller_nulls`) in every request,
 and null fill — MPEG-2 null packets made by the block itself — on reply
-timeout, absence or refusal. A reply that arrives after its timeout
-carries an old `seq` and is read off the socket in full and discarded.
-While the endpoint is gone the block emits nulls at the sink's pace and
-retries the connection about once a second. The carrier never gaps.
+timeout, stall, absence or refusal. While the endpoint is gone the block
+emits nulls at the sink's pace and retries the connection about once a
+second. The carrier never gaps.
+
+**A request that misses its timeout stays outstanding.** The block never
+sends a second request while one is unanswered, so the endpoint never
+sees more than one (PR #91 QA-1, QA-2):
+
+1. A pull sends request `seq` and waits up to `reply_timeout_ms`. The
+   reply → served. No reply → `n` nulls, one underrun (`timeouts`).
+2. Each later pull while `seq` is still unanswered reads the socket
+   **without waiting** and, finding nothing whole, returns `n` nulls at
+   once (`stalls`, one underrun each). The block keeps pace with the sink
+   for as long as the stall lasts, as it does during absence.
+3. When the reply to `seq` lands it is aired in the next pull's slot
+   (`late_served`), not thrown away: the pacer has already released those
+   packets and counted them sent. Then the next pull sends `seq + 1`.
+4. A request outstanding for more than `stall_drop_s` (10 s by default)
+   drops the connection and reconnects. A wedged endpoint is then
+   absence. The endpoint may still serve the abandoned request into the
+   closed socket when it wakes, losing one request's packets; a 10 s
+   bound keeps that to real faults.
+
+A frame whose `seq` is not the outstanding request's cannot occur under
+this rule. If one does, it is read off in full, discarded and counted in
+`stale_discarded`, as a protocol fault.
 
 The protocol core, `SeamPuller`, is pure stdlib Python, so its behaviour
 is tested without GNU Radio; the GR block is a thin `gr.sync_block`
-around it. It mirrors the Rust reference puller
-(`crates/oob-mux/examples/support/puller.rs`) field for field.
+around it. It follows the Rust reference puller
+(`crates/oob-mux/examples/support/puller.rs`) field for field, except
+during a stall: the Rust puller still waits a full timeout per request.
+Aligning it is a follow-up outside #36.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
@@ -74,6 +98,7 @@ around it. It mirrors the Rust reference puller
 | `buffer_ms` | 200 | the block's output buffer, in airtime |
 | `packet_size` | 188 | fixed in v1; another size is a protocol version bump |
 | `log_every_s` | 10 | period of the evidence log line |
+| `stall_drop_s` | 10 | `SeamPuller` only: how long a request may stay outstanding before the block drops the connection |
 
 ### Timeout versus buffer: why a late reply is not a carrier gap
 
@@ -86,18 +111,30 @@ the block waits on a slow reply the downstream blocks keep draining queued
 packets. When the timeout fires the block writes `n` nulls at once and the
 buffer is still more than half full.
 
-The cost is latency: the pacer is pulled ahead of airtime by everything
-queued downstream, not just this block's buffer. Measured on GNU Radio
-3.10.12 (macOS, 16 KiB pages) with the software dummy load, the chain runs
-about **0.6 s** ahead of the sink clock in steady state: the 200 ms source
-buffer (rounded up to whole pages) plus the default byte, symbol and
-sample buffers behind it. A DAC message therefore leaves the antenna
-about 0.6 s after the pacer releases it, which is inside period behaviour.
-The chain stays on byte streams for this reason: a first version wrapped
-the coding slot in 188-byte vectors, GNU Radio rounded each vector buffer
-up to 4096 packets, and the chain queued about 6.6 s ahead. The SDR
-driver's own buffers add to the figure on the bench, where it is measured
-again.
+That argument covers one late reply. It covers a stall of any length only
+because later pulls do not wait (step 2 above): before that rule, each
+pull during a 5 s endpoint stall waited a full timeout again, the block
+ran at about a quarter of the carrier's rate and the clock model counted
+311 carrier gaps. The stall drill in the runbook entry is the regression
+check.
+
+**Pull-to-air lead (open).** The pacer is pulled ahead of airtime by
+everything queued downstream, not just this block's buffer. Measured on
+GNU Radio 3.10.12 (macOS, 16 KiB pages) with the null sink, the chain runs
+about **0.65 s** ahead of the sink clock in steady state: the 200 ms
+source buffer (rounded up to whole pages) plus the default byte, symbol
+and sample buffers behind it. A DAC message therefore reaches the RF port
+about 0.65 s after the pacer releases it, plus whatever the SDR driver
+buffers on the bench. No source bounds what the box tolerates, so the
+lead is **not** claimed acceptable. It is queue latency on every
+time-bearing message that ADR-002 decision 2 stamps at pull (F6-16), and
+it stays open against that decision: before a time-bearing message
+reaches a box at G1, the lead is either bounded (smaller buffers) or
+compensated (a stamp offset in `oob-mux`), and measured again with the
+driver's buffers included. Follow-up for oob-po (PR #91 A-4). The chain
+stays on byte streams for the same reason: a first version wrapped the
+coding slot in 188-byte vectors, GNU Radio rounded each vector buffer up
+to 4096 packets, and the chain queued about 6.6 s ahead.
 
 ### Two failure counts, kept apart
 
@@ -116,50 +153,85 @@ confused with seam failure.
 ## Sinks and the closed plant
 
 The `.grc` ships with exactly one sink path enabled: **throttle → null
-sink**, the software dummy load, where the throttle stands in for the SDR
-clock. Three RF sinks sit in the file disabled, one per SDR family in the
-supported set (AGENTS.md §10):
+sink** (no RF), where the throttle stands in for the SDR clock. "Dummy
+load" on this page always means the physical 75 Ω termination of
+AGENTS.md §7, never the null sink. RF sinks sit in the file disabled:
 
 | Sink block | SDR | Note |
 | --- | --- | --- |
-| `soapy_hackrf_sink` | HackRF One clone | gr-soapy (in-tree in GR 3.10) + SoapyHackRF; covers the whole hunt table in spec; starts with amp off, VGA 0 dB |
-| `soapy_plutosdr_sink` | ADALM-Pluto, LibreSDR | gr-soapy + SoapyPlutoSDR; AD9364 range hack needed at every hunt carrier (stock floor 325 MHz); level metered, never assumed; starts at gain 0 |
-| `uhd_usrp_sink` | UHD devices (B2xx-class) | in case the bench uses one; starts at gain 0 |
+| `soapy_hackrf_sink` | HackRF One clone (supported set) | gr-soapy + SoapyHackRF; covers the whole hunt table in spec; starts with amp off, VGA 0 dB |
+| `soapy_plutosdr_sink` | ADALM-Pluto, LibreSDR (supported set) | gr-soapy + SoapyPlutoSDR; USB by default, a network-attached LibreSDR by the `pluto_uri` parameter (`ip:<address>`); AD9364 range hack needed on a Pluto at every hunt carrier (stock floor 325 MHz); level metered, never assumed; starts at gain 0 |
+| `uhd_usrp_sink` | UHD devices (B2xx-class) | a radio the bench already has; not one of the three F4-1 primary candidates; starts at gain 0 |
 
-The gr-soapy blocks are used in the `.grc` because they ship with GNU Radio
-3.10 itself, so the file loads on any 3.10 install; gr-osmosdr and gr-iio
-are separate packages that not every install has (Homebrew's has neither).
-The runner also offers `--sink osmosdr` and `--sink iio` as alternative
-HackRF and Pluto paths for a bench host that has them.
+**SoapySDR is the default RF path, by owner ruling.** Marshal,
+2026-11-28: "Let's keep SoapySDR to keep things plug and play, it's a
+'bring what you have' kind of project." gr-soapy is in-tree in GNU Radio
+3.10, so the `.grc` loads on any 3.10 install, and one sink block reaches
+any radio that has a SoapySDR module. The ruling amends the Gates §6 tool
+stack, the Hardware list's Pluto-family entries and ADR-004's tier table
+(SoapySDR stays inside the flowgraph process, never in the Rust binary).
+It does not change the supported set: the G0.5 primary is still chosen
+among the HackRF One clone, ADALM-Pluto and LibreSDR by the F4-1 level
+log. A UHD radio, or any other SoapySDR radio, can run the flowgraph on a
+bench that has one; its level log is metered the same way.
+
+The runner also offers `--sink osmosdr` (gr-osmosdr, an out-of-tree
+module) and `--sink iio` (gr-iio, an optional in-tree component of 3.10
+that needs libiio at build time; Homebrew's build leaves it out) as
+alternative HackRF and Pluto-family paths for a bench host that has them.
 
 The headless runner `flowgraphs/run_oob_tx.py` carries the same chain (a
 test keeps the two in step) and picks the sink at run time with
-`--sink null|file|uhd|hackrf|pluto|osmosdr|iio`. It refuses any RF sink without
-`--closed-plant`, the operator's statement that the TX port is into a 75 Ω
-dummy load or terminated loopback with the level log committed first, and
-refuses any carrier outside 70–130 MHz. OOB carriers sit in the FM
-broadcast band; termination is policy (AGENTS.md §7).
+`--sink null|file|hackrf|pluto|uhd|osmosdr|iio`; `--uri ip:<address>`
+reaches a network-attached LibreSDR on `pluto` (and `iio`). It refuses any
+RF sink without `--closed-plant`, the operator's statement that the TX
+port is into a 75 Ω dummy load or terminated loopback with the level log
+committed first. The runner and the `.grc` (a snippet that runs before any
+block is made) both refuse a carrier outside 70–130 MHz. OOB carriers sit
+in the FM broadcast band; termination is policy (AGENTS.md §7).
 
 ## Validation
 
 Three layers, all box-free:
 
 1. **Unit tests** (`flowgraphs/tests/`, stdlib `unittest`, CI job
-   `flowgraphs (python)`): request layout and u32 wrap; response header
-   rejections; exactly-n with seq echo; timeout → nulls → stale reply
-   discarded → next request served; counters reported in the next request;
+   `flowgraphs (python)` on the pinned Python 3.12): request layout and
+   u32 wrap; response header rejections; exactly-n with seq echo;
+   timeout → nulls → late reply aired → next request served; a 2 s stall
+   with one request sent and no pull waiting past the first; the stall
+   bound dropping the connection; counters reported in the next request;
    absence → endpoint appears → served, with underruns only during
-   absence; endpoint dies mid-stream; refusal treated as absence; and the
-   `.grc` ↔ runner consistency (defaults, chain order, QPSK table, RF
-   sinks disabled, hunt table matching `docs/facts.yaml`).
-2. **The GR-free loopback** `flowgraphs/seam_loopback.py`: the block's
-   `SeamPuller` inside a model of the flowgraph clock (a bounded buffer of
-   `buffer_ms` with backpressure, drained one request per airtime by a
-   sink-clock thread), against `seam_serve --source stub`. It checks every
-   served packet's sync byte and continuity counter, and passes only with
-   zero carrier gaps and zero underruns. CI runs it for 120 s.
-3. **The real flowgraph** `run_oob_tx.py --sink null` against the same
-   endpoint, with GNU Radio 3.10 installed.
+   absence; endpoint dies mid-stream; refusal treated as absence; the
+   harness verdicts (full run, SIGINT/SIGTERM early, never connected, a
+   dead producer thread, a sink that stops draining, an impossible packet
+   count); and the `.grc` ↔ runner consistency (defaults, chain order,
+   QPSK table, RF sinks disabled, the carrier range snippet, hunt table
+   matching `docs/facts.yaml`).
+2. **The GNU Radio blocks** (`tests/test_gnuradio_blocks.py`, CI job
+   `flowgraphs (gnuradio)` with Ubuntu 24.04's GNU Radio 3.10): the coding
+   slot block against the helper it must match, the pull source's
+   `work()` against a fake endpoint and with none, and `run_oob_tx.build()`
+   with the null sink at the carrier's rate. The same job compiles the
+   `.grc` with `grcc`, checks the generated script refuses an
+   out-of-range carrier, and runs `run_oob_tx.py --sink null` against
+   `seam_serve`.
+3. **The loopbacks** against `seam_serve --source stub`:
+   `flowgraphs/seam_loopback.py` runs the block's `SeamPuller` inside a
+   model of the flowgraph clock (a bounded buffer of `buffer_ms` with
+   backpressure, drained one request per airtime by a sink-clock thread)
+   and checks every served packet's sync byte and continuity counter; CI
+   runs it for 120 s. `run_oob_tx.py --sink null` runs the real flowgraph.
+
+**What `RESULT: PASS` means** (`flowgraphs/run_verdict.py`, both
+harnesses): the run lasted the requested duration (stopped early is
+`INCOMPLETE`, exit 3); items moved at the carrier's rate within tolerance
+of elapsed × rate (sink ticks in the clock model, packets in the runner,
+with an upper bound so an impossible count fails too); the endpoint
+connected (unless an absence run says otherwise); every worker thread was
+alive; and zero carrier gaps, sync or CC breaks, and (unless the run
+allows them) underruns. The `RESULT` line prints elapsed, expected and
+moved counts. SDR driver underflows are **not** in the verdict: a bench
+log captures the driver's output and checks it separately.
 
 The representative runs, the absence drill and what broke are in the
 runbook entry for #36
@@ -170,7 +242,8 @@ runbook entry for #36
 The G0.5 exit evidence is a **24 h loopback with zero pull underruns and
 the null ratio logged** (F6-2), with the SDR named. It runs on the bench
 host once the SDR and the F3-7 chain are there: the real block through
-`run_oob_tx.py --sink <sdr> --closed-plant` into a 75 Ω dummy load or a
+`run_oob_tx.py --sink <hackrf|pluto> --closed-plant` (the supported-set
+radio the F4-1 level log picks) into a 75 Ω dummy load or a
 terminated loopback RX, pulling from `seam_serve` (or the daemon), both
 logs committed under `lab/captures/` and referenced from the gate. The
 box-free runs here are not that evidence; they prove the software ahead

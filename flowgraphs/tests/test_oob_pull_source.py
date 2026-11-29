@@ -3,7 +3,7 @@
 Run: ``python3 -m unittest discover -s flowgraphs/tests -v``
 
 A fake endpoint written here speaks seam protocol v1, so the block's
-failure paths (timeout + stale discard, absence + reconnect, refusal,
+failure paths (timeout + late reply, multi-second stall, absence + reconnect, refusal,
 counter reporting) are exercised without Rust or GNU Radio. Set
 ``OOB_SEAM_SERVE`` to a built ``seam_serve`` example binary to also run a
 short loopback against the real Rust endpoint.
@@ -207,7 +207,9 @@ class Behaviour(Base):
         self.assertAlmostEqual(p.null_ratio(), 0.25)
         p.close()
 
-    def test_timeout_nulls_then_stale_discarded(self) -> None:
+    def test_timeout_then_late_reply_is_aired(self) -> None:
+        # QA-2: the late reply is not thrown away; no second request is
+        # sent while it is outstanding.
         self.ep = FakeEndpoint(self.sock, delay_for_seq={3: 0.25})
         p = self.puller(reply_timeout_s=0.1)
         p.pull(); p.pull()
@@ -217,21 +219,80 @@ class Behaviour(Base):
         self.assertEqual(p.last_delivery, ps.TIMEOUT)
         self.assertEqual(chunk, ps.null_packet() * N)
         self.assertEqual((p.underruns, p.puller_nulls), (1, N))
-        # seq 4 is queued behind seq 3's late reply, which must be discarded
-        p.reply_timeout_s = 1.0
+        time.sleep(0.3)  # the late reply lands
         chunk = p.pull()
+        self.assertEqual(p.last_delivery, ps.LATE)
+        self.assertEqual(struct.unpack("<I", chunk[PKT + 4 : PKT + 8])[0], 3)
+        self.assertEqual((p.late_served, p.stale_discarded), (1, 0))
+        chunk = p.pull()  # a fresh request, seq 4
         self.assertEqual(p.last_delivery, ps.SERVED)
-        self.assertEqual(p.stale_discarded, 1)
         self.assertEqual(struct.unpack("<I", chunk[PKT + 4 : PKT + 8])[0], 4)
-        p.pull()
         self.assertEqual(p.underruns, 1)
+        self.assertEqual([r[3] for r in self.ep.requests], [1, 2, 3, 4])
         p.close()
+
+    def test_multi_second_stall_never_starves(self) -> None:
+        # QA-1: a connected endpoint that stops answering for 2 s. Only the
+        # pull that sent the request may wait (one reply timeout); every
+        # other pull returns at once, and exactly one request is sent.
+        stall = 2.0
+        self.ep = FakeEndpoint(self.sock, delay_for_seq={3: stall})
+        p = self.puller(reply_timeout_s=0.05)
+        p.pull(); p.pull()
+        durations: list[float] = []
+        kinds: list[str] = []
+        t_start = time.monotonic()
+        while time.monotonic() - t_start < stall - 0.3:
+            t0 = time.monotonic()
+            p.pull()
+            durations.append(time.monotonic() - t0)
+            kinds.append(p.last_delivery)
+            time.sleep(0.002)
+        self.assertEqual(kinds[0], ps.TIMEOUT)
+        self.assertTrue(set(kinds[1:]) == {ps.STALLED}, set(kinds))
+        self.assertLess(max(durations), 0.05 + 0.04)  # only the first waits
+        self.assertLess(sum(durations[1:]), 0.25)  # the rest do not wait
+        self.assertEqual(len(self.ep.requests), 3)  # nothing new was sent
+        # recovery: the stalled reply is aired, then normal service
+        deadline = time.monotonic() + stall + 1.0
+        while p.last_delivery != ps.LATE and time.monotonic() < deadline:
+            p.pull()
+            time.sleep(0.01)
+        self.assertEqual(p.last_delivery, ps.LATE)
+        time.sleep(0.1)
+        self.assertEqual(len(self.ep.requests), 3)  # nothing was queued behind it
+        p.pull()
+        self.assertEqual(p.last_delivery, ps.SERVED)
+        self.assertEqual((p.stale_discarded, p.stall_drops), (0, 0))
+        self.assertEqual(p.underruns, 1 + p.stalls)
+        p.close()
+
+    def test_stall_past_bound_drops_and_reconnects(self) -> None:
+        self.ep = FakeEndpoint(self.sock, delay_for_seq={2: 1.0})
+        p = self.puller(reply_timeout_s=0.05, stall_drop_s=0.3, reconnect_interval_s=10.0)
+        p.pull()
+        t0 = time.monotonic()
+        while p.last_delivery != ps.DROPPED and time.monotonic() - t0 < 1.0:
+            p.pull()
+            time.sleep(0.01)
+        self.assertEqual(p.last_delivery, ps.DROPPED)
+        self.assertEqual(p.stall_drops, 1)
+        self.assertGreaterEqual(time.monotonic() - t0, 0.3)
+        self.assertFalse(p.connected)
+        self.assertEqual(len(p.pull()), N * PKT)
+        self.assertEqual(p.last_delivery, ps.ABSENT)  # reconnect is rate-limited
+        p.close()
+
+    def test_stall_drop_bound_validated(self) -> None:
+        with self.assertRaises(ValueError):
+            ps.SeamPuller("/nonexistent", n=1, reply_timeout_s=0.1, stall_drop_s=0.05)
 
     def test_counters_ride_in_every_request(self) -> None:
         self.ep = FakeEndpoint(self.sock, delay_for_seq={2: 0.25})
         p = self.puller(reply_timeout_s=0.1)
         p.pull(); p.pull()  # seq 2 times out
-        p.reply_timeout_s = 1.0
+        time.sleep(0.3)
+        p.pull()  # seq 2's late reply
         p.pull()  # seq 3
         time.sleep(0.05)
         reqs = {r[3]: r for r in self.ep.requests}
@@ -292,6 +353,74 @@ class Behaviour(Base):
         self.assertFalse(p.connected)
         self.assertEqual(p.underruns, 1)
         p.close()
+
+
+class LoopbackVerdict(Base):
+    """QA-3: seam_loopback.py prints PASS only for a run that happened."""
+
+    LOOP = os.path.join(os.path.dirname(HERE), "seam_loopback.py")
+
+    def run_loop(self, *args: str, interrupt_after: float | None = None,
+                 sig: int = 2) -> tuple[int, str]:
+        cmd = [sys.executable, self.LOOP, "--socket", self.sock, "--log-every", "60s", *args]
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if interrupt_after is not None:
+            time.sleep(interrupt_after)
+            proc.send_signal(sig)
+        out, _ = proc.communicate(timeout=60)
+        return proc.returncode, out
+
+    def test_full_short_run_passes(self) -> None:
+        self.ep = FakeEndpoint(self.sock, pacer_nulls=0)
+        code, out = self.run_loop("--duration", "3s")
+        self.assertEqual(code, 0, out)
+        self.assertRegex(out, r"RESULT: PASS elapsed=3\.\ds requested=3\.0s expected=\d+ moved=\d+")
+
+    def test_sigint_early_is_incomplete(self) -> None:
+        self.ep = FakeEndpoint(self.sock, pacer_nulls=0)
+        code, out = self.run_loop("--duration", "24h", interrupt_after=2.0)
+        self.assertEqual(code, 3, out)
+        self.assertIn("RESULT: INCOMPLETE", out)
+        self.assertNotIn("RESULT: PASS", out)
+
+    def test_sigterm_early_is_incomplete(self) -> None:
+        self.ep = FakeEndpoint(self.sock, pacer_nulls=0)
+        code, out = self.run_loop("--duration", "24h", interrupt_after=2.0, sig=15)
+        self.assertEqual(code, 3, out)
+        self.assertIn("RESULT: INCOMPLETE", out)
+
+    def test_never_connected_fails_unless_absent_run(self) -> None:
+        code, out = self.run_loop("--duration", "2s", "--allow-underruns")
+        self.assertEqual(code, 1, out)
+        self.assertIn("never connected", out)
+        code, out = self.run_loop("--duration", "2s", "--allow-absent")
+        self.assertEqual(code, 0, out)
+
+    def test_dead_producer_thread_fails(self) -> None:
+        # QA-3: an exception killing the producer must not read as PASS.
+        import io
+        from contextlib import redirect_stdout
+
+        sys.path.insert(0, os.path.dirname(HERE))
+        import seam_loopback
+
+        class Broken(ps.SeamPuller):
+            def pull(self) -> bytes:
+                raise RuntimeError("injected")
+
+        self.ep = FakeEndpoint(self.sock, pacer_nulls=0)
+        real = seam_loopback.SeamPuller
+        seam_loopback.SeamPuller = Broken
+        buf = io.StringIO()
+        try:
+            with redirect_stdout(buf):
+                code = seam_loopback.main(["--socket", self.sock, "--duration", "2s",
+                                           "--log-every", "60s"])
+        finally:
+            seam_loopback.SeamPuller = real
+        out = buf.getvalue()
+        self.assertEqual(code, 1, out)
+        self.assertIn("worker thread 'producer' died", out)
 
 
 @unittest.skipUnless(os.environ.get("OOB_SEAM_SERVE"), "set OOB_SEAM_SERVE to a seam_serve binary")

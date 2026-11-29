@@ -16,8 +16,13 @@ of that, and they are different things:
   in every run, nominal or not (ADR-002 Consequences).
 
 It also checks every served packet's sync byte and per-PID continuity
-counter. Exit status 0 only when ``carrier_gaps == 0``, no sync or CC
-break, and (unless ``--allow-underruns``) ``puller_underruns == 0``.
+counter. The verdict (``run_verdict.py``) is PASS (exit 0) only when the
+run lasted the requested ``--duration``, the sink clock ticked at the
+carrier's rate, the endpoint connected (unless ``--allow-absent``), both
+worker threads were alive at the end, ``carrier_gaps == 0``, no sync or CC
+break, and (unless ``--allow-underruns``) ``puller_underruns == 0``. A run
+stopped early (Ctrl-C, SIGTERM) is INCOMPLETE (exit 3), never PASS. The
+``RESULT`` line carries elapsed time and expected vs actual sink ticks.
 
     cargo run --release -p oob-mux --example seam_serve -- \\
         --socket /tmp/oob-seam.sock --fill 0.4 --log-every 60s --duration 65m
@@ -32,6 +37,7 @@ from __future__ import annotations
 import argparse
 import os
 import queue
+import signal
 import sys
 import threading
 import time
@@ -39,13 +45,14 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from oob_pull_source import (  # noqa: E402
+    FROM_ENDPOINT,
     NULL_PID,
     PACKET_SIZE_V1,
-    SERVED,
     SYNC_BYTE,
     SeamPuller,
     packet_rate,
 )
+from run_verdict import EXIT, RunFacts, result_line, verdict  # noqa: E402
 
 
 def parse_duration(s: str) -> float:
@@ -75,8 +82,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--duration", type=parse_duration, default=parse_duration("60s"))
     ap.add_argument("--log-every", type=parse_duration, default=parse_duration("10s"))
     ap.add_argument("--allow-underruns", action="store_true",
-                    help="absence drill: pass on zero carrier gaps alone")
+                    help="absence or stall drill: underruns allowed, carrier gaps never")
+    ap.add_argument("--allow-absent", action="store_true",
+                    help="absence soak: the endpoint need not connect (implies --allow-underruns)")
     a = ap.parse_args(argv)
+    if a.allow_absent:
+        a.allow_underruns = True
 
     rate = packet_rate(a.symbol_rate, a.coded_packet_bytes)
     airtime = a.n / rate
@@ -99,6 +110,16 @@ def main(argv: list[str] | None = None) -> int:
     lock = threading.Lock()
     checks = {"sync_losses": 0, "cc_breaks": 0, "slow_pulls": 0, "max_pull_ms": 0.0}
     last_cc: dict[int, int] = {}
+    errors: dict[str, str] = {}
+
+    def guarded(name, fn):
+        def run() -> None:
+            try:
+                fn()
+            except BaseException as e:  # noqa: BLE001 - reported in the verdict
+                errors[name] = repr(e)
+                print(f"seam_loopback: {name} thread died: {e!r}", flush=True)
+        return run
 
     def produce() -> None:
         while not stop.is_set():
@@ -109,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
                 checks["max_pull_ms"] = max(checks["max_pull_ms"], dt * 1e3)
                 if dt > airtime:
                     checks["slow_pulls"] += 1
-            if puller.last_delivery == SERVED:
+            if puller.last_delivery in FROM_ENDPOINT:
                 for off in range(0, len(chunk), PACKET_SIZE_V1):
                     if chunk[off] != SYNC_BYTE:
                         checks["sync_losses"] += 1
@@ -131,13 +152,14 @@ def main(argv: list[str] | None = None) -> int:
                 except queue.Full:
                     continue
 
-    sink = {"ticks": 0, "gaps": 0}
+    sink = {"ticks": 0, "gaps": 0, "clock_start": None}
 
     def drain() -> None:
         # Prime: like an SDR sink, start the clock once the buffer has filled.
         while not buf.full() and not stop.is_set():
             time.sleep(0.001)
         due = time.monotonic()
+        sink["clock_start"] = due
         while not stop.is_set():
             now = time.monotonic()
             if due > now:
@@ -149,8 +171,8 @@ def main(argv: list[str] | None = None) -> int:
                 sink["gaps"] += 1
             sink["ticks"] += 1
 
-    prod = threading.Thread(target=produce, daemon=True)
-    cons = threading.Thread(target=drain, daemon=True)
+    prod = threading.Thread(target=guarded("producer", produce), daemon=True)
+    cons = threading.Thread(target=guarded("sink-clock", drain), daemon=True)
     started = time.monotonic()
     prod.start()
     cons.start()
@@ -165,9 +187,15 @@ def main(argv: list[str] | None = None) -> int:
             f"max_pull_ms={c['max_pull_ms']:.1f}"
         )
 
+    interrupted = {"by": None}
+
+    def on_term(signum, _frame):
+        interrupted["by"] = signal.Signals(signum).name
+
+    signal.signal(signal.SIGTERM, on_term)
     next_log = started + a.log_every
     try:
-        while True:
+        while interrupted["by"] is None:
             elapsed = time.monotonic() - started
             if elapsed >= a.duration:
                 break
@@ -176,27 +204,50 @@ def main(argv: list[str] | None = None) -> int:
                 next_log += a.log_every
             time.sleep(0.05)
     except KeyboardInterrupt:
-        pass
+        interrupted["by"] = "SIGINT"
+    end = time.monotonic()
+    dead = [name for name, t in (("producer", prod), ("sink-clock", cons))
+            if not t.is_alive()]
     stop.set()
     prod.join(timeout=2)
     cons.join(timeout=2)
     puller.close()
-    print(f"{time.monotonic() - started:8.0f}s FINAL {line()}", flush=True)
+    elapsed = end - started
+    print(f"{elapsed:8.0f}s FINAL {line()}", flush=True)
 
     if puller.connects == 0:
         print("seam_loopback: WARNING the endpoint never connected: this run "
               "measured null fill only", flush=True)
-    ok = sink["gaps"] == 0 and checks["sync_losses"] == 0 and checks["cc_breaks"] == 0
+    if interrupted["by"]:
+        print(f"seam_loopback: stopped early by {interrupted['by']}", flush=True)
+    # The sink clock starts once the buffer has primed; a clock that never
+    # started is measured from the run's start, so it fails the rate check.
+    clock_start = sink["clock_start"] or started
+    expected = max(0.0, end - clock_start) / airtime
+    failures = {
+        "carrier_gaps": sink["gaps"],
+        "sync_losses": checks["sync_losses"],
+        "cc_breaks": checks["cc_breaks"],
+    }
     if not a.allow_underruns:
-        ok = ok and puller.underruns == 0
-    if ok:
-        print("RESULT: PASS (zero carrier gaps"
-              + ("" if a.allow_underruns else ", zero underruns") + ")", flush=True)
-        return 0
-    print(f"RESULT: FAIL (underruns={puller.underruns} carrier_gaps={sink['gaps']} "
-          f"sync_losses={checks['sync_losses']} cc_breaks={checks['cc_breaks']})",
-          flush=True)
-    return 1
+        failures["puller_underruns"] = puller.underruns
+    facts = RunFacts(
+        requested_s=a.duration,
+        elapsed_s=elapsed,
+        interrupted=interrupted["by"] is not None,
+        expected_items=expected,
+        moved_items=sink["ticks"],
+        max_items=expected + 5,
+        connected=puller.connects > 0,
+        allow_absent=a.allow_absent,
+        dead_threads=dead,
+        failures=failures,
+    )
+    v, reasons = verdict(facts)
+    print(result_line(v, reasons, facts,
+                      extra=f"unit=sink_ticks underruns={puller.underruns} "
+                            f"carrier_gaps={sink['gaps']}"), flush=True)
+    return EXIT[v]
 
 
 if __name__ == "__main__":
