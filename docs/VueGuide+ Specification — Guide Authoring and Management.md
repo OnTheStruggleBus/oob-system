@@ -23,11 +23,17 @@ users with the TV Guide interface use VueGuide+ to customize and manage it.
 This replaces an earlier draft that described VueGuide+ as a reimplementation
 of that application's interface.
 
+On the same day Marshal added, in this page's authoring session: "Box is ref
+still counts". It is read here as answering whether the rule also holds if the
+fleet census finds i-Guide: the box is the referee whichever resident
+application it runs. Which application that is stays a census finding
+([Plan §4.1](Oob%20Reproduction%20Plan%20—%20mini-headend.md#41-w8--guide-classic-i-guide-marshals-requirement)).
+
 ## 2. Who does what
 
 | Part | Role |
 | --- | --- |
-| Resident guide application on the box | Renders the guide. What it accepts and shows is the referee (AGENTS.md §2) |
+| Resident guide application on the box, whichever the census finds | Renders the guide. What it accepts and shows is the referee (AGENTS.md §2) |
 | VueGuide+ (`oob-guide`) | The operator's means to author and manage guide content, and to turn it into what the box accepts |
 | Oob Console | Holds the screens: [Console §4.9](Management%20Console%20Specification%20—%20Oob%20Console.md#49-guide) is the guide control room. This page adds no second operator interface |
 
@@ -103,9 +109,6 @@ Until such a capture exists, nothing here is `verified`.
 
 ## 8. Open questions
 
-- **Which application.** The ruling names TVGOS. Plan §4.1 lets the fleet
-  census name the resident application, expected to be i-Guide. This page
-  assumes the same rule applies to whichever is found; Marshal has not said.
 - **Where the screens live.** §2 assumes Console §4.9.
 - Whether the one-line definitions of VueGuide+ elsewhere (AGENTS.md §4, the
   README) should name authoring and management.
