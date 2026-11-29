@@ -113,8 +113,10 @@ that numbers some of the same screens differently.
 
 **Source.** *Motorola General Business Information, Set Top Box, Rev. 2.2,
 2005* (the GBI), a vendor technician training deck. It is a Motorola
-copyright document held outside this repository and is not committed; only
-facts are recorded here, in our own words.
+copyright document and is not committed; only facts are recorded here, in our
+own words. Only a text extraction of it was used; the deck itself is an
+acquisition item
+([Prior Art §6.1](Prior%20Art%20&%20External%20References%20—%20mini-headend.md#61-acquisition-plan-dct2000-prior-art)).
 
 **Status: unchecked transcription**, not box-verified. The facts this
 section takes from the GBI, field meanings included, came from a text

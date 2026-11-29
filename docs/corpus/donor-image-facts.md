@@ -9,7 +9,10 @@ this page is `hypothesized`**.
   after its own adversarial review ("the revision" below). Nothing was
   executed. This page's author did not open any image and has not re-checked an
   offset, count or string against one. The only checks made here are arithmetic
-  ones on the drafts' own numbers.
+  ones on the drafts' own numbers. Marshal checked two points against the
+  images on 2026-11-29: the personality-flash opening bytes and the I3
+  section-2 extent. Each is marked *checked against the image* below. A check
+  against an image does not change the status: no box has confirmed either.
 - **Provenance:** community-distributed files and zips. Source URL,
   retrieval date and tool are **not recorded**.
 - **Handling:** §3.3 requires each image to be sealed in the git-crypt tier
@@ -206,13 +209,14 @@ bytes), a derived file that is regenerated rather than kept.
 
 - Section 1 inflates to 2,463,276 bytes (0x25962C). Its length field is
   2,463,268. The 8-byte difference is unexplained.
-- The file ends at 0xF583D, 61 bytes after section 1, so section 2 is not in
-  it. *Inference:* the file is truncated, or section 2 ships separately. Its
+- If present, section 2 would occupy [0xF5800, 0x1051EC): its compressed
+  length, 0xF9EC, added to section 1's end. The file ends at 0xF583D, leaving
+  a 61-byte (0x3D) trailer, so section 2 is absent. *Checked against the
+  image* (Marshal, 2026-11-29). The revision gave the end as 0x1054EC, an
+  arithmetic error. It also read 0x249C78 as 2,425,464 bytes; the value is
+  2,399,352.
+- *Inference:* the file is truncated, or section 2 ships separately. Its
   content is unknown.
-- **The revision's section 2 figures do not add up.** It reads 0x249C78 as
-  2,425,464 bytes, but that value is 2,399,352. It places the section's end at
-  0x1054EC, but 0xF5800 plus 0xF9EC is 0x1051EC. Treat the second entry as
-  unchecked.
 
 ### Platform
 
@@ -272,9 +276,16 @@ I7: extracted from acquired image, sha256:e9b08c4498c3…880ce5f.
 - Neither starts with an exception vector table. Both begin with the same m68k
   subroutine call, to an address beyond the end of a 256 KB device. The first
   version's vector-table reading, including a different memory map for I7, is
-  withdrawn. The revision calls the first eight bytes identical but lists only
-  six. *Inference:* the code expects to run from another address, perhaps after
-  a copy to RAM. Nothing was disassembled to confirm it.
+  withdrawn.
+- The first 8 bytes are `4E B9 00 41 D6 6C 46 FC`: `JSR $0041D66C` (6 bytes),
+  then the opcode `46 FC`, a `MOVE` to the status register. The openings are
+  identical for at least 16 bytes:
+  `4E B9 00 41 D6 6C 46 FC 27 00 20 7C 00 00 00 00`. *Checked against the
+  image* (Marshal, 2026-11-29). The revision called the first eight bytes
+  identical but listed only the six of the `JSR`.
+- *Inference:* the code expects to run from another address, perhaps after a
+  copy to RAM. Nothing past these opening bytes was disassembled to confirm
+  it.
 - No guide application is resident in either.
 - I7 is sparse: operating system object names, a virtual console device name
   and digit tables. No operator messages.

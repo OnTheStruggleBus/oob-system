@@ -920,8 +920,10 @@ The platform matrix now has four rows: **DCT2000 (68k) · DCT2500
 ## 4.3 Motorola model feature matrix (GBI)
 
 Source: *Motorola General Business Information, Set Top Box, Rev. 2.2,
-2005* (the GBI). It is a Motorola copyright document held outside this
-repository and is not committed. **Status: unchecked transcription**, not
+2005* (the GBI). It is a Motorola copyright document and is not committed.
+Only a text extraction of it was used; the deck itself is an acquisition item
+([Prior Art §6.1](Prior%20Art%20&%20External%20References%20—%20mini-headend.md#61-acquisition-plan-dct2000-prior-art)).
+**Status: unchecked transcription**, not
 box-verified. The matrix and the identifiers below were taken from a text
 extraction of the deck and have **not been independently checked against
 it**, so none of them is `documented` yet: until a value has been compared
