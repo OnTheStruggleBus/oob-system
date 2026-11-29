@@ -8,14 +8,18 @@ This page is research input, **not a design and not a specification to
 implement against**. It opens no work in `oob-guide`: guide work is W8, behind
 later gates, and the fidelity target stays whatever the fleet census finds
 ([Reproduction Plan §4.1](../Oob%20Reproduction%20Plan%20—%20mini-headend.md#41-w8--guide-classic-i-guide-marshals-requirement)).
+The authoring side is the
+[VueGuide+ specification](../VueGuide+%20Specification%20—%20Guide%20Authoring%20and%20Management.md).
 
 ## Sources
 
 - **Image facts:** [donor image facts](donor-image-facts.md), image I2 unless
   stated.
-- **Unsupplied source** marks a claim the analysis draft takes from a user
-  interface extraction that was not supplied with this page. Such claims have
-  no offset or digest here and carry the least weight.
+- **Interface facts:** [TVGOS interface facts](tvgos-ui-facts.md), second-hand
+  observations from the same image.
+- **Unsupplied source** marks a claim the drafts take from a user interface
+  extraction that was not supplied, and for which they give no offset. These
+  carry the least weight.
 
 ## Transport
 
@@ -40,7 +44,8 @@ later gates, and the fidelity target stays whatever the fleet census finds
   and `None`, each with its own handler set. *Assumption:* a box runs one at a
   time, chosen by provisioning.
 - Country code and language are fields on the guide statistics page.
-- Locales English, French, Spanish and Portuguese (unsupplied source).
+- Four languages: English, French, Spanish and Portuguese
+  ([interface facts](tvgos-ui-facts.md#languages)).
 
 ## Capability fields
 
@@ -56,16 +61,14 @@ meanings and bit layouts are unknown.
 
 ## Logical data model
 
-All from the unsupplied source, except where noted.
-
 - Two record tiers: **showing** (a schedule entry) and **info** (program
-  metadata).
-- Groupings called **pack**, **msg** and **seg**.
-- A record ID in the format `%03u-%05ld-%05ld-%03u`.
-- Genre and category tables arrive with the feed. This agrees with the image
-  fact that none is resident.
-- Handling for to-be-announced entries, and client database diagnostics that
-  report gap and to-be-announced density.
+  metadata) (unsupplied source).
+- Groupings called **pack**, **msg** and **seg** (unsupplied source).
+- A record ID format, and a client database report that covers gap and
+  to-be-announced density
+  ([interface facts](tvgos-ui-facts.md#records-and-database)).
+- *Inference:* genre and category tables arrive with the feed, since the image
+  holds none.
 
 How any of this is encoded on the wire is unknown.
 
@@ -78,8 +81,10 @@ path that might be tested without knowing the data protocol.
 
 ## Video-on-demand markup
 
-Unsupplied source: asset menus use an `@tag=value;` markup with `<` and `>`
-for hierarchy, and launch IDs map to source IDs. The wire form is unknown.
+Asset menus use an `@tag=value;` markup with `<` and `>` for hierarchy, and
+launch entries map to source IDs
+([interface facts](tvgos-ui-facts.md#on-demand-markup)). The wire form is
+unknown.
 
 ## Data protocol: unknown
 

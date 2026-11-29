@@ -300,6 +300,11 @@ architecture — period-faithful *and* proven. Top-level sections:
 synthesizer, the guide feed, and — if the R12 fallback is ever reached —
 the substitute grid. This section is its control room.*
 
+What the operator authors here, and the rule that the box decides how the
+guide renders, are set out in the
+[VueGuide+ specification](VueGuide+%20Specification%20—%20Guide%20Authoring%20and%20Management.md)
+(proposed).
+
 - **Residency census view:** d 10 modules across the fleet, per platform
   (r4 F4-5 language: which platforms have which guide build).
 - **Listings pipeline:** self-authored listings from the schedule DB in

@@ -40,3 +40,5 @@ extracted. They do not replace those routes or promote any message family.
   five DCT-family images.
 - [TVGOS feed research](tvgos-feed.md): what those facts suggest about the
   guide feed, and what is still unknown.
+- [TVGOS interface facts](tvgos-ui-facts.md): screens and data formats
+  reported for the guide application.
