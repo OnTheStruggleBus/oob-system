@@ -289,14 +289,17 @@ required. A rollup gets the required reviews.
 - **`main` is the gate and release baseline.** Open one rollup PR at a
   time from a branch named `rollup/<slug>` cut at an explicit `dev`
   commit. List each included issue, feature PR, accepted head, merge SHA,
-  PO acceptance link, and the integration evidence. Run the required checks
-  and independent reviews on the cumulative diff. Feature acceptances
+  PO acceptance link, and the integration evidence. Verify that each
+  accepted head is an ancestor of its feature merge and that each
+  feature merge is an ancestor of the rollup snapshot. Run the required
+  checks and independent reviews on the cumulative diff. Feature acceptances
   carry forward for their accepted scope. Route material scope changes
   back to the PO before merge. Keep work added to `dev` after the cut
   for a later rollup. Scrum moves the included issue cards to
   `Gate review` after Marshal merges the rollup.
-- **Preserve ancestry.** Marshal uses merge commits for rollups and
-  `main` → `dev` sync PRs to preserve the history of both branches.
+- **Preserve ancestry.** Marshal uses merge commits for feature PRs
+  into `dev`, rollups, and `main` → `dev` sync PRs. This keeps the
+  accepted feature heads and their role trailers in the rollup history.
   After a direct-to-`main` change or a rollup, open a sync PR if
   `dev` is missing commits from `main` and bring `dev` up to date
   before the next rollup. Follow the current-review rule for both PR
@@ -418,8 +421,10 @@ required. A rollup gets the required reviews.
    `docs facts`, `openapi drift`, `flowgraphs (python)`,
    `flowgraphs (gnuradio)`, and `tsduck analyze`. Verify that each
    context reports on a PR targeting `dev` before enabling it there.
-   Require up-to-date branches. Block direct updates, force pushes,
-   deletion and bypassing the required checks.
+   Require up-to-date branches. Configure `dev` PRs to allow merge
+   commits only. Keep merge commits available on `main` for rollups.
+   Block direct updates, force pushes, deletion and bypassing the
+   required checks.
    **Required checks grow with CI:** a required check that never reports
    blocks every merge, so each new CI job (schema + lineup CI next) is
    added to the required list in the same PR that introduces it — never

@@ -178,7 +178,7 @@ Gate tags, dispositions, and the **Done** column stay with Marshal (AGENTS.md §
 
 Acceptance is recorded by the PO role on the linked issue, against its acceptance criteria. For a PR with no issue (Marshal's direct request), his merge is the acceptance (AGENTS.md §12, §14 step 8).
 
-When a feature PR has passing checks, current reviews, and PO acceptance, Marshal merges it into `dev`. Scrum records the integrated PR and commit on the issue and keeps the card in **In review**. The reviewed `dev` → `main` PR links the included issues, feature PRs, accepted heads, and integration commits, with the tests and evidence for the combined change. After Marshal merges the roll-up, scrum moves the included cards to **Gate review**. **Done** follows Marshal's gate decision.
+When a feature PR has passing checks, current reviews, and PO acceptance, Marshal integrates it into `dev` with a merge commit. Scrum records the integrated PR and commit on the issue and keeps the card in **In review**. The reviewed rollup from `dev` to `main` links the included issues, feature PRs, accepted heads, and integration commits, with the tests and evidence for the combined change. Marshal uses a merge commit for the rollup, then scrum moves the included cards to **Gate review**. **Done** follows Marshal's gate decision.
 
 ## 9. Hard safety rules
 

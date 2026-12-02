@@ -135,8 +135,9 @@ public upstream issue before claiming it.
 2. Verify hosted CI on a draft PR from a fork targeting `dev`. Apply
    the AGENTS.md §6 required CI baseline to `dev` once all checks report.
    Require up-to-date PRs and Marshal-only merges. Block force pushes
-   and branch deletion. Keep merge commits enabled for sync and rollup
-   PRs. Marshal configures protection and approves fork CI where
+   and branch deletion. Allow merge commits only for PRs into `dev`.
+   Keep merge commits enabled on `main` for rollups. Marshal
+   configures protection and approves fork CI where
    GitHub requires it.
 3. Grant named contributors read access to the private project.
    If changing project visibility, review the existing board contents
