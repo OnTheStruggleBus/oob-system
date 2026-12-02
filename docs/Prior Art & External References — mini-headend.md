@@ -50,7 +50,7 @@ NXP TDA10026HN (<https://www.nxp.com/products/TDA10026HN>) — period silicon: "
 
 | Fact | Source claim | Trust | Where it lands |
 | --- | --- | --- | --- |
-| Diagnostic-menu entry | With the box on, power it off (front button or remote), then press SELECT (front) or OK (remote) within about 3 s. One diagnostic field noted: Memory Config, "EEPROM Ver.NO." | community, unverified | **Open item:** the Capture Rig Specification does not yet document how to enter the diagnostics (its §3.1 and §4 cover capture and the screen payloads only). This sequence is a candidate for Capture Rig §7 (open items); confirm on the sacrificial unit and compare against the cromwell-intl write-up (§3.2) |
+| Diagnostic-menu entry | With the box on, power it off (front button or remote), then press SELECT (front) or OK (remote) within about 3 s. One diagnostic field noted: Memory Config, "EEPROM Ver.NO." | community, unverified | **Open item:** [Capture Rig §4.1](Capture%20Rig%20Specification%20—%20mini-headend.md#41-vendor-field-reference-motorola-gbi) records the vendor sequence (a 2 s window) and its open item CR-5 covers the bench check; confirm on the sacrificial unit and compare against this sequence and the cromwell-intl write-up (§3.2) |
 | E-codes | E00 no error; E01 not connected; E08 POST error; E09 NVRAM corrupted; E11 invalid unit address. E02–E07 and E10 carry no text on the page | community; corroborates our own manual-sourced E-code remedies | Enrollment path (Reproduction Plan, r4 F4-4): E09 → factory-init, E01 → connect, E11 → unit-creation. Corroboration only; the manual stays the authority |
 | Config storage by board revision | PH6 and older: 24LC01 (128-byte) config EEPROM. PH7/8: config held in flash at $404000. Checksum selection logic reported (data block $23ceec, checksum $23cf6c, address reference $0022269A). Revisions named PH6, PH7/8, PH7/8/9 | **unverified** (all of these values are on the FAQ page; community-tier and not box-confirmed) | Hint for the E09 / dead-NVRAM factory-init path (r4 F4-4), firmware-import tooling (#33), and platform variation in the box-type catalog (#30). No design change |
 | SPI-log serial capture | SPILog.exe over COM1 writes SPI0E000log.txt, SPI07000log.txt and auth.bin; SPICommand.exe (v0.3) replays | community technique reference only | **Not adopted.** Third-party tool; auth.bin and replay touch the auth tier. Our serial capture is the RS-232 scrape in the Capture Rig Specification §3.2 |
@@ -155,12 +155,11 @@ structural and diagnostic facts only.
 
 **Method.** Mirror with `wget --mirror --no-parent --page-requisites
 --warc-file=<name>` or HTTrack. Verify by counting the HTML pages and checking
-their content against the live site. Pack the tree and the WARC as a tar.gz
-into the git-crypt tier or storage outside git (AGENTS.md §5), with a provenance log that records the URL,
-the date, the tool and flags, and known gaps. Public pages only: honor
-robots.txt, and do not use logins or bypass access controls. If a firmware image or
-other binary turns up in the mirror, it is sealed under Plan §3.3 at once and
-is never published or placed in the public repository.
+their content against the live site. Keep the mirror and WARC in private
+storage outside the public repository, with a provenance record for the URL,
+date, tool, flags and known gaps. Public pages only: honor robots.txt and
+respect access controls. Keep any firmware found during archiving in private
+custody under Plan §3.3.
 
 **Open item for Marshal.** The guide set includes the FAQ pages covered by
 §3.1's out-of-scope note. Whether to archive them at all is Marshal's call.
@@ -180,6 +179,17 @@ The DCT700 device page (§3.4) is on the same site but outside the DCT2000 guide
 music-service receiver. Its display and feature set are not yet verified
 against a unit or a source. It is a future referee for oob-playout's audio output, once that output is specified. Acquisition is
 opportunistic only (AGENTS.md §11).
+
+**Vendor deck (GBI).** *Motorola General Business Information, Set Top Box,
+Rev. 2.2, 2005* is an acquisition item (Marshal, 2026-11-29). The facts
+recorded from it in
+[Capture Rig §4.1](Capture%20Rig%20Specification%20—%20mini-headend.md#41-vendor-field-reference-motorola-gbi)
+and
+[Reproduction Plan §4.3](Oob%20Reproduction%20Plan%20—%20mini-headend.md#43-motorola-model-feature-matrix-gbi)
+came from a text extraction; none has been checked against the deck itself.
+Once acquired, the deck is a Motorola copyright document: it is held outside
+the public repository and is never committed. Comparing a fact with the deck
+is what lets it become `documented`.
 
 **Standing searches.**
 

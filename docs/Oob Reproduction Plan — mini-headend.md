@@ -169,6 +169,17 @@ Marshal) converts several §1 unknowns into engineering inputs:
   75.25 → 104.20 → 72.75 → 92.25 → 98.25 → 107.75 → 107.40 → 110.25 →
   116.25 → 103.75 MHz. After a cold reset the box round-robin hunts ("hunt"
   on the LED) until it finds a valid stream.
+- **Hunt dwell and triggers** (from the Motorola GBI training deck, not
+  from this manual; **unchecked transcription**, not box-verified:
+  `hypothesized` until compared with the deck; source and status in the
+  [Capture Rig Specification §4.1](Capture%20Rig%20Specification%20—%20mini-headend.md#41-vendor-field-reference-motorola-gbi)):
+  the box stays **2 seconds on each frequency** while it
+  hunts. One pass over the ten carriers is therefore about 20 s. That figure
+  is arithmetic, not an observation, and assumes no extra time for a lock
+  attempt. The dwell is a different timer from the 40 s no-lock timeout of
+  the manual carrier select below. The GBI names three hunt triggers: a new
+  installation, a front-panel diagnostic override, and a cold reset. The
+  install manual adds a fourth, the EMM provider ID re-hunt in the next item.
 - **First concrete wire-format constraint:** the box accepts a stream only
   when it carries the proper **EMM provider ID — 0x0000 or 0x0001**.
   Receiving an `OOB_processor_config` message with a *different*
@@ -219,6 +230,8 @@ Marshal) converts several §1 unknowns into engineering inputs:
 - **Census fields for O2** (d 01): Platform ID / Family ID / Model ID
   (sample: 0x0008 / 0x0000 / 0x008F) plus tuner variant
   (V1000D2 / V1000D3C / V860 / V860D / V860DL) — record per box at census.
+  A DCT2500 sample from a second source is in
+  [§4.3](#43-motorola-model-feature-matrix-gbi).
 - **Scope note:** the platform also supports *analog* descrambling (gated
   sync suppression, dynamic gated sync, video inversion, audio privacy,
   Hamlin compatibility). Interesting period-authentic stretch, but out of
@@ -284,36 +297,31 @@ added" question directly — and rules out a whole class of guesses:
 
 ## 3.3 Acquired binary artifacts — cleanroom doctrine
 
-*Recorded from the strategy session 2026-11-24 (Marshal). This applies if and
-when DCT-family firmware images surface. It is doctrine, not an acquisition:
-nothing here acquires or handles an image. The doctrine lives in this plan,
-not in AGENTS.md, which this session does not change.*
+Marshal established this doctrine on 2026-11-24 and directed private
+firmware custody on 2026-12-02. The project plans a separate private intake
+for firmware submissions, with access for designated researchers. That
+intake is future work. Public GitHub accepts neither submissions nor archive
+copies, including encrypted firmware.
 
-**Seal on receipt.**
+**Private custody and provenance.** Designated researchers keep firmware,
+flash dumps and original source material in access-controlled storage
+outside the public repository. Record the SHA-256 on receipt and retain
+the acquisition source, date, tool, flags and any gaps in the private
+provenance record. Do not guess missing information. Historical corpus
+entries with missing provenance identify the gap and retain their
+hypothesized status. Any attempt to reconcile the original files belongs
+in the private workflow.
 
-1. Compute the SHA-256 immediately, before anything else is done with the file.
-2. Keep it only in the git-crypt tier. Never plaintext, never in chat, never
-   in a PR (AGENTS.md §5).
-3. Write a provenance-log entry, in the log described in Prior Art §6.1, with
-   honest provenance: source URL, date, tool and flags, and what is not known
-   about the file.
+**Public cleanroom summaries.** Publish independently written descriptions
+of non-sensitive technical and behavioral facts. Attribute observations and
+name their limitations. Paraphrase diagnostics and interface behavior.
+Exclude copied code and executable bytes, proprietary text and assets,
+source attachments, secrets, and device, subscriber, operator or deployment
+information, including private record metadata.
 
-**Extract facts, not code.** Permitted extractions are behavioral: version
-strings, error tables, diagnostic strings and expected OOB frequencies. Each
-goes into a corpus spec with its provenance, written as "extracted from
-acquired image, sha256:DIGEST", with the full digest in place of DIGEST. Wire-format constants are permitted.
-Key material is not a wire-format constant: an FPK constant or any other key
-material is secrets-tier under AGENTS.md §5 and never goes into a corpus spec.
-Whether corpus specs carry the full digest or a truncated one is for the owner
-to confirm, since a full digest fingerprints the artifact.
-Code and artwork are never copied. UI text is never copied verbatim: a
-diagnostic string the unit emits is recorded as a fact with provenance, while
-screen and menu copy is only described.
-
-**Solo cleanroom hygiene.** This is cleanroom discipline at solo weight, not a
-two-team clean room. Implementation works from the spec document. The binary
-is not open during implementation. The discipline is kept by process, not by
-a second team.
+Corpus specs live in [`docs/corpus/`](corpus/README.md).
+Implementation works from the published fact summaries. Designated source
+analysis takes place separately from implementation.
 
 **Validation is behavioral.** The box is the referee (AGENTS.md §2). Nothing
 is validated by diffing code against the image.
@@ -898,6 +906,80 @@ goes hunting, a DCT6200/6412 is worth more to this project than any DCH.
 The platform matrix now has four rows: **DCT2000 (68k) · DCT2500
 (Broadcom/MIPS) · DCH70 (DCT700-line, card security) · DCT6000
 (Broadcom/MIPS HD, integrated security).**
+
+## 4.3 Motorola model feature matrix (GBI)
+
+Source: *Motorola General Business Information, Set Top Box, Rev. 2.2,
+2005* (the GBI). It is a Motorola copyright document and is not committed.
+Only a text extraction of it was used; the deck itself is an acquisition item
+([Prior Art §6.1](Prior%20Art%20&%20External%20References%20—%20mini-headend.md#61-acquisition-plan-dct2000-prior-art)).
+**Status: unchecked transcription**, not
+box-verified. The matrix and the identifiers below were taken from a text
+extraction of the deck and have **not been independently checked against
+it**, so none of them is `documented` yet: until a value has been compared
+with the deck, treat it as `hypothesized`. The cells named under *Cells to
+check* are in doubt.
+
+This is reference data. It adds no box to the estate, gives no model any
+planning weight, and creates no box type: new types enter only by upstream
+PR (ADR-003 §2). The box-type catalog, `ops/units.yaml`, does not exist
+yet; [#30](https://github.com/OnTheStruggleBus/oob-system/issues/30)
+creates it and settles its schema. This section is an input to that work.
+
+`X` = the deck marks the capability. `X*` = optional. A blank cell means no
+mark in the extraction, which is not proof that the model lacks the
+capability. "Adv AV" is the deck's advanced audio/video column.
+
+| Model | M-Card | Analog | Digital | HD | DVR | Dual tuner | OOB | RF return | DOCSIS/DSG | MoCA | Adv AV |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DCT700 | | | X | | | | X | X | | | |
+| DCT1000/2000 | | X | X | | | | X | X | | | |
+| DCT1800 | | X | X | | | | X | X | | | |
+| DCT2500 | | X | X | | | | X | X | | | |
+| DCT3080 | | | X | X | X | | X | X | X | | |
+| DCT3400 series | | | X | X | X | X | X | X | | X | |
+| DCT5100 | X | X | X | | | | X | X | | X | |
+| DCT6200 series | X | X | X | 6208 | | | X | X | | X | |
+| DCT6400 series | X | X | X | X | X | | X | X | | X | |
+| QIP2500 | | | X | | | | X | | X | | |
+| QIP6200 | | X | X | | | | X | | X | X | |
+| QIP6416 | | X | X | X | X | | X | | X | X | |
+| DCH100 | X | | X | | | | X | X | | X | |
+| DCH200 | X | X | X | | | | X | X | | | |
+| DCH3200 | X | | X | X | | | X | X | X* | | X |
+| DCH6200 | X | X | X | X | | | X | X | X* | | X |
+| DCH3416 | X | | X | X | X | X | X | X | X* | | X |
+| DCH6416 | X | X | X | X | X | X | X | X | X | | X |
+
+**Cells to check** against the deck before any of them seeds the catalog.
+Each disagrees with, or sits oddly beside, something else these docs record:
+
+- **DCT5100: HD cell blank, M-Card marked.**
+  [Prior Art §3.3](Prior%20Art%20&%20External%20References%20—%20mini-headend.md#33-drew1440com-motorola-cable--secondary-historical-index-lowest-authority),
+  the lowest-authority of its box-side sources, puts the DCT5100/5200 in the
+  HD and DVR line. The M-Card mark sits oddly with §4.2, which has the DCH
+  card-host line replacing integrated security in 2007.
+- **M-Card on the DCT6200 and DCT6400 series.** §4.2 records the DCT6200,
+  6208, 6412 and 6416 as integrated security with no CableCARD slot.
+- **Dual tuner blank on the DCT6400 series.** §4.2 records the 6412 and
+  6416 as dual-tuner.
+- **`6208` in the HD cell of the DCT6200 series.** §4.2 calls the whole
+  line the HD generation and lists the 6208 as a single-tuner DVR variant.
+  Which column the entry belongs to is unclear.
+
+The extraction may have shifted marks between columns, so a check of these
+rows should cover the whole table.
+
+**DCT2500 identifiers** (GBI, from its d 01 General Status screen; one
+sample, to be recorded per box at census, E3):
+
+| Field | Value |
+| --- | --- |
+| Platform ID | 0x0053 |
+| Family ID | 0x000C |
+| Model ID | 0x0007 |
+| Tuner | ACD2204 |
+| Remod channel (North American) | 3 or 4 |
 
 ## 5. Repository and harness design
 

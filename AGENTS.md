@@ -254,12 +254,16 @@ via Marshal.
 - **The database is the installation** (F6-5, amending F5-12): one
   sqlite file, durability classified per table, continuous whole-file
   backup, one-click backup/restore and whole-install export.
-- **Secrets tier:** FPK constant, box flash dumps, firmware images, key
-  material, and box-identifying captures live in the **git-crypt tier or
-  outside git — never in plaintext, never in chat/memory**. gitleaks runs
-  in CI; a fresh-clone test proves nothing sensitive leaks. If a task
-  requires handling such material, keep it in the encrypted tier and
-  reference it by path only.
+- **Firmware and source custody:** Keep firmware, flash dumps and copied
+  proprietary source material in private storage outside the public
+  repository, including encrypted copies. A future separate intake is
+  for submissions to designated researchers. Public cleanroom research
+  may contain independently written, non-sensitive facts under the
+  Reproduction Plan §3.3.
+- **Secrets tier:** FPK, other key material and box-identifying captures
+  stay encrypted under the approved git-crypt tier or in private storage;
+  reference them by path only. Never place sensitive material in
+  plaintext, chat or memory. gitleaks runs in CI.
 - No real broadcaster content anywhere in the pipeline: playout is
   self-authored loops and authored listings only.
 
