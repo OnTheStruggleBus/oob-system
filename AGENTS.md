@@ -313,6 +313,12 @@ required. A rollup gets the required reviews.
   head is an ancestor of its feature merge and that the merge is an
   ancestor of the snapshot.
 
+  Record the target `main` SHA. The rollup branch contains the frozen
+  snapshot and any base-only `main` merges. Verify the proposed merge
+  tree exactly matches the clean automatic merge of that snapshot
+  and current `main`. If they conflict, resolve the sync through
+  `dev`, cut a new snapshot, and review it.
+
   Reconcile each feature's accepted scope against the proposed final
   `main` tree, including later reverts and conflict resolutions.
   Record whether the scope is retained, replaced, or withdrawn and
