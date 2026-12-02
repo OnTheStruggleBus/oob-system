@@ -6,7 +6,7 @@ MVPD of one*), the crates are `oob-*`, and the guide stack is **VueGuide+**.
 Formerly "rust-dac Reproduction Plan".*
 
 - **Date:** 2026-11-21
-- **Status:** Proposed — companion to ADR-001 rev 7
+- **Status:** Proposed — companion to ADR-001 (rev 8)
 - **Dispositions folded (2026-11-22, Marshal):** adversarial reviews r3 (×11), r4 (×8), r5 (×14) all accepted with the amendments recorded in each review's Disposition section; the deltas below carry their finding refs
 - **Premise (Marshal's call):** the reproduction is the path. Surplus hardware is demoted to pure opportunism — no planning weight, no dependencies. Everything the project needs is built, or discovered with the boxes themselves as the oracle.
 
@@ -22,13 +22,42 @@ Formerly "rust-dac Reproduction Plan".*
 | PHY (QPSK 1.024 Msym/s @ 75.25/72.75/104.2 MHz + 7 more hunt carriers documented in the DCT2000 manual d 02; 1.5 MHz BW, −10…+5 dBmV at box input; coding/framing details) | **Acquirable** | ANSI/SCTE 55-1 (2009) — O7; carrier table + levels already in hand from the DCT2000 manual |
 | **GI OOB message wire formats** (connect, VCM, region, inband-processor, general, phone, EMM, download control) | **TO DISCOVER** | Box-as-oracle loop (§3) + SCTE 55-1 + patents (O10) |
 | DLS carousel segment framing | **TO DISCOVER** | Box-as-oracle + §12 object model |
-| FPK constant + scrambling flavor (DES vs CSA) | **RESOLVED IN HARDWARE** | SEM V8 in hand (2026-11-22): ACP module does FPK mode — no EMMS needed — with DES **or** CSA as a config choice; O3 extraction demoted to optional knowledge |
+| FPK constant + scrambling flavor (DES vs CSA) | **RESOLVED IN HARDWARE** (SEM route only; the software path's constant is open, W5 backlog note) | SEM V8 in hand (2026-11-22): ACP module does FPK mode — no EMMS needed — with DES **or** CSA as a config choice; O3 extraction demoted to optional knowledge |
 | i-Guide app residency per box | **CENSUS** | d 10 module list at O2 (O12) |
 | i-Guide listings data format | **TO DISCOVER** | Box-as-oracle + Gemstar/StarSight patent trove (O13); no public spec or hobbyist RE found |
 | STARFONE poll protocol | **TO DISCOVER** (stretch) | Simulated-line sniff + box counters (O5) |
 
 The discovery surface is deliberately small: one message layer, one carousel
 format, one constant. Everything else is engineering.
+
+### 1.1 CableLabs R-OOB Appendix I — architecture boundary (research note, 2026-11-25)
+
+**Question asked:** what can the publicly available CableLabs Remote
+Out-of-Band specification corroborate about an SCTE 55-1 OOB headend without
+being mistaken for a GI/Motorola proprietary protocol source?
+
+**Source and confidence:** [CableLabs, *Remote Out-of-Band Specification*,
+CM-SP-R-OOB-I08-171220, Appendix I (informative), 2017-12-20](https://account.cablelabs.com/server/alfresco/3d13de37-7bf4-4b06-bae0-c0e28ef445eb).
+The source is public and authoritative for the described architecture; each
+claim below is therefore **documented**, not box-verified.
+
+| Claim | Project status | Design consequence / boundary |
+| --- | --- | --- |
+| An OM receives OOB source streams, forms an MPEG transport stream, and QPSK-modulates the downstream OOB RF signal. | **Documented** (CableLabs Appendix I); **not box-verified** for Oob. | Corroborates (is consistent with) the MPEG-over-QPSK separation between W2's oob-mux and W1's flowgraph, and the mux/flowgraph division. It does not supply the SCTE 55-1 coding/framing details or demonstrate DCT acceptance. |
+| The OOB stream inventory includes EMM; Network (virtual channel map and NIT); code-download images; PAT/PMT; non-SCTE-18 EAS; guide data; and interactive data. | **Documented** (CableLabs Appendix I); individual Oob PIDs, payloads, and delivery behavior are **hypotheses until captured**. | Supplies a complete architecture-level inventory for `oob-mux` planning. It does not define GI message layouts, the guide payload format, or code-download object/carousel framing. |
+| LFG provides guide data; DAC builds EAS messages; RADD provides MPEG data for video operation; NC provides interactive data and responds to STB messages; OM performs OOB transport multiplexing/modulation. | **Documented** (CableLabs Appendix I); mapping to Oob crates is a **design hypothesis**, not a historical implementation claim. | Supports the existing component boundary: guide source, control/operations source, video-operation data source, interactive/return service, and transport. No Oob component is represented as an exact clone of those proprietary systems. |
+| STB polling and interactive signals travel upstream to a return-path demodulator, which emits IP packets for the NC. | **Documented** (CableLabs Appendix I); **not box-verified** for the fleet. | Corroborates W7's split between downstream OOB and STARVUE/return-path work. It does not reveal GI upstream packet bytes, polling cadence, or which messages a DCT will originate. |
+
+**What remains unknown:** exact GI/Motorola OOB message wire formats (including
+enrollment, control, EMM, and download-control families); DLS
+carousel/object framing; the resident guide-feed format; and entitlement-message
+authorship. None is inferred from this source. No claim in this note is
+box-verified, because this research produced no lab capture.
+
+**Gate/workstream consequence:** this reduces architectural uncertainty for
+G0.5 preparation and informs W1 (PHY/transport), W2 (oob-mux stream inventory, within oob-dac core + mux), and
+W7 (return path). It neither satisfies G0.5's reproducible-bench requirement
+nor advances a gate; capture-backed experiments remain required.
 
 ## 2. Already in hand: the message operations catalog (DAC manual §11)
 
@@ -68,7 +97,12 @@ Macrovision, Physical Channel Map, Periodic ERS EMM Generation, **Compute DST
 Interval**, CableCARD SNT, CP Phone Number. Each operation carries a visible
 status lifecycle (New → Request Sent → Timeout → Downloaded → Retrieving
 Status → … → Completed/Failed) — our scheduler and the Console's ops views
-mirror this model exactly. Notable for the backlog: the poll family and
+use these status names. The arrows follow the manual's list order (p. 11-4),
+not a documented transition sequence. The definitions are in the DAC-6000
+Operations Reference §10. Oob's transition table is a `hypothesized`
+reconstruction, recorded on
+[#22](https://github.com/OnTheStruggleBus/oob-system/issues/22#issuecomment-7106984109).
+Notable for the backlog: the poll family and
 **Disconnect** are first-class messages we must emit, not side effects; and
 "Insert System Time" is the manufacturer's own name for the r3 F3-9 Time
 message, with Compute DST Interval as its companion.
@@ -132,9 +166,20 @@ The manual (GI, Dec 2001; archive.org `manualzilla-id-7370782`, uploaded by
 Marshal) converts several §1 unknowns into engineering inputs:
 
 - **Full OOB hunt table — ten carriers, fixed scroll order** (d 02):
-  75.25 → 104.20 → 72.75 → 92.25 → 98.25 → 107.25 → 107.40 → 110.25 →
+  75.25 → 104.20 → 72.75 → 92.25 → 98.25 → 107.75 → 107.40 → 110.25 →
   116.25 → 103.75 MHz. After a cold reset the box round-robin hunts ("hunt"
   on the LED) until it finds a valid stream.
+- **Hunt dwell and triggers** (from the Motorola GBI training deck, not
+  from this manual; **unchecked transcription**, not box-verified:
+  `hypothesized` until compared with the deck; source and status in the
+  [Capture Rig Specification §4.1](Capture%20Rig%20Specification%20—%20mini-headend.md#41-vendor-field-reference-motorola-gbi)):
+  the box stays **2 seconds on each frequency** while it
+  hunts. One pass over the ten carriers is therefore about 20 s. That figure
+  is arithmetic, not an observation, and assumes no extra time for a lock
+  attempt. The dwell is a different timer from the 40 s no-lock timeout of
+  the manual carrier select below. The GBI names three hunt triggers: a new
+  installation, a front-panel diagnostic override, and a cold reset. The
+  install manual adds a fourth, the EMM provider ID re-hunt in the next item.
 - **First concrete wire-format constraint:** the box accepts a stream only
   when it carries the proper **EMM provider ID — 0x0000 or 0x0001**.
   Receiving an `OOB_processor_config` message with a *different*
@@ -144,10 +189,15 @@ Marshal) converts several §1 unknowns into engineering inputs:
 - **Manual carrier select exists** (d 02): scroll to a frequency, SELECT to
   search; 40 s without lock → warm reset back to last-known carrier. This is
   our acquisition test harness — no headend needed to point a box at our SDR.
+- **Sixth carrier, corrected 2026-11-28:** Marshal states "6th is 107.75" and
+  supplied the ten-carrier list with **107.75 MHz** sixth. This section had
+  recorded 107.25 MHz, and so does the DCH70 manual's menu as recorded in
+  §4.2. Whether those readings were transcription errors or the sources differ
+  has not been checked; a d 02 capture shows what a box on this project lists.
 - **RF targets for the F3-7 chain** (Appendix A): data carrier QPSK, 1.5 MHz
   bandwidth, **level window −10…+5 dBmV** at the box input; tuner passes
-  54–860 MHz. Aim ≈0 dBmV at the tap — comfortably inside HackRF + filter +
-  small-PA territory.
+  54–860 MHz. Aim ≈0 dBmV at the tap through the SDR, filter
+  and small-PA chain; the F4-1 level log meters it at the G0.5 bench.
 - **Official E-code table** (B-5/B-6) confirms the W1/W6 message set:
   `E 01 NOT CONNECTED` = "did not receive a connect message" (remedy:
   restore OOB + send connect); `E 09 BATTERY` = NVRAM lost/uninitialized →
@@ -180,6 +230,8 @@ Marshal) converts several §1 unknowns into engineering inputs:
 - **Census fields for O2** (d 01): Platform ID / Family ID / Model ID
   (sample: 0x0008 / 0x0000 / 0x008F) plus tuner variant
   (V1000D2 / V1000D3C / V860 / V860D / V860DL) — record per box at census.
+  A DCT2500 sample from a second source is in
+  [§4.3](#43-motorola-model-feature-matrix-gbi).
 - **Scope note:** the platform also supports *analog* descrambling (gated
   sync suppression, dynamic gated sync, video inversion, audio privacy,
   Hamlin compatibility). Interesting period-authentic stretch, but out of
@@ -205,7 +257,8 @@ added" question directly — and rules out a whole class of guesses:
   configuration sequence. oob-dac's unit DB *is* the enrollment
   mechanism; boxes never announce themselves into it.
 - **The terminal record schema (Define Terminal window)** — this is the
-  exact schema `units.yaml` and the Console Fleet registry mirror:
+  exact schema oob-dac's terminal table and the Console Fleet registry
+  mirror (per-box records live in the store, not in git — ADR-003):
   Terminal Type (**One-Way / Fone-Way / Two-Way / Ethernet / DOCSIS**),
   Unit Address (16-char decimal `nnn-nnnnn-nnnnn-nnn`, **burned into
   NVRAM at manufacture**, printed on the unit), Terminal ID
@@ -242,6 +295,42 @@ added" question directly — and rules out a whole class of guesses:
   the address-field guide.
 
 
+## 3.3 Acquired binary artifacts — cleanroom doctrine
+
+Marshal established this doctrine on 2026-11-24 and directed private
+firmware custody on 2026-12-02. The project plans a separate private intake
+for firmware submissions, with access for designated researchers. That
+intake is future work. Public GitHub accepts neither submissions nor archive
+copies, including encrypted firmware.
+
+**Private custody and provenance.** Designated researchers keep firmware,
+flash dumps and original source material in access-controlled storage
+outside the public repository. Record the SHA-256 on receipt and retain
+the acquisition source, date, tool, flags and any gaps in the private
+provenance record. Do not guess missing information. Historical corpus
+entries with missing provenance identify the gap and retain their
+hypothesized status. Any attempt to reconcile the original files belongs
+in the private workflow.
+
+**Public cleanroom summaries.** Publish independently written descriptions
+of non-sensitive technical and behavioral facts. Attribute observations and
+name their limitations. Paraphrase diagnostics and interface behavior.
+Exclude copied code and executable bytes, proprietary text and assets,
+source attachments, secrets, and device, subscriber, operator or deployment
+information, including private record metadata.
+
+Corpus specs live in [`docs/corpus/`](corpus/README.md).
+Implementation works from the published fact summaries. Designated source
+analysis takes place separately from implementation.
+
+**Validation is behavioral.** The box is the referee (AGENTS.md §2). Nothing
+is validated by diffing code against the image.
+
+**Optional, long term.** An emulator for the MC68331-class CPU (Musashi or a
+MAME-class core) could run the genuine image headlessly to generate traces.
+The CPU class is quoted, not verified (Prior Art §3.2). Emulated traces are
+hypotheses only. RF captures from real silicon confirm them.
+
 ## 4. Workstreams and build order
 
 | # | Workstream | Milestone | Key tasks | Depends on |
@@ -249,8 +338,8 @@ added" question directly — and rules out a whole class of guesses:
 | W1 | PHY + carrier | M0.5–M1 | Acquire SCTE 55-1 (timeboxed 2 weeks, F3-1); GNU Radio QPSK flowgraph per spec; loopback BER test; box d 02 data-activity test | O7 preferred; oracle fallback defined (F3-1) |
 | W2 | oob-dac core + mux | M1 | TS writer (188B packets, async/null-stuffed), PID plan, **DCII-flavored** section assemblers (PAT/PMT/CAT/NIT + CA descriptors, F4-6 — O4 gains a DCII SI conformance row, documented/hypothesized/verified like the message layer; W2 exit: box d 15/d 16 shows our PMT with the expected CA descriptors), `lineup.yaml`, unit DB (DAC Define Terminal schema, §3.2), WireLink-verb admin API | — |
 | W3 | Message discovery lab | M1 | **Capture rig first (E1, F3-2):** camera OCR + capture card + RS-232 scrape, zero human interaction per experiment iteration, *before* connect experiments begin. Harness: message templates → SDR → box feedback capture; enrollment order per the E-code remedies: **factory-init → unit-creation → connect** (r4 F4-4, now manual-confirmed), then VCM/region/inband-processor/general, then the poll family + disconnect (§2). **System time/date is hunted from day one** as a hypothesized oob-msg message class (F5-8, absorbing F3-9); the capture rig notes any box-clock behavior during connect experiments | W1, W2 |
-| W4 | Clear-tier playout | M2 | ffmpeg/tsp playout → UDP/GigE → **SEM V8** (Annex B QAM, in hand); codec pin MPEG-2 MP@ML + MP2/AC-3 per census (F3-6/F5-7, §8); lineup consistency CI; time service | W3 (connect+VCM); SEM fallback = HackRF software QAM (F4-2) |
-| W5 | FPK tier via SEM | M3 | SEM ACP module in **FPK mode** (no EMMS required — manual §2); flavor = DES or CSA per box support; verify d 01 auth reason on encrypted tier; software scrambler demoted to optional | W4 |
+| W4 | Clear-tier playout | M2 | ffmpeg/tsp playout → UDP/GigE → **SEM V8** (Annex B QAM, in hand); codec pin MPEG-2 MP@ML + MP2/AC-3 per census (F3-6/F5-7, §8); lineup consistency CI (kept; a G2 exit item) plus a schedule-DB drift alarm (W4 amendment below); time service | W3 (connect+VCM); SEM fallback = HackRF software QAM (F4-2) |
+| W5 | FPK tier via SEM | M3 | SEM ACP module in **FPK mode** (no EMMS required — manual §2); flavor = DES or CSA per box support; verify d 01 auth reason on encrypted tier; software DES/CSA scrambling path in oob-mux is backlog work (see the W5 backlog note below); its kill-criterion status is not decided here | W4 |
 | W6 | CDL / DLS | M4 | .obj/.dat loader, carousel builder, download control in EMM stream; sacrificial-box protocol with verified flash recovery. **First download enable is gated on D0 validation** (F3-3) | W3, **D0** |
 | W7 | Return + polish | M5–M6 | STARFONE modem-bank bridge (mgetty NAS), STARVUE upstream demod, per-terminal **Configure Transmission Parameters** (RPD channel/freq, interactive IDs, impulse credit limits, **power-leveling** attempt tracking), d 12 sign-on state machine + d 13 MAC table as observables, EAS (**post-connect message-family work, reuses the W3 harness** — no separate discovery mechanism, F3-11; zero-weight M6 backlog entry: EAS message class + crawl on the guide channel, F5-9), NC stubs | W4 |
 | W8 | **Guide — classic i-Guide** | M6 | See §4.1. App residency census → data-feed discovery → listings synthesizer; fidelity target is the TV Guide Interactive grid | W3, W4; donor path also D0 (F3-3/F4-3) |
@@ -268,6 +357,123 @@ format is opaque — the d 14 message-ID enum registry points straight at the
 message handlers). Risk-register entry: if neither route works, mitigation
 is board-level practice on the sacrificial box plus alternate flash packages
 per board rev.
+
+### W4 amendment — schedule DB as the playout spine
+
+*Recorded from the strategy session 2026-11-24 (Marshal). This is a plan
+amendment. It sets deliverables and criteria for W4; it does not disposition
+any gate, and the gate exit criteria in the Milestones document are unchanged
+by it.*
+
+The clear-tier playout is driven by **one schedule database as the single
+source of truth**. Every consumer reads it; none keeps a private copy:
+
+1. **oob-playout** builds its playlist queues from the schedule.
+2. **The W8 listings synthesizer** derives guide listings from the same
+   schedule. A **drift monitor** is added at runtime beside the lineup consistency CI job.
+   The lineup CI stays as it is and stays green (G2 exit). The alarm reports
+   when on-air state, the listings and the mux output disagree with the
+   schedule; the lineup CI only checks that the config files agree with each
+   other.
+3. **oob-dac operations.** A lineup change becomes a future-dated DAC
+   operation. Two operation names are taken verbatim from the DAC-6000
+   Operations Reference (section 5): Change Set-Top Channel Map and PPV
+   Authorization Update. The multiplex and carousel-refresh operations do not
+   appear under those names there; they are to be named when the ops board is
+   specified.
+   It is never a hot edit to live state.
+
+**Entities.** The schedule DB, held in the oob-dac store (SQLite, see the
+[oob-dac store](architecture/oob-dac-store.md) decision record), has five
+entities:
+
+- **Asset.** A transcoded file: MPEG-2 MP@ML video with MP2 or AC-3 audio,
+  per the codec census (§8). Asset metadata feeds the listings.
+- **Program.** A scheduled item built from one or more assets.
+- **Service.** A mux service with its PID plan and entitlement tier.
+- **Schedule.** Rotation, filler and sign-off rules that place programs on
+  services.
+- **PPV event epoch.** Barker or preview, then sale, event and replay windows.
+  Epochs come from this entity instead of the hand-simulated epochs in the
+  VOD & PPV Simulation Specification.
+  Re-pointing that specification is a follow-up; this amendment does not edit it.
+
+**Name collision (follow-up).** The VOD & PPV Simulation Specification (§3.1
+and §4) already defines a `programs` table and a program database in oob-dac.
+The Program and Service entities here are schedule-DB entities in the same
+store. The VOD spec's BSG service and program handles (§2.1) use the same
+words, so the Service entity collides with them as well. The lineup's PPV
+fields, once `ops/lineup.yaml` exists, are a further place to check. Reconciling the two sets of names is a follow-up for the owner. This
+amendment renames neither.
+
+**Management interface.** The WireLink-verb admin API comes first. The Oob
+Console views below are proposed here; the Management Console Specification
+does not list them yet:
+
+- week grid and traffic view;
+- on-air-now per service, derived from mux feedback (continuity counters and
+  PTS), with a drift alarm when it disagrees with the schedule;
+- asset library with transcode status;
+- ops board: the Define Operations lifecycle queue;
+- fleet dashboard.
+
+**Programming, ads and encoding.** The schedule-DB entities above are
+specified in the Programming & Ad Management Specification (grid, avails,
+spots, campaigns, trafficking, as-run, affidavit, and the on-air monitor). The
+encode profile, GOP and splice rules and the asset pipeline are in the
+Encoding & Transport Specification. **All operator configuration, including
+every row those specifications define, lives in the store and is edited in the
+Console or through the API. No operator hand-edits a file (ADR-003).**
+
+**Non-goals.** No distributed components of any kind, no message broker, no
+hot playlist injection into a running queue, and no session-VOD. SQLite stays.
+
+**Proposed W4 exit criterion (set by this plan; Milestones G2 is unchanged).** W4 counts as met only when clear-tier
+playout is driven through the schedule DB. An exercise that runs on
+`ops/lineup.yaml` alone does not satisfy it. Any box-visible claim about the
+playout still needs a capture under `lab/captures/` (AGENTS.md §2).
+
+Whether G2's exit needs this W4 deliverable is for Marshal to confirm. This
+amendment does not change the G2 exit criteria, which stay in the Milestones
+document.
+
+### W5 backlog note — software DES/CSA scrambling path
+
+*Recorded from the strategy session 2026-11-24 (Marshal). This is a backlog
+entry. It does not change the W5 row's gate placement, the M3 exit criteria,
+or any gate disposition.*
+
+W5 currently leans on the surplus SEM V8 ACP module as load-bearing for the
+whole FPK tier. That is backwards: a whole tier that depends on one surplus unit inherits
+that unit's availability. The backlog entry reverses the dependency.
+
+- **Implement the DES/CSA scrambling path in oob-mux** against the SEM V8
+  manual, which is in hand, as its design basis. This is backlog work. It is not
+  scheduled and does not start until the FPK-constant question below is
+  answered and Marshal schedules it. It does not depend on SEM availability.
+- **The box adjudicates parity.** The box's `d 01` auth state is the referee.
+  A parity claim is made only with a capture (AGENTS.md §2).
+- **The SEM is the preferred reference and capture source.** The software
+  path does not depend on it. The M3 gate still requires SEM ACP scrambling
+  under its exit criteria, so the SEM stays in W5.
+
+**Key material (AGENTS.md §5).** Any FPK constant the software path needs is
+secrets-tier material. It lives in git-crypt or outside git, never in
+plaintext and never in chat. Where that constant comes from is an open
+question for Marshal, and the software path cannot be built until it is
+answered.
+
+**Placement.** The path is written here as oob-mux work. ADR-002 does not
+list a scrambler under oob-mux or oob-playout. Placing it there is an ADR-002
+amendment for the owner to decide. Until then the tree and the DAC-6000
+Operations Reference both name oob-mux.
+
+**Gap.** The F4-2 HackRF fallback (W4) covers modulation only. It gives no
+scrambling path, so it does not close this gap.
+
+**Kill criterion.** Whether the software path counts as a route under the kill
+criterion (AGENTS.md §1, rule 5) is Marshal's call at the next gate review.
+This note does not classify it, and it is not counted here.
 
 ## 4.1 W8 — Guide, classic i-Guide (Marshal's requirement)
 
@@ -620,7 +826,7 @@ gives per-field feedback), plus the Gemstar/StarSight patent trove (~90 IPG
 patents), plus the DAC manual's Source-ID mapping semantics. Census must
 verify the default genre palette before colors are trusted as an oracle
 (Guide Colors Setup finding, frame 11). Source content: self-authored
-listings from `lineup.yaml` + a schedule editor; no real broadcaster data
+listings from the schedule DB (W4 amendment), seeded from `lineup.yaml`; no real broadcaster data
 needed.
 
 **Fallback (risk R12, re-priced by F3-4):** if the census finds *no* guide
@@ -629,7 +835,7 @@ in order: (a) source a donor object (fleet-external DCTs are cheap e-waste
 feedstock; census watches explicitly for **Passport Echo** modules — one
 artifact would satisfy residency *and* R12 theming, F5-3) and re-serve via
 CDL; (b) **headend-rendered video guide channel** — grid rendered from
-`lineup.yaml` server-side and played out as an ordinary MPEG-2 channel
+the schedule DB and lineup store rows server-side and played out as an ordinary MPEG-2 channel
 (Prevue/TV Guide Channel style, period-authentic by definition): zero
 box-side code, zero CDL dependency, works the day clear-tier playout works;
 (c) only if both fail, a **native substitute grid app** — explicitly
@@ -660,7 +866,7 @@ family** alongside DCT2000 (68k) and DCT2500 (Broadcom/MIPS):
 
 | Layer | Verdict | Basis |
 | --- | --- | --- |
-| OOB control channel (G0.5/G1) | **Compatible** | SCTE 55-1 OOB transmitter/receiver, agile 70–130 MHz, 2.048 Mbps QPSK. Hunt mode RR is documented as "searching OOB frequencies trying to find an EMM Provider of 0 or 1" — our 0x0000/0x0001 provider-ID constraint — and the manual frequency menu enumerates the same ten carriers in the same scroll order as our hunt table (75.25, 104.20, 72.75, 92.25, 98.25, 107.25, 107.40, 110.25, 116.25, 103.75). Same OOB stream taxonomy on its Unit Address screen (Multicast-16: Net/EMM/SCC_ECM/DWLD/DATA/POLL). |
+| OOB control channel (G0.5/G1) | **Compatible** | SCTE 55-1 OOB transmitter/receiver, agile 70–130 MHz, 2.048 Mbps QPSK. Hunt mode RR is documented as "searching OOB frequencies trying to find an EMM Provider of 0 or 1" — our 0x0000/0x0001 provider-ID constraint — and the manual frequency menu enumerates ten carriers in the same scroll order as our hunt table, nine of them identical; the sixth is recorded here as 107.25 where the table has 107.75, see §3.1 (menu as recorded: 75.25, 104.20, 72.75, 92.25, 98.25, 107.25, 107.40, 110.25, 116.25, 103.75). Same OOB stream taxonomy on its Unit Address screen (Multicast-16: Net/EMM/SCC_ECM/DWLD/DATA/POLL). |
 | Clear-tier playout (G2) | **Compatible on spec** | MPEG-2 MP@ML SD-only video processor; ITU 64/256 QAM + Annex B FEC. Caveat: the manual states the M-Card "is required to view cable television programs" — whether a cardless unit tunes clear QAM is a bench question for E3, not an assumption (boxes are the referee). |
 | Encrypted tier (G3) | **Not reachable** | DES/DCII access control runs via inserted M-Card CableCARD (**separable security**), not embedded MediaCipher/FPK. No FPK story on this platform; no card infrastructure in the estate. First separable-security data point if one ever joins. |
 | Code download / donor objects (G4) | **Does not cross** | Own platform family (MIPS RISC, but distinct Platform/Family/Model ID in its d 01-equivalent General Status screen). Donor objects never cross platforms (F4-5). |
@@ -701,25 +907,139 @@ The platform matrix now has four rows: **DCT2000 (68k) · DCT2500
 (Broadcom/MIPS) · DCH70 (DCT700-line, card security) · DCT6000
 (Broadcom/MIPS HD, integrated security).**
 
+## 4.3 Motorola model feature matrix (GBI)
+
+Source: *Motorola General Business Information, Set Top Box, Rev. 2.2,
+2005* (the GBI). It is a Motorola copyright document and is not committed.
+Only a text extraction of it was used; the deck itself is an acquisition item
+([Prior Art §6.1](Prior%20Art%20&%20External%20References%20—%20mini-headend.md#61-acquisition-plan-dct2000-prior-art)).
+**Status: unchecked transcription**, not
+box-verified. The matrix and the identifiers below were taken from a text
+extraction of the deck and have **not been independently checked against
+it**, so none of them is `documented` yet: until a value has been compared
+with the deck, treat it as `hypothesized`. The cells named under *Cells to
+check* are in doubt.
+
+This is reference data. It adds no box to the estate, gives no model any
+planning weight, and creates no box type: new types enter only by upstream
+PR (ADR-003 §2). The box-type catalog, `ops/units.yaml`, does not exist
+yet; [#30](https://github.com/OnTheStruggleBus/oob-system/issues/30)
+creates it and settles its schema. This section is an input to that work.
+
+`X` = the deck marks the capability. `X*` = optional. A blank cell means no
+mark in the extraction, which is not proof that the model lacks the
+capability. "Adv AV" is the deck's advanced audio/video column.
+
+| Model | M-Card | Analog | Digital | HD | DVR | Dual tuner | OOB | RF return | DOCSIS/DSG | MoCA | Adv AV |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DCT700 | | | X | | | | X | X | | | |
+| DCT1000/2000 | | X | X | | | | X | X | | | |
+| DCT1800 | | X | X | | | | X | X | | | |
+| DCT2500 | | X | X | | | | X | X | | | |
+| DCT3080 | | | X | X | X | | X | X | X | | |
+| DCT3400 series | | | X | X | X | X | X | X | | X | |
+| DCT5100 | X | X | X | | | | X | X | | X | |
+| DCT6200 series | X | X | X | 6208 | | | X | X | | X | |
+| DCT6400 series | X | X | X | X | X | | X | X | | X | |
+| QIP2500 | | | X | | | | X | | X | | |
+| QIP6200 | | X | X | | | | X | | X | X | |
+| QIP6416 | | X | X | X | X | | X | | X | X | |
+| DCH100 | X | | X | | | | X | X | | X | |
+| DCH200 | X | X | X | | | | X | X | | | |
+| DCH3200 | X | | X | X | | | X | X | X* | | X |
+| DCH6200 | X | X | X | X | | | X | X | X* | | X |
+| DCH3416 | X | | X | X | X | X | X | X | X* | | X |
+| DCH6416 | X | X | X | X | X | X | X | X | X | | X |
+
+**Cells to check** against the deck before any of them seeds the catalog.
+Each disagrees with, or sits oddly beside, something else these docs record:
+
+- **DCT5100: HD cell blank, M-Card marked.**
+  [Prior Art §3.3](Prior%20Art%20&%20External%20References%20—%20mini-headend.md#33-drew1440com-motorola-cable--secondary-historical-index-lowest-authority),
+  the lowest-authority of its box-side sources, puts the DCT5100/5200 in the
+  HD and DVR line. The M-Card mark sits oddly with §4.2, which has the DCH
+  card-host line replacing integrated security in 2007.
+- **M-Card on the DCT6200 and DCT6400 series.** §4.2 records the DCT6200,
+  6208, 6412 and 6416 as integrated security with no CableCARD slot.
+- **Dual tuner blank on the DCT6400 series.** §4.2 records the 6412 and
+  6416 as dual-tuner.
+- **`6208` in the HD cell of the DCT6200 series.** §4.2 calls the whole
+  line the HD generation and lists the 6208 as a single-tuner DVR variant.
+  Which column the entry belongs to is unclear.
+
+The extraction may have shifted marks between columns, so a check of these
+rows should cover the whole table.
+
+**DCT2500 identifiers** (GBI, from its d 01 General Status screen; one
+sample, to be recorded per box at census, E3):
+
+| Field | Value |
+| --- | --- |
+| Platform ID | 0x0053 |
+| Family ID | 0x000C |
+| Model ID | 0x0007 |
+| Tuner | ACD2204 |
+| Remod channel (North American) | 3 or 4 |
+
 ## 5. Repository and harness design
 
-```javascript
+### Runtime topology: which code runs where (ADR-002)
+
+Crates are not processes. This is the decided mapping from the repository to
+the running system; the
+[architecture chapter](architecture/runtime-architecture.md) explains it and
+says what is built so far, and the Overview's
+[lab topology](mini-headend%20Project%20Overview%20—%20Faithful%20Lab%20Reproduction.md#4-lab-topology)
+shows the same system on the bench.
+
+```text
+ API clients       Oob Console (browser SPA)      lab/harness
+                              │ REST + WS              │ API, class C5
+                              ▼                        ▼
+ rootless     ┌──────────────────────────────────────────────┐   ┌─────────────────┐
+ Podman       │ PROCESS oob-dac, the control-plane daemon    │   │ PROCESS         │
+              │   crates/oob-dac    API adapters, command    │   │ oob-playout     │
+              │                     and policy layers, store ├──►│ supervisor      │
+              │   crates/oob-msg    linked library           │   │ ffmpeg/tsp jobs │
+              │   crates/oob-cdl    linked library           │   │ host network    │
+              │   crates/oob-guide  linked library           │   └─────────────────┘
+              │   crates/oob-mux    linked library:          │   ┌─────────────────┐
+              │     scheduler ► packetizer ► pacer ► seam    │   │ SPA static files│
+              └──────────────────────▲───────────────────────┘   └─────────────────┘
+ ════════════════════════════════════╪═══ the one data-plane boundary: the pull seam
+ host systemd ┌──────────────────────┴───────────────────────┐
+ service      │ PROCESS GNU Radio flowgraph (flowgraphs/)    │
+              │   clock master: pulls n packets from pacer   │
+              └──────────────────────┬───────────────────────┘
+                                     ▼
+              OOB SDR: HackRF One clone or ADALM-Pluto (USB), LibreSDR (Ethernet)
+```
+
+- The Console SPA's static files are served from a rootless container too
+  (ADR-002 decision 6). The *Deployment* paragraph of §8 states the same
+  split.
+- `oob-playout` is controlled by `oob-dac` through the command layer.
+- `oob-starfone` (stretch) is not placed by ADR-002.
+
+### Repository tree
+
+```text
 mini-headend/            # the Oob workspace
 ├── crates/
-│   ├── oob-dac/         # daemon: unit DB, entitlements, scheduler, admin API (WireLink verbs)
-│   ├── oob-mux/         # TS writer, PSI/SI assemblers, PID plan, insertion-bandwidth shaper
-│   ├── oob-msg/         # GI message layer: templates + discovered wire formats (the O4 protocol doc, as code)
-│   ├── oob-cdl/         # DLS: .obj/.dat loader, carousel builder, EMM download-control
+│   ├── oob-dac/         # DAEMON: unit DB, entitlements, scheduler, schedule DB (W4 amendment), admin API (WireLink verbs)
+│   ├── oob-mux/         # library in oob-dac: TS writer, PSI/SI assemblers, PID plan, insertion-bandwidth shaper, pull-seam endpoint, software DES/CSA path (proposed placement; backlog, W5 note)
+│   ├── oob-msg/         # library in oob-dac: GI message layer: templates + discovered wire formats (the O4 protocol doc, as code)
+│   ├── oob-cdl/         # library in oob-dac: DLS .obj/.dat loader, carousel builder, EMM download-control
 │   ├── oob-starfone/    # modem-bank bridge to mgetty NAS (stretch)
-│   ├── oob-playout/     # clear-tier playout → SEM GigE now; software scrambler optional at M3
-│   └── oob-guide/       # VueGuide+: listings synthesizer + guide feed + R12 fallback grid (W8)
-├── flowgraphs/          # GNU Radio: qpsk_oob_tx.grc, starvue_rx.grc
+│   ├── oob-playout/     # SUPERVISOR PROCESS: clear-tier playout → SEM GigE now, driven from the schedule DB (W4 amendment)
+│   └── oob-guide/       # library in oob-dac: VueGuide+ listings synthesizer + guide feed + R12 fallback grid (W8)
+├── flowgraphs/          # GNU Radio (host systemd service): qpsk_oob_tx.grc, starvue_rx.grc
 ├── lab/
 │   ├── harness/         # message-lab runner: inject → capture box state → log
 │   └── captures/        # sniffed upstream, diagnostic scrapes (git-crypt tier)
 ├── ops/
-│   ├── lineup.yaml      # single source of truth: RF lineup ↔ VCM ↔ playout
-│   ├── units.yaml       # census + unit DB (DAC Define Terminal schema, §3.2)
+│   ├── lineup.yaml      # seed/demo lineup: RF lineup ↔ VCM ↔ playout (ADR-003)
+│   ├── units.yaml       # upstream box-type catalog + seed; no box instances (ADR-003)
 │   └── ci/              # nightly canary: reboot box, assert AUTH, scrape d 02/d 15
 └── docs/
     ├── protocol/        # O4: message catalog w/ wire-format status per message
@@ -741,9 +1061,10 @@ d 14 is fleet-wide per the install manual, so this tier is no longer
 DCT2500-gated — plus the RS-232 console *if* the census yields an
 instrumentable unit (census designates the instrument or records its
 absence).
-- M3 routed through the physical SEM V8's ACP module in FPK mode (see §8)
-  instead of a software scrambler + extracted constant. **M3 exit amended
-  (F5-4):** EMM authorship gets an R11-style timebox + escalation ladder —
+- M3 routed through the physical SEM V8's ACP module in FPK mode (see §8),
+  as the preferred reference. The software DES/CSA path stays on the backlog
+  (W5 backlog note) rather than being dropped.
+  **M3 exit amended (F5-4):** EMM authorship gets an R11-style timebox + escalation ladder —
   (1) SEM manual re-read for EMM/ACP interfaces, (2) box-as-oracle against
   SEM-generated streams with the entitlement matrix varied, (3) surplus
   escalation (OM/RADD — one purchase covers both this and R11). Who authors
@@ -794,12 +1115,13 @@ grid within N minutes of connect, unassisted — N measured during W8.
    in via GigE and verify RF out on the meter.
 4. W2 skeleton: `oob-mux` emits PAT/PMT/CAT + nulls at 1.024 Msym/s; loopback
    verify with tsp on the receive side.
-5. W1 bench: flowgraph on the **HackRF One (primary OOB TX, F4-1)** at a
-   high hunt-table carrier (104.2/110.25 class) into a terminated tap;
-   d 02 on a sacrificial box. **F4-1 correction:** the stock Pluto floors
-   at 325 MHz — the *entire* hunt table needs the AD9364-identity hack, and
-   its front end is unmatched down there; the Pluto is spare/second-carrier
-   TX. Whichever radio transmits, **meter actual delivered level at
+5. W1 bench: flowgraph on the **OOB TX supported set** (HackRF One clone,
+   ADALM-Pluto range-hacked, LibreSDR; primary chosen at the G0.5 bench by
+   the F4-1 level log, Marshal 2026-11-23) at a high hunt-table carrier
+   (104.2/110.25 class) into a terminated tap; d 02 on a sacrificial box.
+   **F4-1 correction (rationale kept):** the stock Pluto floors at 325 MHz —
+   the *entire* hunt table needs the AD9364-identity hack, and its front end
+   is unmatched down there. Whichever radio transmits, **meter actual delivered level at
    104.2 MHz through the full F3-7 chain** before committing to it; if
    short, add the small PA the BOM anticipates.
 6. W3 first experiment: connect-message hypothesis #1, logged in the harness.
@@ -843,42 +1165,52 @@ checks, Python 3.12 + uv lab glue with pydantic schemas for
 `units.yaml`/`lineup.yaml`, inspectrum/tsduck/Wireshark bench analysis, the
 E1 capture-rig stack (OpenCV+Tesseract, v4l2, picocom/expect), the RE
 workbench (Ghidra m68k, binwalk, capstone, imhex, minipro, 68k BDM,
-sigrok), and containerized CI on the lab host (tests, schema validation,
-lineup CI, OpenAPI drift, nightly hardware canary post-M1). Full tables
+sigrok), and hybrid CI (r6 F6-8): GitHub-hosted runners for every PR check
+(tests, schema validation, lineup CI, OpenAPI drift), and a lab runner for
+the post-M1 nightly hardware canary that takes only `schedule` and
+`workflow_dispatch` jobs from `main`, never `pull_request`. Full tables
 and rationale live in `Project Milestones & Stage Gates — mini-headend.md`
 §6; milestone exits are governed by that document's gate criteria (§6 of
 this plan defers to it).
 
-**Deployment (Marshal's call):** Docker/Podman for the daemons. Clean fit:
-the SEM is network-attached (GigE data + web/SNMP control), and the Pluto
-presents iiod over its USB-network gadget — containers talk TCP, no USB
-passthrough or device-node juggling. Realtime tolerance: OOB is a
-1.024 Msym/s constant-rate stream; the flowgraph (not the daemons) owns
-timing. **Deployment notes (F4-7):** host networking (or macvlan) for the
-playout container so UDP multicast behaves; explicit multicast group/port
-convention in `lineup.yaml`; the managed switch (buy list) sits between
-playout host and SEM to keep multicast clean; a container-restart canary
-re-asserts the Pluto/iiod connection (the USB-net gadget's link-local
-addressing must survive restarts).
+**Deployment (Marshal's call; split decided in ADR-002 decision 6, r6
+F6-9):** the Rust daemons and the Console SPA run in rootless Podman
+containers. The OOB flowgraph does not: it runs as a host `systemd`
+service, so the PHY never combines rootless containers, USB passthrough and
+near-realtime GNU Radio scheduling. The radio is the one chosen at the G0.5
+bench from the supported set. A USB-attached radio (HackRF One clone or
+ADALM-Pluto) gets a udev rule; a network-attached LibreSDR gets a
+reachability check in its place. The SEM is network-attached (GigE data +
+web/SNMP control), so playout reaches it over the network. Realtime
+tolerance: OOB is a 1.024 Msym/s constant-rate stream; the flowgraph (not
+the daemons) owns timing. **Deployment notes (r4 F4-7):** host networking
+(or macvlan) for the playout container so UDP multicast behaves; explicit
+multicast group/port convention in a store row (seeded from `lineup.yaml`);
+the managed switch (buy list) sits between playout host and SEM to keep
+multicast clean; a container-restart canary checks that the chosen radio
+enumerates (USB) or is reachable (LibreSDR), and resets a USB radio that
+fails the check (F6-9; ADR-002 action 6; tracked in #37).
 
 **RF architecture (revised by the SEM):**
 
 ```javascript
                 ┌──────────────┐   UDP/GigE   ┌─────────────┐
 playout host ──►│ ffmpeg/tsp   │─────────────►│ SEM V8      │── QAM (Annex B,
-(Docker)        └──────────────┘              │ 8×mod, 4×up │   STD/HRC plan)
+(Podman)        └──────────────┘              │ 8×mod, 4×up │   STD/HRC plan)
                                               │ ACP: FPK    │──┐
                 ┌──────────────┐  104.2-class │ DES or CSA  │  │
-OOB flowgraph ─►│ HackRF One   │── filter ────┴─────────────┘  ▼
+OOB flowgraph ─►│ OOB SDR      │── filter ────┴─────────────┘  ▼
                 └──────────────┘                    combiner ──► tap ──► plant
-  (Pluto = spare/second-carrier TX, F4-1)                     (dummy load
+  (supported set; primary at G0.5)                            (dummy load
                                                                first, F3-7)
 ```
 
 - **OOB carrier strategy (F4-1 corrected):** one **primary** carrier from
   the high hunt table (104.2/110.25 class), decided at census; the rest are
-  test fixtures (F3-7). **HackRF One is the primary OOB TX** — it covers
-  the whole ten-carrier hunt table (75.25–116.25 MHz) in spec. The stock
+  test fixtures (F3-7). **The OOB TX is a supported set** (HackRF One
+  clone, ADALM-Pluto range-hacked, LibreSDR); the primary is chosen at the
+  G0.5 bench by the F4-1 level log. HackRF One covers the whole ten-carrier
+  hunt table (75.25–116.25 MHz) in spec. The stock
   Pluto (AD9363) floors at 325 MHz: every hunt carrier needs the
   AD9364-identity hack, and its front end is unmatched below ~150 MHz, so
   the level budget through the F3-7 chain is metered, not assumed. Level
@@ -895,9 +1227,9 @@ OOB flowgraph ─►│ HackRF One   │── filter ────┴───�
   kill criteria revised in §6.
 - **Frequency housekeeping (F4-8):** the SEM tunes to 861 MHz but the box
   tuner passes 54–860 MHz — keep the lineup ≤860 MHz. STD vs HRC/IRC is our
-  free choice via the VCM; the SEM's plan setting, `lineup.yaml`, and the
+  free choice via the VCM; the SEM's plan setting, the lineup store row, and the
   VCM must agree — **STD is the default**, recorded here deliberately. Three
-  hunt carriers (104.2/107.25/107.40 MHz) sit in the FM broadcast band — a
+  hunt carriers (104.2/107.75/107.40 MHz) sit in the FM broadcast band — a
   closed, terminated plant radiates nothing of consequence, but this is a
   third reason the dummy-load-first discipline and shielded passives in the
   F3-7 chain are policy, not preference.
@@ -907,9 +1239,11 @@ OOB flowgraph ─►│ HackRF One   │── filter ────┴───�
 
 **Buy list (estate gap):**
 
-1. **HackRF One — primary OOB TX** (F4-1 radio-role change, dispositioned
-   2026-11-22): covers the full hunt table in spec; Pluto demoted to
-   spare/second-carrier TX or upstream monitor. A second RX SDR
+1. **OOB TX from the supported set** (HackRF One clone, ADALM-Pluto
+   range-hacked, LibreSDR); the primary is chosen at the G0.5 bench by the
+   F4-1 level log. The F4-1 radio-role assignment is superseded per
+   AGENTS.md §0 (Marshal, 2026-11-23). HackRF One covers the full hunt
+   table in spec. A second RX SDR
    (SDRplay RSP1A class) only if STARVUE upstream work wants a dedicated
    receiver.
 2. F3-7 RF chain: 2-way combiner, bandpass filter for the chosen OOB

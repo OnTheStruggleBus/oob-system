@@ -1,0 +1,10 @@
+# git-crypt: encrypted at rest (AGENTS.md §5)
+
+# Box-identifying captures (serials, Unit Addresses, d-screen grabs)
+lab/captures/box/** filter=git-crypt diff=git-crypt
+
+# Key material (FPK, certificates)
+lab/keys/** filter=git-crypt diff=git-crypt
+
+# Firmware images and flash dumps
+lab/firmware/** filter=git-crypt diff=git-crypt

@@ -1,0 +1,2 @@
+drill: 01:15:53 SIGSTOP seam_serve for 15 s (past the 10 s stall_drop_s)
+drill: 01:16:08 SIGCONT seam_serve

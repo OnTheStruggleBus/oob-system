@@ -1,0 +1,8 @@
+qpsk_oob_tx: sink=null freq=104.2MHz symbol_rate=1024000 sps=4 samp_rate=4096000 packet_rate=1254.90/s
+oob_pull_source :info: set_min_output_buffer on block 1 to 48128
+oob_pull_source: start socket=/tmp/oob-b47-coded204.sock n=16 reply_timeout_ms=50 buffer_ms=200 stream_rate_bps=1887373
+oob_pull_source:       10s packets=13312 puller_underruns=0 puller_nulls=0 pacer_nulls=5320 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3996
+oob_pull_source:       20s packets=25872 puller_underruns=0 puller_nulls=0 pacer_nulls=10332 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3994
+oob_pull_source:       20s FINAL packets=26000 puller_underruns=0 puller_nulls=0 pacer_nulls=10400 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+RESULT: PASS elapsed=20.1s requested=20.0s expected=25248 moved=26000 unit=packets packets=26000 puller_underruns=0 puller_nulls=0 pacer_nulls=10400 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.4000
+exit=0
