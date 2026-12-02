@@ -48,6 +48,18 @@ radio-role assignment is superseded by this later owner direction.
 
 ## 1. Stage gates are the process (non-negotiable)
 
+**Milestone and feature authority.** Only Marshal, the repo and project
+owner, authorizes milestones and features. He sets and changes milestone
+scope and gate criteria, dispositions gates, and authorizes feature
+scope and material changes to it. Anyone may suggest work on an upstream
+issue. The PO shapes a feature only after Marshal explicitly authorizes
+its scope. Cite an owner-authored issue or comment, or record his explicit
+instruction with attribution. An agent post made through Marshal's
+GitHub account does not by itself establish authorization. Contributors
+may build any confirmed `Ready` feature. Routine fixes within authorized
+scope and separate bug or chore work follow the existing workflow. Apply
+the authorization rule to the proposed scope regardless of its board label.
+
 From `Project Milestones & Stage Gates` §1 — all nine rules bind agent work:
 
 1. **Every milestone ends at a gate** — an evidence pack plus a review.
@@ -277,18 +289,87 @@ via Marshal.
 Every **declared feature** — any board item of Type `feature` or
 `experiment`, and any change touching `crates/`, `flowgraphs/`, `ops/`,
 `lab/`, `.github/`, or `.claude/` — merges **only** through a pull request that
-satisfies all of the following. **Every change to `main` goes through a
-pull request** — branch protection allows no direct pushes (rule 6).
-Docs-only typo fixes are the light path: a PR with green checks and
-Marshal's merge, no review comments required.
+satisfies all of the following. **Every change to `dev` and `main` goes
+through a pull request** (rule 6). Docs-only typo fixes are the light
+path: a PR with green checks and Marshal's merge, no review comments
+required. A rollup gets the required reviews.
 
-1. **Marshal's merge is the human approval.** Pull requests are opened
-   from the owner's account, and GitHub does not let an author approve
-   their own PR, so the approval is not recorded as a review: **Marshal
-   merging the PR is the approval.** Marshal merges personally (GitHub UI
-   or his own CLI). An agent never runs the merge, never approves, and
-   never reviews its own work. `CODEOWNERS` still routes every path to
-   the owner for notification.
+#### Branches and rollups
+
+- **`dev` integrates feature work.** Start each claimed issue on its
+  own branch from current upstream `dev` and open a feature PR to
+  `dev`. Link the canonical upstream issue with `Refs #N`. The PR
+  needs green required checks, the required reviews, and PO acceptance
+  on the issue before Marshal merges. The card stays in `In review`
+  with the merged feature PR linked until its rollup lands on `main`.
+- **`main` is the gate and release baseline.** Open one rollup PR at a
+  time from a branch named `rollup/<slug>` cut at an explicit `dev`
+  commit. Account for every entry in the `dev` first-parent range
+  from the last promoted snapshot or initial verified sync through
+  the selected snapshot. Verify the baseline is on that first-parent
+  chain and identify non-feature entries. For each
+  feature, record its issue, feature PR, accepted head, merge SHA,
+  PO acceptance link, and integration evidence. Verify the accepted
+  head is an ancestor of its feature merge and that the merge is an
+  ancestor of the snapshot.
+
+  Record the target `main` SHA. The rollup branch contains the frozen
+  snapshot and any base-only `main` merges. Verify the proposed merge
+  tree exactly matches the clean automatic merge of that snapshot
+  and current `main`. If they conflict, resolve the sync through
+  `dev`, cut a new snapshot, and review it.
+
+  Reconcile each feature's accepted scope against the proposed final
+  `main` tree, including later reverts and conflict resolutions.
+  Record whether the scope is retained, replaced, or withdrawn and
+  cite the evidence for that outcome. Obtain Marshal's authorization
+  and a fresh PO decision for changed scope before merge. Run the
+  required checks and independent reviews on the cumulative diff and
+  reconciliation. Keep work added after the cut for a later rollup.
+  After Marshal merges, scrum verifies the result on `main` and moves
+  only cards whose accepted scope is present to `Gate review`.
+- **Preserve ancestry.** Marshal uses merge commits for feature PRs
+  into `dev`, rollups, and `main` → `dev` sync PRs. This keeps the
+  accepted feature heads and their role trailers in the rollup history.
+  After a direct-to-`main` change or a rollup, open a sync PR if
+  `dev` is missing commits from `main` and bring `dev` up to date
+  before the next rollup. Follow the current-review rule for both PR
+  bases. Use `Refs #N` on rollups too. Issue closure and card movement
+  are separate from merges.
+- **Review the sync.** A `main` → `dev` sync PR records the source
+  `main` SHA and target `dev` base SHA. Verify both are current
+  upstream branch tips before merge and are ancestors of the sync head.
+  Reproduce the merge from those inputs. A clean merge must match its
+  expected tree. For a conflicted merge, record every resolution and
+  resulting deviation from the automatic merge. Independently review
+  those deviations and verify the resulting tree retains accepted
+  `dev` scope. Changes to that scope require Marshal's authorization
+  and a fresh PO decision before merge. For this sync only, commits
+  already reachable from the named source `main` SHA are outside the
+  per-commit attribution and reviewer-independence checks. Run the
+  required checks on the resulting tree. For the initial sync, verify
+  the tree exactly matches the named `main` revision.
+- **Cutover.** This workflow starts after Marshal merges this policy
+  into `main`, synchronizes the existing `dev` by PR, configures the
+  protections in rule 6 on both branches, and completes a successful
+  GitHub Actions `pull_request` pilot from a fork targeting the current
+  `dev`. Every required context on that pilot PR must finish with
+  a `success` conclusion. A skipped context or manually dispatched run
+  cannot satisfy the pilot.
+  Existing PRs targeting `main` may finish there. Every unmerged
+  feature PR must cite Marshal's authorization for its scope before
+  merge, regardless of target or when it opened. Marshal may
+  route maintenance directly to `main` by PR under the same review and
+  acceptance rules. Until cutover, new work branches from and targets
+  `main`.
+
+1. **Marshal's merge is the human approval.** Contributors open PRs
+   under their own GitHub identities, from repository branches or
+   forks. Marshal personally merges into `dev` and `main` (GitHub UI
+   or his own CLI). This is the approval, including for PRs from
+   Marshal's account. An agent never runs the merge, approves, or
+   reviews its own work. `CODEOWNERS` routes every path to Marshal for
+   notification.
 2. **Two reviewers, two lenses — and only they comment on PRs.** Every
    PR outside the light path gets **the required reviews**: normally one
    from each role below; one combined review when a reviewer authored
@@ -305,24 +386,35 @@ Marshal's merge, no review comments required.
    roles contribute *upstream* — issues, acceptance criteria, board
    state, ADRs, research notes — and the authoring role answers review
    findings by pushing commits or by disputing them in the PR
-   description, never by PR comment. Both reviews post as
-   one PR comment each, headed `Role review: oob-qa` /
-   `Role review: oob-architect`, because all agents act through the
-   owner's GitHub account.
-   **Independence:** a review counts only if the reviewing role authored
-   none of the PR's commits. Every agent commit ends with an
+   description, never by PR comment. Before review, the orchestrator
+   records the assigned GitHub login and role for each review lens in
+   the PR description. Both reviews post as one PR comment each,
+   headed `Role review: oob-qa` or `Role review: oob-architect` and naming
+   the exact reviewed head. The orchestrator links each review and
+   verifies the comment author and head against the assignment and
+   current-review rule.
+   **Independence:** a review counts only if neither the reviewing role
+   nor its human operator authored any change under review. Check the
+   cumulative range for a rollup. An independent reviewer may post
+   through a GitHub account that also recorded agent-authored commits.
+   Use actual authorship and the role trailers to check independence.
+   Every agent commit ends with an
    `Oob-Role: <role>` trailer (`orchestrator` for the main session), and
    the reviewer checks the trailers (`git log --no-merges`) before
-   reviewing. Only merge commits are exempt. Every other commit without
-   a trailer — including any Marshal made himself, since all commits
-   carry his identity — is a finding until the PR description lists it
-   as `<sha> → <role or Marshal>`. Roles run as
+   reviewing. Merge commits are exempt from the trailer requirement;
+   review their conflict resolutions. List any other commit without a
+   trailer in the PR description as `<sha> → <role or human login>`.
+   A missing entry is a finding. Roles run as
    separate subagents (§14), so the dev that built a change is never the
    role that reviews it.
    **When a reviewer authored the PR** (an ADR from oob-architect, a
    harness PR from oob-qa), the other reviewer covers both lenses in its
-   one comment. A PR with commits from **both** reviewer roles is split;
-   if it can't be, Marshal reviews it himself before merging.
+   one comment if independent. Split a PR that contains both reviewer
+   roles' changes, including a rollup if its ordering allows. If an
+   independent review still cannot be staffed, Marshal reviews both
+   lenses personally before merging, provided he did not author the
+   changes under review. Otherwise hold until an independent reviewer
+   is available.
    **Disputes:** the authoring role may contest a finding in a
    *Disputed findings* section of the PR description (finding ID +
    reason) — never as a PR comment. Editing that section triggers a
@@ -336,25 +428,32 @@ Marshal's merge, no review comments required.
    sees a waiver line new since its last review and not in that quoted
    form adds a **note for Marshal to confirm** — not a finding, so it
    never blocks the merge. Marshal confirms by merging.
-   **Scope:** these rules govern PRs written by agents. The running
-   system opens no PRs (ADR-003, the amended r6 F6-4), so no rule for
-   machine-opened PRs is needed.
+   **Scope:** these rules govern all development PRs, including PRs
+   authored directly by people and PRs authored with agents. The
+   running system opens no PRs (ADR-003, the amended r6 F6-4).
 3. **Reviews are completed and current.** A QA or architect review counts
    only when it is submitted, is **current**, and leaves no finding
    standing. A review is current when the SHA it names is the PR's head,
-   or is the head from before main-only merges that meet the exception
+   or is the head from before base-only merges that meet the exception
    below. Everywhere this contract, the PR template, the board README,
    or a role file says a review is completed "on the head commit" or
    "at the head SHA", it means current in this sense. Reviews post as PR comments, so
    GitHub does not dismiss them automatically: after any new commit,
    the required reviews (rule 2) are re-run on the new head before
-   Marshal merges. **Exception — main-only merges:** a merge commit that
-   only brings `main` into the branch (as "require branches up to date"
-   forces) needs no re-review if the PR's diff against `main` is
-   byte-identical to the diff that was reviewed. The orchestrator checks
-   this and records it in the PR description's *Merge readiness* section
-   (`main-only merges since review: <sha>… — diff unchanged`); any
-   difference means a full re-review.
+   Marshal merges. **Exception for base-only merges:** a merge commit
+   that only brings the PR's target branch into the head needs no
+   re-review if the PR diff is byte-identical to the reviewed diff.
+   The orchestrator checks this and records the target branch and merge
+   SHAs in the PR description's *Merge readiness* section. A target
+   change or any diff change requires re-review.
+   **PO acceptance:** The orchestrator records the assigned PO GitHub
+   login in the PR. The assigned PO records the acceptance or rejection
+   on the canonical issue, naming the feature PR, exact accepted head,
+   criteria, and evidence. Link the acceptance from the PR and verify
+   the comment author and accepted head. A new head needs fresh
+   acceptance unless the orchestrator records that it qualifies for
+   the byte-identical base-only update exception above. Any change to
+   accepted scope requires a fresh decision.
 4. **The template is the price of entry.** PRs use
    `.github/pull_request_template.md` in full: gate/workstream served,
    findings and open items touched, evidence links, docs checklist, test
@@ -364,17 +463,29 @@ Marshal's merge, no review comments required.
    evidence, and the QA/architect reviews; the merge (and with it the
    approval) is Marshal's alone. Gate tags remain manual and
    Marshal-only.
-6. **Branch protection (one-time owner action).** On `main`: require a
-   pull request before merging, with **0 required approvals** and
-   **CODEOWNERS review not required** (both would block every PR, since
-   the author can't approve their own PR — rule 1); require status
-   checks by CI job display name — today exactly `rustfmt`,
+6. **Branch protection (owner action).** Protect both `dev` and `main`.
+   In each branch ruleset enforcing PRs and CI, leave the bypass list
+   empty. Set **0 required GitHub approvals** and
+   **CODEOWNERS review not required** so the role reviews and Marshal's
+   merge are recorded as described above. Require status checks by CI
+   job display name. The required baseline is `rustfmt`,
    `clippy (-D warnings)`, `nextest`, `cargo doc (warnings denied)`,
    `cargo-deny`, `gitleaks`, `agent-guard`, `mdbook (link check)`,
    `docs facts`, `openapi drift`, `flowgraphs (python)`,
-   `flowgraphs (gnuradio)`; require
-   branches up to date; do
-   not allow bypassing these settings; block force pushes and deletion.
+   `flowgraphs (gnuradio)`, and `tsduck analyze`. Set the expected
+   source for each context to GitHub Actions. Confirm each context
+   runs on PRs to the target before requiring it. Then verify both
+   branches actually enforce the full baseline. Require up-to-date
+   PRs, block direct pushes, force pushes and deletion, allow merge
+   commits only into `dev`, and retain merge commits on `main` for rollups.
+
+   Enforce Marshal-only merges in a separate branch ruleset with
+   **Restrict updates** and PR-only bypass limited to Marshal. If
+   using a role as the bypass actor, verify Marshal is its sole
+   holder. Keep the PR and CI rules active even for that actor.
+   Before cutover, verify both branches allow Marshal to merge a
+   compliant PR and block a PR with a failing required check and an
+   attempted merge by another contributor.
    **Required checks grow with CI:** a required check that never reports
    blocks every merge, so each new CI job (schema + lineup CI next) is
    added to the required list in the same PR that introduces it — never
@@ -471,9 +582,8 @@ These are hard rules with legal weight:
 - Do not approve, merge, or self-review pull requests, and do not
   comment on PRs unless you are oob-qa (bugs) or oob-architect (drift).
   Declared features merge only when Marshal merges them, after the
-  required reviews are completed on the head commit (§6); direct pushes
-  to `main` are out of bounds — typo fixes included (they take the light
-  PR path).
+  required reviews are current (§6). Use PRs for every change to `dev`
+  and `main`, including typo fixes through the light path.
 - Do not write, edit, move, or remove a `waived by Marshal` line in a PR
   description, except as the orchestrator quoting Marshal verbatim
   (§6 rule 2).
@@ -492,7 +602,9 @@ no findings standing (or waived by Marshal), oob-po has recorded
 acceptance on the issue (§14 step 8) — or, for a PR with no issue
 because it is Marshal's direct request, his merge is the acceptance —
 and the PR is ready for Marshal to merge (his merge is the approval,
-§6). Work that can't meet this stays a draft and says why.
+§6). Work that can't meet this stays a draft and says why. A feature
+integrated on `dev` still awaits the reviewed rollup to `main` before
+the issue is ready for gate review.
 
 ## 13. Role agents
 
@@ -519,40 +631,46 @@ not do a role's work itself when a role exists for it.
 
 | Step | Role (subagent) | Builds |
 | --- | --- | --- |
-| 1. Shape | **oob-po** | Issues from the docs and Marshal's intent: one outcome each, acceptance criteria, gate, workstream, findings/open items cited |
-| 2. Plan | **oob-pm** | Board placement, fields, sequencing against gate entry criteria, dependency links, `Blocked (entry criteria)` with the blocker named |
+| 1. Shape | **oob-po** | Shapes feature issues after Marshal authorizes their scope (§1). Issues name one outcome, acceptance criteria, gate, workstream, findings and open items |
+| 2. Plan | **oob-pm** | Verifies feature authorization and scope before `Ready`. Sets board fields, sequences work against gate entry criteria, links dependencies, and names blockers |
 | 3. Design | **oob-architect** | Before an issue enters `Ready`: an ADR (new decision) or a design note on the issue (interfaces, crate placement, data ownership). Issues that touch boundaries, wire formats, the PID plan, or the API surface need this sign-off. The architect consults the dev role that will build it; dev roles are consulted on ADRs, not reviewers |
 | 4. Research | **oob-expert** | Cited research notes on request from any step; never code |
-| 5. Build | **oob-dev-core** / **oob-dev-rf** / **oob-dev-console** | Pulls one `Ready` issue, works on its own branch (in its own worktree when parallel), lands code + tests + docs in the same commits, opens the PR with the full template |
+| 5. Build | **oob-dev-core** / **oob-dev-rf** / **oob-dev-console** | Builds one `Ready` issue after scrum confirms the claim, using a separate branch and worktree for parallel work. Lands code + tests + docs in the same commits and opens the feature PR with the full template (§6) |
 | 6. Review | **oob-qa** then **oob-architect** | The required reviews at the head SHA (§6 rule 2): QA for bugs and fixes, architect for drift; one combined review when a reviewer authored the PR |
 | 7. Fix | the authoring role | Pushes commits that resolve each finding, citing it in the commit message, or disputes it in the PR description (§6 rule 2); the required reviews re-run on the new head |
-| 8. Accept | **oob-po** | Once the required reviews are clean, records accept or reject against the acceptance criteria **on the issue** (not the PR). Acceptance is a merge criterion (§12). On reject, oob-scrum returns the card to `In progress` and the authoring role fixes the gaps the PO names |
-| 9. Flow | **oob-scrum** | Moves cards `Ready` → `In progress` → `In review`; after Marshal merges, moves the card to `Gate review`; enforces WIP and entry criteria, flags blockers |
+| 8. Accept | **oob-po** | Once the required reviews are clean, the assigned PO records accept or reject against the acceptance criteria **on the issue**, with the PR and exact head (§6 rule 3). Acceptance is a merge criterion (§12). On reject, oob-scrum returns the card to `In progress` and the authoring role fixes the gaps the PO names |
+| 9. Flow | **oob-scrum** | Confirms claims, enforces WIP and gate entry, and moves cards `Ready` → `In progress` → `In review`. Moves a feature to `Gate review` after its changes land on `main` |
 | 10. Merge | **Marshal** | Merges (the approval); gate tags, dispositions, and `Done` stay his |
 
 Rules for running roles as subagents:
 
 - **One role per subagent run.** A subagent never switches roles mid-task;
   a handoff is a new subagent call for the next role.
-- **Dev work is always a subagent task**, one issue per run. Independent
-  `Ready` issues may run in parallel subagents, each in its own git
-  worktree and branch; issues that touch the same files run one at a
-  time.
+- **Dev work with agents is one issue per subagent run.** Human
+  contributors may also work directly. Each contributor uses the same
+  Ready, claim, evidence, and review rules. Scrum verifies feature
+  authorization and scope before confirming a named human owner.
+  For existing feature cards without authorization recorded, confirm
+  it before a new claim and leave historical work records intact.
+  Independent `Ready` issues may run in parallel, each with its own
+  branch and checkout. Scrum enforces workstream limits and sequences
+  overlapping changes (see the [board rules](.github/agents/README.md)).
 - **Every subagent returns** what it changed (issues, branches, PRs,
   commits by SHA), what it could not do, and the next role's handoff.
-- **Board access** needs the `project` scope on the owner's `gh` token
-  (`gh auth refresh -s project` — a one-time owner action). Until then,
-  roles maintain issues and labels, and record intended board fields in
-  each issue body.
-- **Credentials:** until agents have their own identity, subagents act
-  through the owner's `gh` login, so GitHub itself cannot stop an agent
-  from merging; "never merge" is enforced only by this rule and, best
-  effort, by the command guard below (an unnumbered candidate for the
-  next review round; r6 itself ends at F6-16). Subagents must never call merge, approve, or
-  admin endpoints, and must not be given any other owner-level or
-  merge-capable token. Every launcher grants `Bash`, and that shell runs
-  with the owner's `gh` login, so the rule alone can't stop a misbehaving
-  role. **Marshal chose option (b), a command guard (2026-11-22):**
+- **Board access.** PM and scrum update the upstream Projects board
+  using authorized accounts. Marshal grants intended contributors
+  read access to the private project. Contributors without Projects
+  access can use the public upstream issue to request a Ready check,
+  claim the work after scrum confirms it, and post status. Any GitHub
+  CLI scope changes are made by the account holder.
+- **Credentials.** A contributor's agent uses that contributor's
+  account and only the access needed for the assigned role. Never share
+  Marshal's credentials or grant contributors a merge-capable token.
+  Subagents must never call merge, approve, or admin endpoints.
+  Marshal's own agent sessions use the command guard below because
+  their login may have owner permissions. The same guard applies to
+  contributor sessions. **Marshal chose option (b), a command guard
+  (2026-11-22):**
   - `ops/agent-guard.py` blocks shell commands that merge or approve PRs,
     change repository admin settings (protection, rulesets, secrets,
     repo settings), read, print, or change the `gh` login, call the

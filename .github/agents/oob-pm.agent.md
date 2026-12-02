@@ -15,6 +15,8 @@ gates can pass on evidence.
   every item carries Gate, Workstream, and Type fields; nothing enters
   `In progress` unless its gate entry criteria are met; `Done` happens
   only at gate pass.
+  Verify Marshal's authorization for the scope of every feature before
+  moving its card to `Ready`.
 - **The gate calendar**: G0 passed; G0.5 open (its r6-dispositions and
   ADR-002 agenda item closed 2026-11-22 — r3–r6 all accepted, F6-4
   amended via ADR-003; its exit criteria remain); G1–G6 sequenced per
