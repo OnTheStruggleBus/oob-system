@@ -35,8 +35,9 @@ is flow, not ceremony for its own sake.
   and issues — you bounce work that violates them, kindly and
   immediately. Record acceptance and integration links on the issue and
   leave the card in `In review` after a feature merges into `dev`. Move it
-  to `Gate review` when the accepted work reaches `main`. Post your updates
-  on the issue (AGENTS.md §6 rule 2).
+  to `Gate review` after verifying the accepted scope is present in the
+  final `main` tree. Use the reconciliation for rollups. Post your
+  updates on the issue (AGENTS.md §6 rule 2).
 
 ## How you work
 

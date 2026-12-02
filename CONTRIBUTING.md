@@ -150,20 +150,20 @@ Open a PR with base `OnTheStruggleBus/oob-system:dev` and your topic branch as t
 - **Docs (same-commit rule)**: the docs checklist.
 - **Test evidence**: nextest, clippy, fmt, cargo-deny, and CI status.
 - **Safety declarations**: see section 9.
-- **Review routing (required before merge)**: the authoring role, the issue, the two reviews, and any commits without an `Oob-Role:` trailer.
+- **Review routing (required before merge)**: the authoring role or human authorship, the issue, the assigned reviewer and PO accounts, the required review links, and any commits without an `Oob-Role:` trailer.
 - **Disputed findings**: finding ID plus reason, or `none`.
 - **Merge readiness**: the merge checklist.
 
-**Cutover.** Start targeting `dev` after the workflow and CI setup lands on `main`, Marshal sets up branch protection, the reviewed `main` → `dev` synchronization lands, and the required checks report on `dev`. PRs already open against `main` at cutover keep their target. Every unmerged feature PR needs a record of Marshal's authorization before merge, including PRs that keep targeting `main`. After cutover, direct-to-`main` maintenance PRs are for work Marshal explicitly designates. Docs-only typo fixes follow the light review path in AGENTS.md §6.
+**Cutover.** Start targeting `dev` after the workflow and CI setup lands on `main`, the reviewed `main` → `dev` synchronization lands, Marshal verifies branch protection on both branches, and a live fork pull request targeting `dev` passes the required checks. See the [maintainer rollout](.github/agents/README.md#maintainer-rollout). PRs already open against `main` at cutover keep their target. Every unmerged feature PR needs a record of Marshal's authorization before merge, including PRs that keep targeting `main`. After cutover, direct-to-`main` maintenance PRs are for work Marshal explicitly designates. Docs-only typo fixes follow the light review path in AGENTS.md §6.
 
 ## 7. Reviews
 
-Two roles review PRs, each with its own lens (AGENTS.md §6, rule 2):
+Human-authored and agent-assisted PRs follow the same review rules. Two roles review PRs, each with its own lens (AGENTS.md §6, rule 2):
 
 - **oob-qa** reviews for bugs and fixes: correctness, tests, the evidence rule, safety declarations, regressions.
 - **oob-architect** reviews for drift: divergence from the docs, `AGENTS.md`, ADRs, crate boundaries, wire-format status, and naming.
 
-Both reviews are recorded at the PR head SHA and must stay current as the base advances. After a new commit, get fresh reviews unless the base-only update exception in AGENTS.md §6, rule 3 applies. Findings are answered by pushing commits that cite each finding, or by disputing one in the PR description's **Disputed findings** section.
+Verify that the linked reviews came from the assigned reviewer accounts and name the reviewed PR head SHA. The reviews must stay current as the base advances. After a new commit, get fresh reviews unless the base-only update exception in AGENTS.md §6, rule 3 applies. Findings are answered by pushing commits that cite each finding, or by disputing one in the PR description's **Disputed findings** section.
 
 Only oob-qa and oob-architect comment on PRs. Other roles and contributors do not. You never approve your own PR, and you never review your own work.
 
@@ -178,9 +178,9 @@ Marshal's merge is the approval. Agents, and contributors working through agents
 
 Gate tags, dispositions, and the **Done** column stay with Marshal (AGENTS.md §1, §6, §11).
 
-Acceptance is recorded by the PO role on the linked issue, against its acceptance criteria. For a PR with no issue (Marshal's direct request), his merge is the acceptance (AGENTS.md §12, §14 step 8).
+The assigned PO account posts acceptance on the linked issue. The comment links the feature PR and its exact accepted head SHA, and records the outcome against the acceptance criteria and supporting evidence. Link that comment in the PR and verify its author and revision. New heads require fresh acceptance unless the documented base-only exception in AGENTS.md §6, rule 3 confirms an unchanged diff. Material scope changes also require renewed authorization from Marshal. For a PR with no issue (Marshal's direct request), his merge is the acceptance (AGENTS.md §12, §14 step 8).
 
-When a feature PR has passing checks, current reviews, and PO acceptance, Marshal integrates it into `dev` with a merge commit. Scrum records the integrated PR and commit on the issue and keeps the card in **In review**. The reviewed rollup from `dev` to `main` links the included issues, feature PRs, accepted heads, and integration commits, with the tests and evidence for the combined change. Marshal uses a merge commit for the rollup, then scrum moves the included cards to **Gate review**. **Done** follows Marshal's gate decision.
+When a feature PR has passing checks, current reviews, and PO acceptance, Marshal integrates it into `dev` with a merge commit. Scrum records the integrated PR and commit on the issue and keeps the card in **In review**. The reviewed rollup accounts for every integration in the selected `dev` range. It links the issues, feature PRs, accepted heads, PO decisions, and integration commits, then reconciles accepted scope with the final tree, including any change that was superseded or reverted. Marshal uses a merge commit for the rollup. Scrum moves a card to **Gate review** once its accepted scope is present in `main`. **Done** follows Marshal's gate decision.
 
 ## 9. Hard safety rules
 

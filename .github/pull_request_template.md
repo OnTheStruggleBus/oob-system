@@ -30,13 +30,18 @@ For feature and rollup PRs, use Refs #N for each canonical issue. -->
      A rollup may link the authorization through each feature PR.
      Write n/a for routine bug fixes, chores, or syncs outside feature scope. -->
 - Shared files, interfaces and dependencies: <!-- or none -->
-- Rollup records: <!-- dev snapshot SHA; included issues, feature PRs,
-     accepted heads, merge SHAs and PO acceptance links; integration evidence.
-     Verify ancestry from each accepted head through its feature merge
-     to the rollup snapshot.
-     For a sync PR, verify the source main SHA and ancestry, record any conflict
-     resolutions, and compare the result with main per AGENTS.md §6.
-     Otherwise n/a. -->
+- Rollup records: <!-- n/a outside rollups. Record the prior promoted or
+     initial verified dev baseline and the current snapshot SHA. Account for
+     the complete dev first-parent range, including non-feature entries.
+     List issues, feature PRs, accepted heads, merge SHAs, PO acceptance
+     links, ancestry, and evidence for retained, replaced, or withdrawn
+     scopes in the proposed final main tree. Link owner authorization and
+     the fresh PO decision for any changed scope. -->
+- Sync records: <!-- n/a outside syncs. Verify the upstream main source and
+     dev base SHAs and their ancestry. Record expected and actual trees for
+     a clean merge or the reviewed resolutions and deviations for a
+     conflicted merge. Verify accepted dev scope survives and cite owner
+     authorization and the fresh PO decision for any changed scope. -->
 
 ## Findings & open items touched
 
@@ -82,6 +87,9 @@ Write "n/a — no box-visible claims" if none. -->
 - Contributor GitHub login:
 - Authoring role (if using an agent): <!-- oob-dev-core / oob-dev-rf / oob-dev-console / oob-architect / … -->
 - Issue: <!-- Refs #NN -->
+- Assigned reviewer logins: <!-- QA and architect, or the assigned combined reviewer -->
+- Assigned PO GitHub login: <!-- or n/a with basis -->
+- Verified review links and exact reviewed head: <!-- verify assigned comment authors -->
 - [ ] oob-qa — bug review at head SHA, no findings standing (or the architect's combined review, if oob-qa authored this PR)
 - [ ] oob-architect — drift review at head SHA, no findings standing (or QA's combined review, if oob-architect authored this PR)
 - Commits without an `Oob-Role:` trailer, excluding merge commits (`<sha> → <role or human login>`): <!-- "none" -->
@@ -101,7 +109,7 @@ none. -->
 
 - [ ] Required reviews (AGENTS.md §6 rules 2–3) **completed and current** with no findings standing unless waived by Marshal
 - Base-only merges since the last review (orchestrator, §6 rule 3): <!-- "none", or target branch and merge SHAs with byte-identical PR diff confirmed -->
-- [ ] oob-po acceptance recorded on the linked issue(s) (AGENTS.md §14 step 8) or n/a for a sync or Marshal's direct request with no issue
+- [ ] Linked PO acceptance from assigned account names the feature PR and accepted head SHA (or all feature acceptances for a rollup), or n/a for a sync without scope changes or Marshal's direct request with no issue
 - [ ] Required hosted checks passed and the PR is up to date with its target branch
 - [ ] Ready for Marshal to merge
 - [ ] Definition of done (AGENTS.md §12) met

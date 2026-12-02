@@ -304,16 +304,24 @@ required. A rollup gets the required reviews.
   with the merged feature PR linked until its rollup lands on `main`.
 - **`main` is the gate and release baseline.** Open one rollup PR at a
   time from a branch named `rollup/<slug>` cut at an explicit `dev`
-  commit. List each included issue, feature PR, accepted head, merge SHA,
-  PO acceptance link, and the integration evidence. Verify that each
-  accepted head is an ancestor of its feature merge and that each
-  feature merge is an ancestor of the rollup snapshot. Run the required
-  checks and independent reviews on the cumulative diff. Feature acceptances
-  carry forward for their accepted scope. Route material feature scope
-  changes to Marshal for authorization and then to the PO before
-  merge. Keep work added to `dev` after the cut for a later rollup.
-  Scrum moves the included issue cards to `Gate review` after Marshal
-  merges the rollup.
+  commit. Account for every entry in the `dev` first-parent range
+  from the last promoted snapshot or initial verified sync through
+  the selected snapshot. Verify the baseline is on that first-parent
+  chain and identify non-feature entries. For each
+  feature, record its issue, feature PR, accepted head, merge SHA,
+  PO acceptance link, and integration evidence. Verify the accepted
+  head is an ancestor of its feature merge and that the merge is an
+  ancestor of the snapshot.
+
+  Reconcile each feature's accepted scope against the proposed final
+  `main` tree, including later reverts and conflict resolutions.
+  Record whether the scope is retained, replaced, or withdrawn and
+  cite the evidence for that outcome. Obtain Marshal's authorization
+  and a fresh PO decision for changed scope before merge. Run the
+  required checks and independent reviews on the cumulative diff and
+  reconciliation. Keep work added after the cut for a later rollup.
+  After Marshal merges, scrum verifies the result on `main` and moves
+  only cards whose accepted scope is present to `Gate review`.
 - **Preserve ancestry.** Marshal uses merge commits for feature PRs
   into `dev`, rollups, and `main` → `dev` sync PRs. This keeps the
   accepted feature heads and their role trailers in the rollup history.
@@ -322,18 +330,27 @@ required. A rollup gets the required reviews.
   before the next rollup. Follow the current-review rule for both PR
   bases. Use `Refs #N` on rollups too. Issue closure and card movement
   are separate from merges.
-- **Review the sync.** A `main` → `dev` sync PR names the source
-  `main` SHA. Verify that SHA is on upstream `main` and is an
-  ancestor of the proposed sync head. For this sync only, commits
-  already on that source `main` SHA are outside the per-commit
-  attribution and reviewer-independence checks. Review any new
-  commits and conflict resolutions, and run the required checks
-  on the resulting tree. For the initial sync, verify the tree
-  exactly matches the named `main` revision.
+- **Review the sync.** A `main` → `dev` sync PR records the source
+  `main` SHA and target `dev` base SHA. Verify both are current
+  upstream branch tips before merge and are ancestors of the sync head.
+  Reproduce the merge from those inputs. A clean merge must match its
+  expected tree. For a conflicted merge, record every resolution and
+  resulting deviation from the automatic merge. Independently review
+  those deviations and verify the resulting tree retains accepted
+  `dev` scope. Changes to that scope require Marshal's authorization
+  and a fresh PO decision before merge. For this sync only, commits
+  already reachable from the named source `main` SHA are outside the
+  per-commit attribution and reviewer-independence checks. Run the
+  required checks on the resulting tree. For the initial sync, verify
+  the tree exactly matches the named `main` revision.
 - **Cutover.** This workflow starts after Marshal merges this policy
   into `main`, synchronizes the existing `dev` by PR, configures the
-  protections in rule 6, and verifies required CI on a draft PR targeting
-  `dev`. Existing PRs targeting `main` may finish there. Every unmerged
+  protections in rule 6 on both branches, and completes a successful
+  GitHub Actions `pull_request` pilot from a fork targeting the current
+  `dev`. Every required context on that pilot PR must finish with
+  a `success` conclusion. A skipped context or manually dispatched run
+  cannot satisfy the pilot.
+  Existing PRs targeting `main` may finish there. Every unmerged
   feature PR must cite Marshal's authorization for its scope before
   merge, regardless of target or when it opened. Marshal may
   route maintenance directly to `main` by PR under the same review and
@@ -363,10 +380,13 @@ required. A rollup gets the required reviews.
    roles contribute *upstream* — issues, acceptance criteria, board
    state, ADRs, research notes — and the authoring role answers review
    findings by pushing commits or by disputing them in the PR
-   description, never by PR comment. Both reviews post as
-   one PR comment each, headed `Role review: oob-qa` /
-   `Role review: oob-architect`, regardless of which contributor
-   account posts it.
+   description, never by PR comment. Before review, the orchestrator
+   records the assigned GitHub login and role for each review lens in
+   the PR description. Both reviews post as one PR comment each,
+   headed `Role review: oob-qa` or `Role review: oob-architect` and naming
+   the exact reviewed head. The orchestrator links each review and
+   verifies the comment author and head against the assignment and
+   current-review rule.
    **Independence:** a review counts only if neither the reviewing role
    nor its human operator authored any change under review. Check the
    cumulative range for a rollup. An independent reviewer may post
@@ -402,9 +422,9 @@ required. A rollup gets the required reviews.
    sees a waiver line new since its last review and not in that quoted
    form adds a **note for Marshal to confirm** — not a finding, so it
    never blocks the merge. Marshal confirms by merging.
-   **Scope:** these rules govern PRs written by agents. The running
-   system opens no PRs (ADR-003, the amended r6 F6-4), so no rule for
-   machine-opened PRs is needed.
+   **Scope:** these rules govern all development PRs, including PRs
+   authored directly by people and PRs authored with agents. The
+   running system opens no PRs (ADR-003, the amended r6 F6-4).
 3. **Reviews are completed and current.** A QA or architect review counts
    only when it is submitted, is **current**, and leaves no finding
    standing. A review is current when the SHA it names is the PR's head,
@@ -420,6 +440,14 @@ required. A rollup gets the required reviews.
    The orchestrator checks this and records the target branch and merge
    SHAs in the PR description's *Merge readiness* section. A target
    change or any diff change requires re-review.
+   **PO acceptance:** The orchestrator records the assigned PO GitHub
+   login in the PR. The assigned PO records the acceptance or rejection
+   on the canonical issue, naming the feature PR, exact accepted head,
+   criteria, and evidence. Link the acceptance from the PR and verify
+   the comment author and accepted head. A new head needs fresh
+   acceptance unless the orchestrator records that it qualifies for
+   the byte-identical base-only update exception above. Any change to
+   accepted scope requires a fresh decision.
 4. **The template is the price of entry.** PRs use
    `.github/pull_request_template.md` in full: gate/workstream served,
    findings and open items touched, evidence links, docs checklist, test
@@ -429,21 +457,29 @@ required. A rollup gets the required reviews.
    evidence, and the QA/architect reviews; the merge (and with it the
    approval) is Marshal's alone. Gate tags remain manual and
    Marshal-only.
-6. **Branch protection (owner action).** On `dev` and `main`, require
-   a PR for every update and restrict merging to Marshal through a
-   compliant PR. Set **0 required GitHub approvals** and
+6. **Branch protection (owner action).** Protect both `dev` and `main`.
+   In each branch ruleset enforcing PRs and CI, leave the bypass list
+   empty. Set **0 required GitHub approvals** and
    **CODEOWNERS review not required** so the role reviews and Marshal's
    merge are recorded as described above. Require status checks by CI
    job display name. The required baseline is `rustfmt`,
    `clippy (-D warnings)`, `nextest`, `cargo doc (warnings denied)`,
    `cargo-deny`, `gitleaks`, `agent-guard`, `mdbook (link check)`,
    `docs facts`, `openapi drift`, `flowgraphs (python)`,
-   `flowgraphs (gnuradio)`, and `tsduck analyze`. Verify that each
-   context reports on a PR targeting `dev` before enabling it there.
-   Require up-to-date branches. Configure `dev` PRs to allow merge
-   commits only. Keep merge commits available on `main` for rollups.
-   Block direct updates, force pushes, deletion and bypassing the
-   required checks.
+   `flowgraphs (gnuradio)`, and `tsduck analyze`. Set the expected
+   source for each context to GitHub Actions. Confirm each context
+   runs on PRs to the target before requiring it. Then verify both
+   branches actually enforce the full baseline. Require up-to-date
+   PRs, block direct pushes, force pushes and deletion, allow merge
+   commits only into `dev`, and retain merge commits on `main` for rollups.
+
+   Enforce Marshal-only merges in a separate branch ruleset with
+   **Restrict updates** and PR-only bypass limited to Marshal. If
+   using a role as the bypass actor, verify Marshal is its sole
+   holder. Keep the PR and CI rules active even for that actor.
+   Before cutover, verify both branches allow Marshal to merge a
+   compliant PR and block a PR with a failing required check and an
+   attempted merge by another contributor.
    **Required checks grow with CI:** a required check that never reports
    blocks every merge, so each new CI job (schema + lineup CI next) is
    added to the required list in the same PR that introduces it — never
@@ -596,7 +632,7 @@ not do a role's work itself when a role exists for it.
 | 5. Build | **oob-dev-core** / **oob-dev-rf** / **oob-dev-console** | Builds one `Ready` issue after scrum confirms the claim, using a separate branch and worktree for parallel work. Lands code + tests + docs in the same commits and opens the feature PR with the full template (§6) |
 | 6. Review | **oob-qa** then **oob-architect** | The required reviews at the head SHA (§6 rule 2): QA for bugs and fixes, architect for drift; one combined review when a reviewer authored the PR |
 | 7. Fix | the authoring role | Pushes commits that resolve each finding, citing it in the commit message, or disputes it in the PR description (§6 rule 2); the required reviews re-run on the new head |
-| 8. Accept | **oob-po** | Once the required reviews are clean, records accept or reject against the acceptance criteria **on the issue** (not the PR). Acceptance is a merge criterion (§12). On reject, oob-scrum returns the card to `In progress` and the authoring role fixes the gaps the PO names |
+| 8. Accept | **oob-po** | Once the required reviews are clean, the assigned PO records accept or reject against the acceptance criteria **on the issue**, with the PR and exact head (§6 rule 3). Acceptance is a merge criterion (§12). On reject, oob-scrum returns the card to `In progress` and the authoring role fixes the gaps the PO names |
 | 9. Flow | **oob-scrum** | Confirms claims, enforces WIP and gate entry, and moves cards `Ready` → `In progress` → `In review`. Moves a feature to `Gate review` after its changes land on `main` |
 | 10. Merge | **Marshal** | Merges (the approval); gate tags, dispositions, and `Done` stay his |
 

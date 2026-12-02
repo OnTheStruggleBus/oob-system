@@ -63,7 +63,8 @@ public upstream issue before claiming it.
    is building or addressing findings.
 5. **In review** — feature PR and evidence are ready for review. After
    Marshal merges the feature PR, scrum links its merged PR and SHA on
-   the issue and keeps the card here until the rollup reaches `main`.
+   the issue and keeps the card here until its accepted scope is
+   verified on `main`.
 6. **Gate review** — the work is on `main` and queued for Marshal's
    PASS / PASS-WITH-DELTAS / HOLD. Pending dispositions can start here.
 7. **Done** — gate-passed only. Only Marshal moves cards here.
@@ -125,10 +126,14 @@ public upstream issue before claiming it.
 5. Stretch columns (`post-G6`) hold Interconnect/S3 items with no
    schedule weight; they never enter `Ready` early.
 6. Marshal merges each feature PR to `dev` after required CI, current
-   role reviews and PO acceptance on the issue. A PO rejection returns
-   the card to **In progress**. Scrum moves it to **Gate review** after
-   Marshal merges its rollup to `main`, or its direct-to-`main` PR
-   under the cutover or maintenance rules. See
+   reviews from the assigned roles and PO acceptance of the exact
+   feature PR head on the issue. A PO rejection returns the card to
+   **In progress**. After a rollup or authorized direct PR merges,
+   scrum verifies the accepted scope in the final `main` tree before
+   moving its card to **Gate review**. Use the reconciliation for
+   rollups.
+   Record the outcome on the issue when work was replaced or
+   withdrawn. See
    [AGENTS.md §6](../../AGENTS.md#6-reviews-findings-pull-requests-and-commit-conventions)
    for rollup review and acceptance rules.
 7. Use `Refs #N` on feature and rollup PRs to keep issue closure
@@ -143,13 +148,18 @@ public upstream issue before claiming it.
    historical `dev` commits and synchronize using a merge commit.
    For the old Dependabot add/add conflict, retain the current
    `main` version and confirm the sync PR's tree matches `main`.
-2. Verify hosted CI on a draft PR from a fork targeting `dev`. Apply
-   the AGENTS.md §6 required CI baseline to `dev` once all checks report.
-   Require up-to-date PRs and Marshal-only merges. Block force pushes
-   and branch deletion. Allow merge commits only for PRs into `dev`.
-   Keep merge commits enabled on `main` for rollups. Marshal
-   configures protection and approves fork CI where
-   GitHub requires it.
+2. Marshal configures and verifies the layered protections in
+   AGENTS.md §6 on both `main` and `dev`. Confirm the check contexts
+   run on PRs before requiring them. Inspect the actual required
+   contexts and their GitHub Actions source on both branches. Verify
+   that Marshal can merge a compliant PR and that a failing check
+   or another contributor's merge is blocked.
+   Use a draft PR from a fork targeting the current `dev` to run
+   hosted CI on the `pull_request` event. Marshal approves fork CI
+   where GitHub requires it. Cutover requires every check to be shown
+   as required and to conclude `success` on that pilot PR.
+   [GitHub branch rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
+   · [GitHub Actions PR event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
 3. Grant named contributors read access to the private project.
    If changing project visibility, review the existing board contents
    before making it public. Keep public upstream issues as the fallback

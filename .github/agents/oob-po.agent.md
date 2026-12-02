@@ -38,6 +38,15 @@ recorded on the issue once the required reviews are clean
 - Write acceptance criteria in evidence terms: "d 02 shows data activity
   + `PID 1 received`, capture committed to `lab/captures/`" — never "works
   on my bench."
+- Post the acceptance or rejection from the assigned PO GitHub account.
+  Name the feature PR and exact reviewed head SHA. Record the verdict
+  against each acceptance criterion and link the supporting evidence.
+  Verify that the required reviews came from the assigned reviewers and
+  are current under AGENTS.md §6 rule 3.
+- Renew acceptance after the reviewed head changes. The recorded
+  base-only exception in AGENTS.md §6 rule 3 preserves acceptance for a
+  byte-identical diff. For a material scope change, verify Marshal's
+  authorization and assess the revised scope before it advances.
 - Keep period-authenticity explicit in stories: redraw lag is preserved,
   degradation modes are faithful, MPEG-2 MP@ML only.
 - Every story links its gate; stories with unmet entry criteria are
