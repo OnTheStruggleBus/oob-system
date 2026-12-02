@@ -285,7 +285,7 @@ architecture — period-faithful *and* proven. Top-level sections:
 - **Object library:** .obj/.dat registry with the platform compatibility
   table (F0 census output: Platform/Family/Model → object); donor
   provenance (which box, dumped when, by which D0 route); storage
-  pointers into the git-crypt archive.
+  pointers into private firmware storage outside the public repository (Plan §3.3).
 - **Carousel builder:** object set → carousel config (segmentation,
   repetition rates) → start/stop; live DLS segment statistics.
 - **Campaigns:** target selector (platform / site / explicit unit list),

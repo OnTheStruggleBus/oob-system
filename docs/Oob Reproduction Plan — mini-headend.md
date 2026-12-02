@@ -297,41 +297,31 @@ added" question directly — and rules out a whole class of guesses:
 
 ## 3.3 Acquired binary artifacts — cleanroom doctrine
 
-*Recorded from the strategy session 2026-11-24 (Marshal). This applies if and
-when DCT-family firmware images surface. It is doctrine, not an acquisition:
-nothing here acquires or handles an image. The doctrine lives in this plan,
-not in AGENTS.md, which this session does not change.*
+Marshal established this doctrine on 2026-11-24 and directed private
+firmware custody on 2026-12-02. The project plans a separate private intake
+for firmware submissions, with access for designated researchers. That
+intake is future work. Public GitHub accepts neither submissions nor archive
+copies, including encrypted firmware.
 
-**Seal on receipt.**
+**Private custody and provenance.** Designated researchers keep firmware,
+flash dumps and original source material in access-controlled storage
+outside the public repository. Record the SHA-256 on receipt and retain
+the acquisition source, date, tool, flags and any gaps in the private
+provenance record. Do not guess missing information. Historical corpus
+entries with missing provenance identify the gap and retain their
+hypothesized status. Any attempt to reconcile the original files belongs
+in the private workflow.
 
-1. Compute the SHA-256 immediately, before anything else is done with the file.
-2. Keep it only in the git-crypt tier. Never plaintext, never in chat, never
-   in a PR (AGENTS.md §5).
-3. Write a provenance-log entry, in the log described in Prior Art §6.1, with
-   honest provenance: source URL, date, tool and flags, and what is not known
-   about the file.
-
-**Extract facts, not code.** Permitted extractions are behavioral: version
-strings, error tables, diagnostic strings and expected OOB frequencies. Each
-goes into a corpus spec with its provenance, written as "extracted from
-acquired image, sha256:DIGEST", with the full digest in place of DIGEST. Wire-format constants are permitted.
-Key material is not a wire-format constant: an FPK constant or any other key
-material is secrets-tier under AGENTS.md §5 and never goes into a corpus spec.
-Whether corpus specs carry the full digest or a truncated one is for the owner
-to confirm, since a full digest fingerprints the artifact. For the first
-corpus pages, the [donor image facts](corpus/donor-image-facts.md), Marshal
-chose the shortened form (2026-11-28): asked whether to keep the shortened
-file hashes in the new corpus pages, he answered "Keep shortened".
-Code and artwork are never copied. UI text is never copied verbatim: a
-diagnostic string the unit emits is recorded as a fact with provenance, while
-screen and menu copy is only described.
+**Public cleanroom summaries.** Publish independently written descriptions
+of non-sensitive technical and behavioral facts. Attribute observations and
+name their limitations. Paraphrase diagnostics and interface behavior.
+Exclude copied code and executable bytes, proprietary text and assets,
+source attachments, secrets, and device, subscriber, operator or deployment
+information, including private record metadata.
 
 Corpus specs live in [`docs/corpus/`](corpus/README.md).
-
-**Solo cleanroom hygiene.** This is cleanroom discipline at solo weight, not a
-two-team clean room. Implementation works from the spec document. The binary
-is not open during implementation. The discipline is kept by process, not by
-a second team.
+Implementation works from the published fact summaries. Designated source
+analysis takes place separately from implementation.
 
 **Validation is behavioral.** The box is the referee (AGENTS.md §2). Nothing
 is validated by diffing code against the image.

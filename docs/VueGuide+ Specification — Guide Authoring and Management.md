@@ -49,10 +49,10 @@ Box-side leads are `hypothesized` static-analysis reports from
 
 | Content | The operator manages | Box-side leads | Unknown |
 | --- | --- | --- | --- |
-| Listings | Schedule entries and program information from the schedule database | Record ID format; per-language labels; no resident genre table | The data protocol, and whether it travels in-band or out-of-band (O13) |
-| Operator messages | Text, language variants, which message is active and when it expires | A message screen with an empty state | Record format, delivery path, number of slots |
-| On-demand menus | The asset tree and the mapping from launch entries to sources | `@tag=value;` markup with hierarchy forms | The wire form. Depends on the [on-demand specification](VOD%20&%20PPV%20Simulation%20Specification%20—%20mini-headend.md), which is proposed |
-| Customization | Presentation settings the box accepts: genre palette, brand slot, guide themes | Country and language values; a settings address on the rating block | Which of these the resident application takes from data at all |
+| Listings | Schedule entries and program information from the schedule database | A multi-part record identifier; multilingual resources | The data protocol, and whether it travels in-band or out-of-band (O13) |
+| Operator messages | Text, language variants, which message is active and when it expires | A message screen | Record format, delivery path, number of slots |
+| On-demand menus | The asset tree and the mapping from launch entries to sources | Hierarchical asset menus and launch mappings | The wire form. Depends on the [on-demand specification](VOD%20&%20PPV%20Simulation%20Specification%20—%20mini-headend.md), which is proposed |
+| Customization | Presentation settings the box accepts: genre palette, brand slot, guide themes | Country and language fields in guide diagnostics | Which of these the resident application takes from data at all |
 
 The message composer is already marked a W8 stretch item in Console §4.9.
 This page does not change that.
@@ -71,8 +71,8 @@ A proposed logical model for authoring, not a wire format:
 - Prices carry an amount and a currency. How they look on screen is the box's
   business.
 
-If the box-side record ID format holds up under capture, authored records need
-an identifier that can be expressed in it.
+If captures establish how the box identifies records, authored records need
+an identifier that can be expressed in that format.
 
 ## 5. Rules that already apply
 

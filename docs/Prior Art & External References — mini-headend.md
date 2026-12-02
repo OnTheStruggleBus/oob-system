@@ -155,12 +155,11 @@ structural and diagnostic facts only.
 
 **Method.** Mirror with `wget --mirror --no-parent --page-requisites
 --warc-file=<name>` or HTTrack. Verify by counting the HTML pages and checking
-their content against the live site. Pack the tree and the WARC as a tar.gz
-into the git-crypt tier or storage outside git (AGENTS.md §5), with a provenance log that records the URL,
-the date, the tool and flags, and known gaps. Public pages only: honor
-robots.txt, and do not use logins or bypass access controls. If a firmware image or
-other binary turns up in the mirror, it is sealed under Plan §3.3 at once and
-is never published or placed in the public repository.
+their content against the live site. Keep the mirror and WARC in private
+storage outside the public repository, with a provenance record for the URL,
+date, tool, flags and known gaps. Public pages only: honor robots.txt and
+respect access controls. Keep any firmware found during archiving in private
+custody under Plan §3.3.
 
 **Open item for Marshal.** The guide set includes the FAQ pages covered by
 §3.1's out-of-scope note. Whether to archive them at all is Marshal's call.

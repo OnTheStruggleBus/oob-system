@@ -1,26 +1,25 @@
 # Corpus
 
-Corpus specs record facts taken from acquired artifacts that are not held
-in this repository. They follow the
+The public corpus holds independently written factual research summaries.
+Follow the
 [cleanroom doctrine](../Oob%20Reproduction%20Plan%20—%20mini-headend.md#33-acquired-binary-artifacts--cleanroom-doctrine)
-(Reproduction Plan §3.3). Implementation works from these pages, never with
-an image open.
+(Reproduction Plan §3.3). Firmware, dumps, copied source material and detailed
+source records stay outside the public project. A future private intake will
+serve submissions for designated researchers.
 
 ## What a corpus spec may hold
 
-- Behavioral facts: version strings, error tables, diagnostic strings,
-  expected OOB frequencies and wire-format constants, each with the digest of
-  the image it came from.
-- The analyst's inferences, labelled as inferences.
+- Project-authored descriptions of technical and behavioral facts.
+- Clearly attributed inferences and a candid account of provenance gaps.
 
 ## What it never holds
 
-- Code, artwork or images. Menu and screen copy is described, not quoted.
-- Key material.
-- Serials, Unit Addresses, device certificate identifiers, server addresses,
-  or anything else that identifies one box or one deployment.
-- Subscriber data, operator identity, operator messages or broadcaster
-  content (AGENTS.md §5).
+- Firmware binaries, flash dumps or source archives, including encrypted
+  copies.
+- Copied code, executable bytes, vendor text, artwork or other copyrighted
+  source content.
+- Keys, credentials, identifying data or private operator, deployment or
+  subscriber records. This includes record metadata and cached messages.
 
 ## Status
 

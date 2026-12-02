@@ -287,8 +287,9 @@ M2 = visibly working fleet. M3 + M4 = full parity per the agreed definition.
 - **Electrical:** R9 cord inspection in the runbook.
 - **Content:** self-generated or rights-free programming only.
 - **EAS:** emulated alerts unmistakably labeled test traffic.
-- **Secrets hygiene:** FPK constant, box dumps, firmware images, and any key
-  material in the git-crypt tier or outside git; gitleaks; fresh-clone CI.
+- **Secrets and firmware custody:** Keep FPK and other key material in
+  approved encrypted storage. Keep firmware and box dumps outside the public
+  repository under Plan §3.3. gitleaks runs in CI.
 - **Scope:** self-owned hardware and self-generated signals only.
 
 ---
