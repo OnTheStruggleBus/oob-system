@@ -285,7 +285,7 @@ architecture — period-faithful *and* proven. Top-level sections:
 - **Object library:** .obj/.dat registry with the platform compatibility
   table (F0 census output: Platform/Family/Model → object); donor
   provenance (which box, dumped when, by which D0 route); storage
-  pointers into the git-crypt archive.
+  pointers into private firmware storage outside the public repository (Plan §3.3).
 - **Carousel builder:** object set → carousel config (segmentation,
   repetition rates) → start/stop; live DLS segment statistics.
 - **Campaigns:** target selector (platform / site / explicit unit list),
@@ -299,6 +299,11 @@ architecture — period-faithful *and* proven. Top-level sections:
 *The guide stack is **VueGuide+** (crate `oob-guide`): the listings
 synthesizer, the guide feed, and — if the R12 fallback is ever reached —
 the substitute grid. This section is its control room.*
+
+What the operator authors here, and the rule that the box decides how the
+guide renders, are set out in the
+[VueGuide+ specification](VueGuide+%20Specification%20—%20Guide%20Authoring%20and%20Management.md)
+(proposed).
 
 - **Residency census view:** d 10 modules across the fleet, per platform
   (r4 F4-5 language: which platforms have which guide build).
