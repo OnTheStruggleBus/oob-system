@@ -28,7 +28,8 @@ For feature and rollup PRs, use Refs #N for each canonical issue. -->
 - Shared files, interfaces and dependencies: <!-- or none -->
 - Rollup records: <!-- dev snapshot SHA; included issues, feature PRs,
      accepted heads, merge SHAs and PO acceptance links; integration evidence.
-     For a sync PR, record the source main SHA and any conflict resolutions.
+     For a sync PR, verify the source main SHA and ancestry, record any conflict
+     resolutions, and compare the result with main per AGENTS.md §6.
      Otherwise n/a. -->
 
 ## Findings & open items touched

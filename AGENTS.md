@@ -302,6 +302,14 @@ required. A rollup gets the required reviews.
   before the next rollup. Follow the current-review rule for both PR
   bases. Use `Refs #N` on rollups too. Issue closure and card movement
   are separate from merges.
+- **Review the sync.** A `main` → `dev` sync PR names the source
+  `main` SHA. Verify that SHA is on upstream `main` and is an
+  ancestor of the proposed sync head. For this sync only, commits
+  already on that source `main` SHA are outside the per-commit
+  attribution and reviewer-independence checks. Review any new
+  commits and conflict resolutions, and run the required checks
+  on the resulting tree. For the initial sync, verify the tree
+  exactly matches the named `main` revision.
 - **Cutover.** This workflow starts after Marshal merges this policy
   into `main`, synchronizes the existing `dev` by PR, configures the
   protections in rule 6, and verifies required CI on a draft PR targeting
