@@ -154,7 +154,7 @@ Open a PR with base `OnTheStruggleBus/oob-system:dev` and your topic branch as t
 - **Disputed findings**: finding ID plus reason, or `none`.
 - **Merge readiness**: the merge checklist.
 
-**Cutover.** Start targeting `dev` after the workflow and CI setup lands on `main`, Marshal sets up branch protection, the reviewed `main` → `dev` synchronization lands, and the required checks report on `dev`. PRs already open against `main` at cutover keep their target. After cutover, direct-to-`main` maintenance PRs are for work Marshal explicitly designates. Docs-only typo fixes follow the light review path in AGENTS.md §6.
+**Cutover.** Start targeting `dev` after the workflow and CI setup lands on `main`, Marshal sets up branch protection, the reviewed `main` → `dev` synchronization lands, and the required checks report on `dev`. PRs already open against `main` at cutover keep their target. Every unmerged feature PR needs a record of Marshal's authorization before merge, including PRs that keep targeting `main`. After cutover, direct-to-`main` maintenance PRs are for work Marshal explicitly designates. Docs-only typo fixes follow the light review path in AGENTS.md §6.
 
 ## 7. Reviews
 

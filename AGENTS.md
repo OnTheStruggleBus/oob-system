@@ -294,8 +294,7 @@ required. A rollup gets the required reviews.
 
 - **`dev` integrates feature work.** Start each claimed issue on its
   own branch from current upstream `dev` and open a feature PR to
-  `dev`. Link the canonical upstream issue with `Refs #N` and cite
-  the owner authorization for the feature scope in the PR. The PR
+  `dev`. Link the canonical upstream issue with `Refs #N`. The PR
   needs green required checks, the required reviews, and PO acceptance
   on the issue before Marshal merges. The card stays in `In review`
   with the merged feature PR linked until its rollup lands on `main`.
@@ -330,7 +329,9 @@ required. A rollup gets the required reviews.
 - **Cutover.** This workflow starts after Marshal merges this policy
   into `main`, synchronizes the existing `dev` by PR, configures the
   protections in rule 6, and verifies required CI on a draft PR targeting
-  `dev`. Existing PRs targeting `main` may finish there. Marshal may
+  `dev`. Existing PRs targeting `main` may finish there. Every unmerged
+  feature PR must cite Marshal's authorization for its scope before
+  merge, regardless of target or when it opened. Marshal may
   route maintenance directly to `main` by PR under the same review and
   acceptance rules. Until cutover, new work branches from and targets
   `main`.
