@@ -2,8 +2,8 @@
 #
 # Human approval rule (AGENTS.md §6): every declared feature merges only
 # when Marshal merges it, after the required reviews (AGENTS.md §6
-# rule 2) — his merge is the approval (GitHub can't record an author
-# approving their own PR). This file routes every pull request to the
+# rule 2). His merge into dev or main is the approval.
+# This file routes every pull request to the
 # owner for notification; CODEOWNERS review is deliberately not a
 # branch-protection requirement.
 

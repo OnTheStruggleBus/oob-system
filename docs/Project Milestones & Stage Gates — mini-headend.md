@@ -270,10 +270,12 @@ review**; **Done** stays gate-passed only (§1;
 `.github/agents/README.md`). #18, #23 and #59 are closed; the other
 merged issues are open.
 
-**Sequencing (a recommendation; Marshal picks each build).** Slice C and
-D builds currently run one at a time (Marshal's direction, 2026-11-24).
-The order below follows the dependencies in the oob-architect design notes
-on the issues:
+**Sequencing (a recommendation).** After the shared `dev` workflow is
+active, contributors can work on one Ready Slice C issue and one Ready
+Slice D issue in parallel when their scopes and dependencies are independent
+(AGENTS.md §14). This replaces the one-build-at-a-time scheduling for these
+slices. The order below still follows the dependencies in the oob-architect
+design notes on the issues:
 
 1. **#26** — the #25 note says #25 and #26 land back to back, with no
    adapter merging before #26. #26 also blocks #30's CI wiring.

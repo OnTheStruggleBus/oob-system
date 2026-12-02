@@ -18,6 +18,19 @@ this template.
 - Workstream / track / phase:
 - Board item link:
 
+## Branch and integration
+
+<!-- Feature work targets dev after cutover. Rollups target main.
+For feature and rollup PRs, use Refs #N for each canonical issue. -->
+
+- PR type: <!-- feature → dev / rollup → main / main → dev sync / direct → main -->
+- Source issue or authorized exception:
+- Shared files, interfaces and dependencies: <!-- or none -->
+- Rollup records: <!-- dev snapshot SHA; included issues, feature PRs,
+     accepted heads, merge SHAs and PO acceptance links; integration evidence.
+     For a sync PR, record the source main SHA and any conflict resolutions.
+     Otherwise n/a. -->
+
 ## Findings & open items touched
 
 <!-- e.g., "implements F4-6", "refs O13", "partially unblocks G1 entry (E1)".
@@ -55,14 +68,16 @@ Write "n/a — no box-visible claims" if none. -->
 ## Review routing (required before merge)
 
 <!-- AGENTS.md §6 rule 2: only oob-qa (bugs + fixes) and oob-architect
-     (drift) review and comment on PRs. Neither may review a PR containing
-     commits it authored. Name the authoring role and the issue. -->
+     (drift) review and comment on PRs. Reviewers and their human
+     operators must be independent of the changes under review.
+     For rollups, check authorship in the cumulative diff. -->
 
-- Authoring role (subagent): <!-- oob-dev-core / oob-dev-rf / oob-dev-console / oob-architect / … -->
-- Issue: <!-- #NN -->
+- Contributor GitHub login:
+- Authoring role (if using an agent): <!-- oob-dev-core / oob-dev-rf / oob-dev-console / oob-architect / … -->
+- Issue: <!-- Refs #NN -->
 - [ ] oob-qa — bug review at head SHA, no findings standing (or the architect's combined review, if oob-qa authored this PR)
 - [ ] oob-architect — drift review at head SHA, no findings standing (or QA's combined review, if oob-architect authored this PR)
-- Commits without an `Oob-Role:` trailer, excluding merge commits (`<sha> → <role or Marshal>`): <!-- "none" -->
+- Commits without an `Oob-Role:` trailer, excluding merge commits (`<sha> → <role or human login>`): <!-- "none" -->
 
 ## Disputed findings
 
@@ -77,10 +92,11 @@ none. -->
 
 ## Merge readiness
 
-- [ ] Required reviews (AGENTS.md §6 rule 2) **completed and current** (rule 3: each names the head SHA, or the pre-merge head when only main-only merges followed; no findings standing, or waived by Marshal)
-- Main-only merges since the last review (orchestrator, §6 rule 3): <!-- "none", or "<sha>… — diff against main unchanged" -->
-- [ ] oob-po acceptance recorded on the linked issue (AGENTS.md §14 step 8) — or n/a for Marshal's direct request with no issue (his merge is the acceptance, §12)
-- [ ] Ready for Marshal to merge — his merge is the human approval
+- [ ] Required reviews (AGENTS.md §6 rules 2–3) **completed and current** with no findings standing unless waived by Marshal
+- Base-only merges since the last review (orchestrator, §6 rule 3): <!-- "none", or target branch and merge SHAs with byte-identical PR diff confirmed -->
+- [ ] oob-po acceptance recorded on the linked issue(s) (AGENTS.md §14 step 8) or n/a for a sync or Marshal's direct request with no issue
+- [ ] Required hosted checks passed and the PR is up to date with its target branch
+- [ ] Ready for Marshal to merge
 - [ ] Definition of done (AGENTS.md §12) met
 
 <!-- Agents do not approve, merge, or self-review. Marshal merges. -->

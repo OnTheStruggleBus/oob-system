@@ -29,16 +29,18 @@ role file. A parallel Codex launcher set lives in
 `.codex/agents/<role>.toml` (all nine roles), each a thin launcher that
 mirrors the matching `.claude/agents/` file. The orchestrating session hands each step of the AGENTS.md §14
 workflow to its role: PO shapes issues, PM builds the board, architect
-designs before `Ready`, a dev subagent builds one issue per run, QA and
-the architect review, and PO accepts on the issue. Marshal grants the
-`project` scope once; after that, oob-pm creates and maintains the
-board. Only **oob-qa** (bugs and fixes) and
-**oob-architect** (drift) comment on PRs.
+designs before `Ready`, scrum confirms the claim, a dev subagent
+builds one issue per run, QA and the architect review, and PO accepts
+on the issue. Only **oob-qa** (bugs and fixes) and **oob-architect**
+(drift) comment on PRs.
 
 ## The Oob project board
 
-All work flows through the GitHub Projects board **"Oob"** (create it
-under the owner's account, linked to this repo). Board setup:
+Development work flows through [Oob-CHE](https://github.com/users/OnTheStruggleBus/projects/3),
+the private upstream GitHub Projects board. Track each feature on one
+canonical issue card and link its feature and rollup PRs on that issue.
+If you cannot see the project, ask scrum to confirm **Ready** on the
+public upstream issue before claiming it.
 
 **Custom fields**
 
@@ -46,7 +48,7 @@ under the owner's account, linked to this repo). Board setup:
 | --- | --- | --- |
 | Gate | single select | `G0.5`, `G1`, `G2`, `G3`, `G4`, `G5`, `G6`, `post-G6` |
 | Workstream | single select | `W1`–`W8`, `E1`–`E4`, `C0`–`C5`, `R0`–`R5`, `ops` |
-| Type | single select | `experiment`, `feature`, `docs`, `finding`, `research`, `chore` |
+| Item type | single select | `experiment`, `feature`, `docs`, `finding`, `research`, `chore` |
 | Evidence | single select | `n/a`, `needed`, `captured`, `verified` |
 
 **Columns**
@@ -54,16 +56,40 @@ under the owner's account, linked to this repo). Board setup:
 1. **Backlog** — refined, acceptance criteria present (PO's bar).
 2. **Blocked (entry criteria)** — first-class state; the blocker is named
    in the issue (e.g., "needs D0 verified restore", "needs O7").
-3. **Ready** — gate entry criteria met; devs pull only from here.
-4. **In progress** — small WIP; one active slice per workstream. For
-   ADR-002's Slices C and D, Marshal ruled (orchestrator session,
-   2026-11-23, "One per ADR-002 slice (Recommended)"): "One Slice C (oob-mux/oob-msg)
-   issue and one Slice D (oob-dac) issue may run in parallel; issues
-   touching the same crate still run one at a time."
-5. **In review** — PR + evidence pack assembled; oob-qa bug review and
-   oob-architect drift review at the head SHA.
-6. **Gate review** — queued for Marshal's PASS / PASS-WITH-DELTAS / HOLD.
+3. **Ready** — gate entry criteria and applicable design sign-off met.
+   Contributors request claims here.
+4. **In progress** — scrum confirmed the issue claim and the contributor
+   is building or addressing findings.
+5. **In review** — feature PR and evidence are ready for review. After
+   Marshal merges the feature PR, scrum links its merged PR and SHA on
+   the issue and keeps the card here until the rollup reaches `main`.
+6. **Gate review** — the work is on `main` and queued for Marshal's
+   PASS / PASS-WITH-DELTAS / HOLD. Pending dispositions can start here.
 7. **Done** — gate-passed only. Only Marshal moves cards here.
+
+### Claim and handoff
+
+1. Request a claim on an unassigned **Ready** issue. Give your GitHub
+   login, role if using an agent, expected files or crates, shared
+   interfaces or bench needs, and dependency issues. This is also the
+   claim path for contributors without Projects write access.
+2. Scrum checks eligibility and overlap, confirms a single named human
+   owner on the issue, and moves the card to **In progress**. A
+   contributor starts after that confirmation. If two claims overlap,
+   scrum sequences them or asks the PO and architect to split the work
+   before confirming both.
+3. Keep one active issue per workstream. Independent workstreams may
+   run in parallel. Within ADR-002's exception, one Slice C issue
+   (oob-mux/oob-msg) and one Slice D issue (oob-dac) may run in
+   parallel. Work that touches the same crate, overlaps changes to
+   shared files or interfaces, or needs the same bench runs in
+   sequence. Each concurrent issue has its own branch and checkout.
+   Open feature reviews count against WIP until integration on `dev`;
+   integrated items awaiting rollup remain visible in **In review**.
+4. Keep branch, PR, evidence and blocker updates on the issue so scrum
+   can mirror them on the board. If the scope changes or you need to
+   hand off the issue, record the current branch, progress and next
+   step there so scrum can confirm the new claim or release the card.
 
 **Labels (repo)**
 
@@ -87,14 +113,36 @@ under the owner's account, linked to this repo). Board setup:
    highest affected milestone the same day.
 5. Stretch columns (`post-G6`) hold Interconnect/S3 items with no
    schedule weight; they never enter `Ready` early.
-6. **Every declared feature merges only by pull request, merged by
-   Marshal after the required reviews (AGENTS.md §6 rule 2) are
-   completed and current (§6 rule 3) and oob-po has accepted on the
-   issue (for a PR with no issue — Marshal's direct request — his merge
-   is the acceptance)** —
-   Marshal's merge is the human approval (AGENTS.md §6; template at
-   `.github/pull_request_template.md`). Cards sit in **In review** until
-   the reviews are clean, PO has accepted, and Marshal merges; a PO
-   reject sends the card back to **In progress**. After the merge,
-   oob-scrum moves the card to **Gate review**. No agent moves a card to
-   **Done**.
+6. Marshal merges each feature PR to `dev` after required CI, current
+   role reviews and PO acceptance on the issue. A PO rejection returns
+   the card to **In progress**. Scrum moves it to **Gate review** after
+   Marshal merges its rollup to `main`, or its direct-to-`main` PR
+   under the cutover or maintenance rules. See
+   [AGENTS.md §6](../../AGENTS.md#6-reviews-findings-pull-requests-and-commit-conventions)
+   for rollup review and acceptance rules.
+7. Use `Refs #N` on feature and rollup PRs to keep issue closure
+   separate from integration. Keep merges and issue closures from
+   triggering board status changes. Marshal sets **Done** after the
+   issue's gate passes.
+
+### Maintainer rollout
+
+1. Merge the workflow policy into `main`. Compare the existing `dev`
+   against `main` before opening the initial sync PR. Keep the two
+   historical `dev` commits and synchronize using a merge commit.
+   For the old Dependabot add/add conflict, retain the current
+   `main` version and confirm the sync PR's tree matches `main`.
+2. Verify hosted CI on a draft PR from a fork targeting `dev`. Apply
+   the AGENTS.md §6 required CI baseline to `dev` once all checks report.
+   Require up-to-date PRs and Marshal-only merges. Block force pushes
+   and branch deletion. Keep merge commits enabled for sync and rollup
+   PRs. Marshal configures protection and approves fork CI where
+   GitHub requires it.
+3. Grant named contributors read access to the private project.
+   If changing project visibility, review the existing board contents
+   before making it public. Keep public upstream issues as the fallback
+   for contributors without board access. Disable project automations
+   that move closed issues or merged PRs to **Done** if enabled.
+   Disable any PR auto-add that duplicates canonical issue cards.
+   Open feature claims on `dev` once
+   [the cutover steps](../../AGENTS.md#branches-and-rollups) are complete.

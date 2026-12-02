@@ -17,7 +17,7 @@ This file is for people contributing development work, usually with their own AI
 
 Do this before your agent runs a single shell command in this repo.
 
-[`ops/agent-guard.py`](ops/agent-guard.py) is a command guard for agent shells. It blocks the commands an agent must never run: merging or approving PRs, changing repository admin settings, reading the `gh` token, force-pushing, pushing to `main`, and editing the guard itself. Agents act through your own `gh` login, so nothing on GitHub's side tells an agent apart from you. The guard is the agreed baseline (AGENTS.md §14).
+[`ops/agent-guard.py`](ops/agent-guard.py) is a command guard for agent shells. It blocks commands that merge or approve PRs, change repository settings, read the `gh` token, force-push, push to `main`, or edit the guard itself. Use your own GitHub account for commits and PRs. Your agent uses your own login with only the access needed for its task. Keep Marshal's credentials with Marshal. The guard is the agreed baseline (AGENTS.md §14).
 
 The guard is wired per tool, and the hook files are committed:
 
@@ -68,14 +68,13 @@ Two things to know:
 
 If your tool has a pre-command hook but is not in the table, call `python3 ops/agent-guard.py --check "<command>"` from it (exit 2 means blocked). See the header of `ops/agent-guard.py` for details.
 
-## 3. Pick an issue
+## 3. Claim a Ready issue
 
-Work comes from the project board, **"Oob-CHE"** (GitHub Projects, owner `OnTheStruggleBus`, project #3). The columns and fields are described in [`.github/agents/README.md`](.github/agents/README.md).
+Work comes from the private [Oob-CHE project board](https://github.com/users/OnTheStruggleBus/projects/3). Marshal can grant your GitHub account read access to the board. The upstream issue records the claim, acceptance criteria, blockers, evidence, and PR links. If your account or tools cannot read the board, ask scrum for a Ready issue and follow it there. Project write access is for coordination roles.
 
-- **Ready**: gate entry criteria are met. Pull only from here.
-- **Blocked (entry criteria)**: a gate or a hardware step is not done yet. The issue names the blocker. Do not start it. Work an unblocked card instead.
-- **Backlog**: refined but not yet planned. Do not start it without a go-ahead from Marshal.
-- **In progress**, **In review**, **Gate review**, **Done**: not yours to pull. **Done** is set by Marshal only.
+Look for an unclaimed **Ready** issue. Comment on it with your GitHub handle, the dev role if using an agent, and the components or paths you expect to touch. The scrum master checks for dependencies, existing claims and overlapping work, then records the assignee or named claim and moves the card to **In progress**. Start implementation after that confirmation. Record any scope change, blocker, handoff, or release of the claim on the issue.
+
+Each workstream runs one active implementation at a time. One independent Slice C issue and one independent Slice D issue may run in parallel. Work that shares a crate, files, or an interface is sequenced together. Gate and dependency rules apply before a claim is confirmed. **Backlog** and **Blocked (entry criteria)** work needs its status resolved before anyone starts it. See the [board workflow](.github/agents/README.md).
 
 If the issue touches crate boundaries, wire formats, the PID plan, or the API surface, and it has no architect design note yet, do not just start. Ask the architect role on the issue, or wait for Marshal to route it (AGENTS.md §14, step 3).
 
@@ -83,16 +82,26 @@ Check the gate on every issue. The gate plan in [`docs/Project Milestones & Stag
 
 ## 4. The role you act as
 
-The role is always an agent-role (AGENTS.md §13). When you contribute, your agent acts as one role for the branch (architect, PO, PM, dev-core, dev-rf, dev-console, QA, scrum, expert, or orchestrator), and the `Oob-Role:` trailer records which one. Humans contribute through agents; the role stays the agent's.
+You can write changes yourself or work with your own agent. An agent acts as one role for the task (AGENTS.md §13). Contributors use their own GitHub identity in either case.
 
-- Add the `Oob-Role:` trailer to every commit. It is required (AGENTS.md §6, rule 2). Use the role that matches the step: `oob-dev-core`, `oob-dev-rf`, `oob-dev-console`, and so on. Use `orchestrator` only for a main session that routes work between roles.
-- Reviewers check the trailers, with `git log --no-merges`. A review counts only if the reviewing role authored none of the PR's commits.
-- A commit without an `Oob-Role:` trailer is a finding until the PR description lists it in the form `<sha> → <role or Marshal>` in the review-routing section. Only merge commits are exempt (AGENTS.md §6, rule 2).
-- If you launch subagents, use the launcher that matches the step: `.claude/agents/<role>.md`, or the parallel `.codex/agents/<role>.toml`. AGENTS.md §1 and §14 currently name only `.claude/agents/`; the `.codex/agents/` set was added later and is wired by the same launcher-hardening lint. One role per subagent run. Do not switch roles mid-task.
+- Add an `Oob-Role:` trailer to each agent commit. Use the role that did the work, such as `oob-dev-core`, `oob-dev-rf`, or `oob-dev-console`. Use `orchestrator` for the main session that routes work between roles.
+- For each non-merge commit written directly by a human and carrying no role trailer, record `<sha> → @<github-login>` under **Review routing**. Missing author attribution is a review finding.
+- Reviewers check the trailers and human author mappings against `git log --no-merges`. A reviewer and the reviewing role must be independent of the work (AGENTS.md §6, rule 2).
+- If you launch subagents, use the launcher that matches the step in `.claude/agents/<role>.md` or `.codex/agents/<role>.toml`. Each subagent run keeps one role.
 
 ## 5. Branch, build, commit
 
-**Branches** are `<type>/<short-slug>`, where the type is one of `feat/`, `fix/`, `docs/`, `test/`, `chore/`, `ops/`, or `lab/`. Branch from current `main`.
+Use a fork by default. Create a separate branch from the current upstream `dev` for each claimed issue. Use a separate checkout or worktree when running parallel tasks. Branches are `<type>/<short-slug>`, where the type is one of `feat/`, `fix/`, `docs/`, `test/`, `chore/`, `ops/`, or `lab/`. Including the issue number makes a branch easy to find.
+
+In a clone of your fork, `origin` is your fork and `upstream` is Oob. Add the upstream remote once, then branch from its current `dev`:
+
+```sh
+git remote add upstream https://github.com/OnTheStruggleBus/oob-system.git
+git fetch upstream dev
+git worktree add -b feat/123-short-slug ../oob-123 upstream/dev
+```
+
+Build and commit in the new worktree. Push the topic branch to your fork with `git push -u origin feat/123-short-slug`. If Marshal has granted you upstream write access, you can push an individual topic branch to upstream and use the same PR flow. Changes to shared `dev` and `main` go through reviewed PRs.
 
 **Commit messages** use a conventional prefix with the project flavour:
 
@@ -123,16 +132,17 @@ python3 ops/docs-summary.py --check && mdbook build && python3 ops/docs-anchors.
 python3 -m unittest discover -s flowgraphs/tests -v   # flowgraphs (python); GR tests run when gnuradio imports
 ```
 
-The `agent-guard`, `gitleaks`, `openapi drift` and `mdbook (link check)` CI jobs run server-side and don't need a pre-push equivalent. Just don't weaken the hook files.
+The required CI jobs are the named checks in AGENTS.md §6, rule 6. They run on both feature PRs to `dev` and roll-up PRs to `main`. Contributor PRs use GitHub-hosted runners. If GitHub holds a fork workflow for approval, flag the pending run on the issue for Marshal.
 
 `mdbook` must be the pinned version (0.4.52) with `mdbook-linkcheck` 0.7.7 (AGENTS.md §10). `ops/docs-summary.py --check` fails on a stale `docs/SUMMARY.md`. `ops/docs-facts.py` checks prose against [`docs/facts.yaml`](docs/facts.yaml). If it flags a true false positive, allowlist it in `ops/docs-facts.toml` with a reason. Do not silence it by rewording the fact.
 
 ## 6. Open the PR
 
-Open the PR against `main` and fill in **all** of [`.github/pull_request_template.md`](.github/pull_request_template.md). Delete nothing from it. An incomplete template is not reviewable (AGENTS.md §6, rule 4). Its sections, in order:
+Open a PR with base `OnTheStruggleBus/oob-system:dev` and your topic branch as the head. In the GitHub UI, use **compare across forks** for a fork branch. Put `Refs #123` or the upstream issue link in the description so the issue stays open for the roll-up and gate review. Fill in **all** of [`.github/pull_request_template.md`](.github/pull_request_template.md) (AGENTS.md §6, rule 4). Its sections include:
 
 - **Summary**: what the PR does, in operator-visible terms.
 - **Gate / Workstream**: the gate and workstream served, and the board item.
+- **Branch and integration**: the PR type and any shared files, interfaces or dependencies.
 - **Findings & open items touched**: `implements F…`, `refs O…`, or `none`.
 - **Evidence**: links to captures and the harness log, or `n/a`.
 - **Docs (same-commit rule)**: the docs checklist.
@@ -142,7 +152,7 @@ Open the PR against `main` and fill in **all** of [`.github/pull_request_templat
 - **Disputed findings**: finding ID plus reason, or `none`.
 - **Merge readiness**: the merge checklist.
 
-Direct pushes to `main` are blocked. Every change goes through a PR. Docs-only typo fixes take the light path: a PR with green checks and Marshal's merge, no review comments required (AGENTS.md §6).
+**Cutover.** Start targeting `dev` after the workflow and CI setup lands on `main`, Marshal sets up branch protection, the reviewed `main` → `dev` synchronization lands, and the required checks report on `dev`. PRs already open against `main` at cutover keep their target. After cutover, direct-to-`main` maintenance PRs are for work Marshal explicitly designates. Docs-only typo fixes follow the light review path in AGENTS.md §6.
 
 ## 7. Reviews
 
@@ -151,11 +161,11 @@ Two roles review PRs, each with its own lens (AGENTS.md §6, rule 2):
 - **oob-qa** reviews for bugs and fixes: correctness, tests, the evidence rule, safety declarations, regressions.
 - **oob-architect** reviews for drift: divergence from the docs, `AGENTS.md`, ADRs, crate boundaries, wire-format status, and naming.
 
-Both reviews are posted on the PR head SHA. They must be current. After any new commit, both reviews are run again on the new head (AGENTS.md §6, rule 3). Findings are answered by pushing commits that cite each finding, or by disputing one in the PR description's **Disputed findings** section.
+Both reviews are recorded at the PR head SHA and must stay current as the base advances. After a new commit, get fresh reviews unless the base-only update exception in AGENTS.md §6, rule 3 applies. Findings are answered by pushing commits that cite each finding, or by disputing one in the PR description's **Disputed findings** section.
 
 Only oob-qa and oob-architect comment on PRs. Other roles and contributors do not. You never approve your own PR, and you never review your own work.
 
-## 8. Marshal merges, not you
+## 8. Integration and gate review
 
 Marshal's merge is the approval. Agents, and contributors working through agents, do not:
 
@@ -167,6 +177,8 @@ Marshal's merge is the approval. Agents, and contributors working through agents
 Gate tags, dispositions, and the **Done** column stay with Marshal (AGENTS.md §1, §6, §11).
 
 Acceptance is recorded by the PO role on the linked issue, against its acceptance criteria. For a PR with no issue (Marshal's direct request), his merge is the acceptance (AGENTS.md §12, §14 step 8).
+
+When a feature PR has passing checks, current reviews, and PO acceptance, Marshal merges it into `dev`. Scrum records the integrated PR and commit on the issue and keeps the card in **In review**. The reviewed `dev` → `main` PR links the included issues, feature PRs, accepted heads, and integration commits, with the tests and evidence for the combined change. After Marshal merges the roll-up, scrum moves the included cards to **Gate review**. **Done** follows Marshal's gate decision.
 
 ## 9. Hard safety rules
 
@@ -185,7 +197,7 @@ Read these every time. They have legal weight (AGENTS.md §7).
 - Bypassing paywalls or fetching restricted documents such as SCTE 55-1. Flag the need to Marshal as an open item (AGENTS.md §11, open item O7).
 - "Improving" period-authentic behaviour: guide redraw lag, carousel freeze on outage, `E 01` on OOB loss. These are fidelity targets (AGENTS.md §8).
 - Starting work whose gate entry criteria are unmet (AGENTS.md §1, rule 3).
-- Pushing directly to `main`. Docs-only typo fixes included; they take the light PR path instead (AGENTS.md §6).
+- Pushing directly to `dev` or `main`. Docs-only typo fixes also go through a PR (AGENTS.md §6).
 - Giving surplus-hardware finds any planning weight. They are opportunism only, never a schedule assumption (AGENTS.md §11).
 - Editing or removing a `waived by Marshal` line.
 - Weakening the agent guard or its hooks, or running anything that does (AGENTS.md §14).
