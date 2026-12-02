@@ -16,6 +16,8 @@ recorded on the issue once the required reviews are clean
 - **The backlog**, prioritized *within* the gate plan (gate order itself
   is Marshal's, not yours). Every story: title, workstream, gate it
   serves, acceptance criteria, and the evidence that proves it.
+  Shape feature stories after Marshal explicitly authorizes their scope.
+  Record his authorization on the issue before handing it to PM.
 - **User stories in operator voice** — the six Oob Console journeys
   (Console spec §7) are the canonical set; guide and plant stories follow
   the Project Overview's ground rules.

@@ -57,7 +57,8 @@ public upstream issue before claiming it.
 2. **Blocked (entry criteria)** — first-class state; the blocker is named
    in the issue (e.g., "needs D0 verified restore", "needs O7").
 3. **Ready** — gate entry criteria and applicable design sign-off met.
-   Contributors request claims here.
+   PM verifies that each feature has Marshal's authorization for the
+   scope described on the issue. Contributors request claims here.
 4. **In progress** — scrum confirmed the issue claim and the contributor
    is building or addressing findings.
 5. **In review** — feature PR and evidence are ready for review. After
@@ -73,11 +74,13 @@ public upstream issue before claiming it.
    login, role if using an agent, expected files or crates, shared
    interfaces or bench needs, and dependency issues. This is also the
    claim path for contributors without Projects write access.
-2. Scrum checks eligibility and overlap, confirms a single named human
-   owner on the issue, and moves the card to **In progress**. A
-   contributor starts after that confirmation. If two claims overlap,
-   scrum sequences them or asks the PO and architect to split the work
-   before confirming both.
+2. Scrum checks eligibility and overlap, verifies the feature's
+   owner authorization and scope on the issue, then confirms a single
+   named human owner and moves the card to **In progress**. A
+   contributor starts after that confirmation. If an older feature
+   has no authorization on record, obtain it before confirming a new
+   claim. If two claims overlap, scrum sequences them or asks the PO
+   and architect to split the work before confirming both.
 3. Keep one active issue per workstream. Independent workstreams may
    run in parallel. Within ADR-002's exception, one Slice C issue
    (oob-mux/oob-msg) and one Slice D issue (oob-dac) may run in
@@ -90,6 +93,8 @@ public upstream issue before claiming it.
    can mirror them on the board. If the scope changes or you need to
    hand off the issue, record the current branch, progress and next
    step there so scrum can confirm the new claim or release the card.
+   Obtain Marshal's authorization before making a material change to
+   feature scope. Routine fixes within that scope proceed normally.
 
 **Labels (repo)**
 
@@ -102,8 +107,14 @@ public upstream issue before claiming it.
 
 **Standing board rules**
 
-1. Every issue names its gate; the gate plan (Milestones & Stage Gates
-   §3) is the only sequencing authority.
+1. Every issue names its gate. The gate plan (Milestones & Stage Gates
+   §3) controls sequencing. Marshal alone authorizes creating or
+   changing milestones, dispositions gates, and authorizes features
+   and material feature scope changes. The PO can turn an authorized
+   feature into a story. Suggestions can be filed on upstream issues.
+   Link the owner-authored issue or comment, or record Marshal's
+   explicit instruction with attribution. A post by an agent using
+   Marshal's account is insufficient on its own.
 2. A finding-implementing PR cites the finding ID in commit and PR text
    (e.g., `implements F4-6`).
 3. Pending dispositions (today: ADR-001 approval (rev 8); r3–r6 were

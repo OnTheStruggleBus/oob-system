@@ -25,6 +25,10 @@ For feature and rollup PRs, use Refs #N for each canonical issue. -->
 
 - PR type: <!-- feature → dev / rollup → main / main → dev sync / direct → main -->
 - Source issue or authorized exception:
+- Feature scope authorization: <!-- link Marshal's issue, comment, or
+     explicitly attributed instruction, including material scope changes.
+     A rollup may link the authorization through each feature PR.
+     Write n/a for routine bug fixes, chores, or syncs outside feature scope. -->
 - Shared files, interfaces and dependencies: <!-- or none -->
 - Rollup records: <!-- dev snapshot SHA; included issues, feature PRs,
      accepted heads, merge SHAs and PO acceptance links; integration evidence.

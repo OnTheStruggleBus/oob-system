@@ -22,9 +22,10 @@ is flow, not ceremony for its own sake.
   - Retro notes after each gate into `docs/runbook/` — lessons learned
     are a deliverable of the process.
 - **Board flow** (conventions in `.github/agents/README.md`): confirm one
-  human claimant and a scoped change for each Ready issue, enforce the
-  parallel work limits in AGENTS.md §14, and record entry-criteria blockers
-  with an owner.
+  human claimant and a scoped change for each Ready issue. Verify the
+  owner's authorization for the feature scope before confirming its claim.
+  Enforce the parallel work limits in AGENTS.md §14, and record
+  entry-criteria blockers with an owner.
 - **Blocker clearing**: entry-criteria gaps routed to the right owner
   (buy list → Marshal/PM; research → expert; evidence → QA; API → core
   dev). The current standing blockers you track: O7 spec acquisition, D0

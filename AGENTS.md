@@ -48,6 +48,18 @@ radio-role assignment is superseded by this later owner direction.
 
 ## 1. Stage gates are the process (non-negotiable)
 
+**Milestone and feature authority.** Only Marshal, the repo and project
+owner, authorizes milestones and features. He sets and changes milestone
+scope and gate criteria, dispositions gates, and authorizes feature
+scope and material changes to it. Anyone may suggest work on an upstream
+issue. The PO shapes a feature only after Marshal explicitly authorizes
+its scope. Cite an owner-authored issue or comment, or record his explicit
+instruction with attribution. An agent post made through Marshal's
+GitHub account does not by itself establish authorization. Contributors
+may build any confirmed `Ready` feature. Routine fixes within authorized
+scope and separate bug or chore work follow the existing workflow. Apply
+the authorization rule to the proposed scope regardless of its board label.
+
 From `Project Milestones & Stage Gates` §1 — all nine rules bind agent work:
 
 1. **Every milestone ends at a gate** — an evidence pack plus a review.
@@ -282,7 +294,8 @@ required. A rollup gets the required reviews.
 
 - **`dev` integrates feature work.** Start each claimed issue on its
   own branch from current upstream `dev` and open a feature PR to
-  `dev`. Link the canonical upstream issue with `Refs #N`. The PR
+  `dev`. Link the canonical upstream issue with `Refs #N` and cite
+  the owner authorization for the feature scope in the PR. The PR
   needs green required checks, the required reviews, and PO acceptance
   on the issue before Marshal merges. The card stays in `In review`
   with the merged feature PR linked until its rollup lands on `main`.
@@ -293,10 +306,11 @@ required. A rollup gets the required reviews.
   accepted head is an ancestor of its feature merge and that each
   feature merge is an ancestor of the rollup snapshot. Run the required
   checks and independent reviews on the cumulative diff. Feature acceptances
-  carry forward for their accepted scope. Route material scope changes
-  back to the PO before merge. Keep work added to `dev` after the cut
-  for a later rollup. Scrum moves the included issue cards to
-  `Gate review` after Marshal merges the rollup.
+  carry forward for their accepted scope. Route material feature scope
+  changes to Marshal for authorization and then to the PO before
+  merge. Keep work added to `dev` after the cut for a later rollup.
+  Scrum moves the included issue cards to `Gate review` after Marshal
+  merges the rollup.
 - **Preserve ancestry.** Marshal uses merge commits for feature PRs
   into `dev`, rollups, and `main` → `dev` sync PRs. This keeps the
   accepted feature heads and their role trailers in the rollup history.
@@ -570,8 +584,8 @@ not do a role's work itself when a role exists for it.
 
 | Step | Role (subagent) | Builds |
 | --- | --- | --- |
-| 1. Shape | **oob-po** | Issues from the docs and Marshal's intent: one outcome each, acceptance criteria, gate, workstream, findings/open items cited |
-| 2. Plan | **oob-pm** | Board placement, fields, sequencing against gate entry criteria, dependency links, `Blocked (entry criteria)` with the blocker named |
+| 1. Shape | **oob-po** | Shapes feature issues after Marshal authorizes their scope (§1). Issues name one outcome, acceptance criteria, gate, workstream, findings and open items |
+| 2. Plan | **oob-pm** | Verifies feature authorization and scope before `Ready`. Sets board fields, sequences work against gate entry criteria, links dependencies, and names blockers |
 | 3. Design | **oob-architect** | Before an issue enters `Ready`: an ADR (new decision) or a design note on the issue (interfaces, crate placement, data ownership). Issues that touch boundaries, wire formats, the PID plan, or the API surface need this sign-off. The architect consults the dev role that will build it; dev roles are consulted on ADRs, not reviewers |
 | 4. Research | **oob-expert** | Cited research notes on request from any step; never code |
 | 5. Build | **oob-dev-core** / **oob-dev-rf** / **oob-dev-console** | Builds one `Ready` issue after scrum confirms the claim, using a separate branch and worktree for parallel work. Lands code + tests + docs in the same commits and opens the feature PR with the full template (§6) |
@@ -587,11 +601,13 @@ Rules for running roles as subagents:
   a handoff is a new subagent call for the next role.
 - **Dev work with agents is one issue per subagent run.** Human
   contributors may also work directly. Each contributor uses the same
-  Ready, claim, evidence, and review rules. Scrum confirms one named
-  human owner per issue before work starts. Independent `Ready` issues
-  may run in parallel, each with its own branch and checkout. Scrum
-  enforces workstream limits and sequences overlapping changes (see
-  the [board rules](.github/agents/README.md)).
+  Ready, claim, evidence, and review rules. Scrum verifies feature
+  authorization and scope before confirming a named human owner.
+  For existing feature cards without authorization recorded, confirm
+  it before a new claim and leave historical work records intact.
+  Independent `Ready` issues may run in parallel, each with its own
+  branch and checkout. Scrum enforces workstream limits and sequences
+  overlapping changes (see the [board rules](.github/agents/README.md)).
 - **Every subagent returns** what it changed (issues, branches, PRs,
   commits by SHA), what it could not do, and the next role's handoff.
 - **Board access.** PM and scrum update the upstream Projects board
