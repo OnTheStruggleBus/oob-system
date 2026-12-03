@@ -1,0 +1,544 @@
+options:
+  parameters:
+    author: Oob (oob-dev-rf)
+    catch_exceptions: 'True'
+    category: '[GRC Hier Blocks]'
+    cmake_opt: ''
+    comment: ''
+    copyright: ''
+    description: 'OOB TX: seam pull source (clock master) -> 55-1 coding slot -> QPSK 1.024 Msym/s -> RRC -> sink. Issue #36, r6 F6-2.'
+    gen_cmake: 'On'
+    gen_linking: dynamic
+    generate_options: no_gui
+    hier_block_src_path: '.:'
+    id: qpsk_oob_tx
+    max_nouts: '0'
+    output_language: python
+    placement: '(0,0)'
+    qt_qss_theme: ''
+    realtime_scheduling: ''
+    run: 'True'
+    run_command: '{python} -u {filename}'
+    run_options: run
+    sizing_mode: fixed
+    thread_safe_setters: ''
+    title: 'OOB TX - seam pull, QPSK 1.024 Msym/s'
+    window_size: '(1000,1000)'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [8, 8]
+    rotation: 0
+    state: enabled
+
+blocks:
+- name: symbol_rate
+  id: variable
+  parameters:
+    comment: 'Documented: 1.024 Msym/s QPSK (SCTE 55-1, ADR-001).'
+    value: '1.024e6'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [8, 100]
+    rotation: 0
+    state: enabled
+- name: sps
+  id: variable
+  parameters:
+    comment: ''
+    value: '4'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [8, 170]
+    rotation: 0
+    state: enabled
+- name: samp_rate
+  id: variable
+  parameters:
+    comment: ''
+    value: 'symbol_rate * sps'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [8, 240]
+    rotation: 0
+    state: enabled
+- name: rrc_alpha
+  id: variable
+  parameters:
+    comment: 'Hypothesized: fits the documented 1.5 MHz bandwidth; 55-1 value pending O7.'
+    value: '0.5'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [160, 100]
+    rotation: 0
+    state: enabled
+- name: rrc_span
+  id: variable
+  parameters:
+    comment: RRC span in symbols
+    value: '11'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [160, 170]
+    rotation: 0
+    state: enabled
+- name: rrc_taps
+  id: variable
+  parameters:
+    comment: ''
+    value: 'firdes.root_raised_cosine(sps, samp_rate, symbol_rate, rrc_alpha, rrc_span * sps + 1)'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [160, 240]
+    rotation: 0
+    state: enabled
+- name: qpsk_points
+  id: variable
+  parameters:
+    comment: 'Hypothesized Gray QPSK, unit energy; dibit MSB first. Differential coding (if any) pending O7.'
+    value: '[complex(1, 1) / math.sqrt(2), complex(-1, 1) / math.sqrt(2), complex(1, -1) / math.sqrt(2), complex(-1, -1) / math.sqrt(2)]'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [312, 100]
+    rotation: 0
+    state: enabled
+- name: stream_rate_bps
+  id: variable
+  parameters:
+    comment: 'Packet bits per second after the coding slot''s overhead'
+    value: 'symbol_rate * 2 * 188 / coded_packet_bytes'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [312, 170]
+    rotation: 0
+    state: enabled
+- name: packet_rate
+  id: variable
+  parameters:
+    comment: Packets/s; a parameter until O7 (F6-2)
+    value: 'symbol_rate * 2 / (8 * coded_packet_bytes)'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [312, 240]
+    rotation: 0
+    state: enabled
+- name: socket_path
+  id: parameter
+  parameters:
+    alias: ''
+    comment: Layer 1 install setting (ADR-003)
+    hide: none
+    label: Seam socket
+    short_id: ''
+    type: str
+    value: /run/oob/seam.sock
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [480, 100]
+    rotation: 0
+    state: enabled
+- name: n
+  id: parameter
+  parameters:
+    alias: ''
+    comment: ''
+    hide: none
+    label: Packets per request
+    short_id: ''
+    type: intx
+    value: '16'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [480, 180]
+    rotation: 0
+    state: enabled
+- name: reply_timeout_ms
+  id: parameter
+  parameters:
+    alias: ''
+    comment: Keep at or under half of buffer_ms
+    hide: none
+    label: Reply timeout (ms)
+    short_id: ''
+    type: eng_float
+    value: '50'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [480, 260]
+    rotation: 0
+    state: enabled
+- name: buffer_ms
+  id: parameter
+  parameters:
+    alias: ''
+    comment: ''
+    hide: none
+    label: Pull buffer (ms airtime)
+    short_id: ''
+    type: eng_float
+    value: '200'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [640, 100]
+    rotation: 0
+    state: enabled
+- name: coded_packet_bytes
+  id: parameter
+  parameters:
+    alias: ''
+    comment: 'Sets the packet rate until O7; 188 = pass-through'
+    hide: none
+    label: Coded bytes per packet (O7)
+    short_id: ''
+    type: intx
+    value: '188'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [640, 180]
+    rotation: 0
+    state: enabled
+- name: freq_mhz
+  id: parameter
+  parameters:
+    alias: ''
+    comment: Hunt-table carrier; primary decided at census
+    hide: none
+    label: Carrier (MHz)
+    short_id: ''
+    type: eng_float
+    value: '104.2'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [640, 260]
+    rotation: 0
+    state: enabled
+- name: pluto_uri
+  id: parameter
+  parameters:
+    alias: ''
+    comment: 'ADALM-Pluto / LibreSDR address, e.g. ip:192.168.2.1 for a LibreSDR on Ethernet; empty = USB'
+    hide: none
+    label: Pluto/LibreSDR URI
+    short_id: ''
+    type: str
+    value: ''
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [640, 340]
+    rotation: 0
+    state: enabled
+- name: carrier_range_check
+  id: snippet
+  parameters:
+    alias: ''
+    code: 'if not 70.0 <= self.freq_mhz <= 130.0: raise SystemExit(f"qpsk_oob_tx: {self.freq_mhz} MHz is outside the OOB agile range 70-130 MHz")'
+    comment: 'Refuses a carrier outside the OOB agile range before any sink is made (same range as run_oob_tx.py)'
+    priority: '0'
+    section: init_before_blocks
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [640, 420]
+    rotation: 0
+    state: enabled
+- name: amplitude
+  id: parameter
+  parameters:
+    alias: ''
+    comment: ''
+    hide: none
+    label: Baseband amplitude
+    short_id: ''
+    type: eng_float
+    value: '0.5'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [800, 100]
+    rotation: 0
+    state: enabled
+- name: import_0
+  id: import
+  parameters:
+    alias: ''
+    comment: ''
+    imports: import math
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [800, 180]
+    rotation: 0
+    state: enabled
+- name: oob_pull_source_0
+  id: oob_pull_source
+  parameters:
+    affinity: ''
+    alias: ''
+    buffer_ms: buffer_ms
+    comment: 'Clock master pulls n packets per work() (ADR-002, F6-2)'
+    log_every_s: '10'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    n: n
+    packet_size: '188'
+    reply_timeout_ms: reply_timeout_ms
+    socket_path: socket_path
+    stream_rate_bps: stream_rate_bps
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [8, 400]
+    rotation: 0
+    state: enabled
+- name: oob_coding_slot_0
+  id: oob_coding_slot
+  parameters:
+    affinity: ''
+    alias: ''
+    coded_packet_bytes: coded_packet_bytes
+    comment: 'SCTE 55-1 FEC/interleave/randomize slot. O7 placeholder, NOT 55-1.'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    packet_size: '188'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [300, 420]
+    rotation: 0
+    state: enabled
+- name: blocks_packed_to_unpacked_xx_0
+  id: blocks_packed_to_unpacked_xx
+  parameters:
+    affinity: ''
+    alias: ''
+    bits_per_chunk: '2'
+    comment: ''
+    endianness: gr.GR_MSB_FIRST
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    num_ports: '1'
+    type: byte
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [8, 540]
+    rotation: 0
+    state: enabled
+- name: digital_chunks_to_symbols_xx_0
+  id: digital_chunks_to_symbols_xx
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    dimension: '1'
+    in_type: byte
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    num_ports: '1'
+    out_type: complex
+    symbol_table: qpsk_points
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [240, 540]
+    rotation: 0
+    state: enabled
+- name: interp_fir_filter_xxx_0
+  id: interp_fir_filter_xxx
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: RRC pulse shaping
+    interp: sps
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    samp_delay: '0'
+    taps: rrc_taps
+    type: ccf
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [480, 540]
+    rotation: 0
+    state: enabled
+- name: blocks_multiply_const_vxx_0
+  id: blocks_multiply_const_vxx
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: ''
+    const: amplitude
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    type: complex
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [720, 540]
+    rotation: 0
+    state: enabled
+- name: blocks_throttle2_0
+  id: blocks_throttle2
+  parameters:
+    affinity: ''
+    alias: ''
+    comment: 'Null sink path (no RF): the throttle stands in for the SDR clock'
+    ignoretag: 'True'
+    limit: auto
+    maximum: '0.1'
+    maxoutbuf: '0'
+    minoutbuf: '0'
+    samples_per_second: samp_rate
+    type: complex
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [960, 460]
+    rotation: 0
+    state: enabled
+- name: blocks_null_sink_0
+  id: blocks_null_sink
+  parameters:
+    affinity: ''
+    alias: ''
+    bus_structure_sink: '[[0,],]'
+    comment: ''
+    num_inputs: '1'
+    type: complex
+    vlen: '1'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [1160, 470]
+    rotation: 0
+    state: enabled
+- name: uhd_usrp_sink_0
+  id: uhd_usrp_sink
+  parameters:
+    affinity: ''
+    alias: ''
+    ant0: TX/RX
+    bw0: '0'
+    center_freq0: 'freq_mhz * 1e6'
+    clock_rate: '0e0'
+    comment: 'CLOSED PLANT (AGENTS.md 7): enable only with the TX port into a 75-ohm dummy load or terminated loopback; disable the throttle path.'
+    dev_addr: '""'
+    dev_args: ''
+    gain0: '0'
+    len_tag_name: '""'
+    nchan: '1'
+    num_mboards: '1'
+    otw: ''
+    samp_rate: samp_rate
+    stream_args: ''
+    stream_chans: '[]'
+    sync: ''
+    type: fc32
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [960, 560]
+    rotation: 0
+    state: disabled
+- name: soapy_hackrf_sink_0
+  id: soapy_hackrf_sink
+  parameters:
+    affinity: ''
+    alias: ''
+    amp: 'False'
+    bandwidth: '0'
+    center_freq: 'freq_mhz * 1e6'
+    comment: 'CLOSED PLANT (AGENTS.md 7): enable only with the TX port into a 75-ohm dummy load or terminated loopback; disable the throttle path. HackRF One clone.'
+    dev_args: ''''''
+    samp_rate: samp_rate
+    type: fc32
+    vga: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [960, 680]
+    rotation: 0
+    state: disabled
+- name: soapy_plutosdr_sink_0
+  id: soapy_plutosdr_sink
+  parameters:
+    affinity: ''
+    alias: ''
+    bandwidth: '2e6'
+    center_freq: 'freq_mhz * 1e6'
+    comment: 'CLOSED PLANT (AGENTS.md 7): enable only with the TX port into a 75-ohm dummy load or terminated loopback; disable the throttle path. ADALM-Pluto / LibreSDR: AD9364 range hack needed at every hunt carrier; address by the Pluto/LibreSDR URI parameter.'
+    dev_args: '(''uri='' + pluto_uri) if pluto_uri else '''''
+    gain: '0'
+    samp_rate: samp_rate
+    type: fc32
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [960, 800]
+    rotation: 0
+    state: disabled
+
+connections:
+- [oob_pull_source_0, '0', oob_coding_slot_0, '0']
+- [oob_coding_slot_0, '0', blocks_packed_to_unpacked_xx_0, '0']
+- [blocks_packed_to_unpacked_xx_0, '0', digital_chunks_to_symbols_xx_0, '0']
+- [digital_chunks_to_symbols_xx_0, '0', interp_fir_filter_xxx_0, '0']
+- [interp_fir_filter_xxx_0, '0', blocks_multiply_const_vxx_0, '0']
+- [blocks_multiply_const_vxx_0, '0', blocks_throttle2_0, '0']
+- [blocks_throttle2_0, '0', blocks_null_sink_0, '0']
+- [blocks_multiply_const_vxx_0, '0', uhd_usrp_sink_0, '0']
+- [blocks_multiply_const_vxx_0, '0', soapy_hackrf_sink_0, '0']
+- [blocks_multiply_const_vxx_0, '0', soapy_plutosdr_sink_0, '0']
+
+metadata:
+  file_format: 1
+  grc_version: 3.10.12.0

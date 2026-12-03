@@ -1,0 +1,7 @@
+seam_serve: socket=seam.sock source=stub fill=0.4 max_pull=128 rate_bps=2048000
+oob-mux seam: puller connected
+       5s requests=447 packets=7152 puller_underruns=0 puller_nulls=0 pacer_nulls=2840 bad_requests=0 connections=1 refused=0 null_ratio=0.3971
+      10s requests=878 packets=14048 puller_underruns=0 puller_nulls=0 pacer_nulls=5600 bad_requests=0 connections=1 refused=0 null_ratio=0.3986
+oob-mux seam: puller disconnected
+      15s requests=914 packets=14624 puller_underruns=0 puller_nulls=0 pacer_nulls=5840 bad_requests=0 connections=1 refused=0 null_ratio=0.3993
+      20s FINAL requests=914 packets=14624 puller_underruns=0 puller_nulls=0 pacer_nulls=5840 bad_requests=0 connections=1 refused=0 null_ratio=0.3993

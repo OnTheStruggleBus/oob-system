@@ -1,0 +1,9 @@
+qpsk_oob_tx: sink=null freq=104.2MHz symbol_rate=1024000 sps=4 samp_rate=4096000 packet_rate=1361.70/s
+oob_pull_source :info: set_min_output_buffer on block 1 to 54144
+oob_pull_source: start socket=/tmp/oob-b47-smoke.sock n=16 reply_timeout_ms=50 buffer_ms=200 stream_rate_bps=2048000
+oob_pull_source:       10s packets=14416 puller_underruns=0 puller_nulls=0 pacer_nulls=5760 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3996
+oob_pull_source:       20s packets=28032 puller_underruns=0 puller_nulls=0 pacer_nulls=11200 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3995
+oob_pull_source:       30s packets=41648 puller_underruns=0 puller_nulls=0 pacer_nulls=16640 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3995
+oob_pull_source:       30s FINAL packets=41760 puller_underruns=0 puller_nulls=0 pacer_nulls=16680 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3994
+RESULT: PASS elapsed=30.1s requested=30.0s expected=40968 moved=41760 unit=packets packets=41760 puller_underruns=0 puller_nulls=0 pacer_nulls=16680 stale_discarded=0 timeouts=0 stalls=0 late_served=0 stall_drops=0 absent=0 dropped=0 connects=1 null_ratio=0.3994
+exit=0
