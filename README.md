@@ -200,6 +200,8 @@ behind a documented Billing API.
 
 Releases are tagged `rel/<carrier>` after the hunt-table carriers in box
 scroll order: `rel/75.25` → `rel/104.20` → `rel/72.75` → …
+See the [release tag template](.github/release_tag_template.md) for the
+annotation and evidence fields.
 
 ## Progress (living status)
 
