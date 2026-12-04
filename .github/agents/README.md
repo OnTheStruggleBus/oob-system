@@ -168,3 +168,29 @@ public upstream issue before claiming it.
    Disable any PR auto-add that duplicates canonical issue cards.
    Open feature claims on `dev` once
    [the cutover steps](../../AGENTS.md#branches-and-rollups) are complete.
+
+### Automatic dev sync drafts
+
+The [Prepare dev sync PR workflow](../workflows/sync-dev.yml) runs on
+pushes to `main`. Marshal can also dispatch it on `main` after resolving
+a blocker or advancing `dev`. A run skips when `dev` already contains
+`main`. Otherwise it uses both current tips to create a clean candidate
+on an `automation/main-to-dev/` topic branch and opens a draft PR to
+`dev`. Retries reuse the draft for the same inputs. A replacement draft
+supersedes only older PRs opened by this workflow. On conflict, the run
+summary lists the affected paths for a maintainer to resolve in a
+separate sync PR.
+
+In the repository's Actions settings, Marshal enables **Allow GitHub
+Actions to create and approve pull requests**. The workflow uses the
+built-in `GITHUB_TOKEN` to create the draft. Approve the draft's workflow
+runs in GitHub so its normal PR checks can start. The orchestrator then
+assigns the independent QA and architect reviewers. Before Marshal uses
+**Create a merge commit**, both recorded input SHAs must still match
+upstream, the required reviews and checks must pass, and the resulting
+tree must retain accepted `dev` scope. Reproduce a clean candidate with
+`git merge-tree --write-tree <dev-sha> <main-sha>`.
+
+This workflow uses GitHub-hosted runners. Feature claims still depend on
+the protections and fork pilot in the [maintainer rollout](#maintainer-rollout).
+[Workflow-trigger permissions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)

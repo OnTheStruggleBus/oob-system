@@ -336,6 +336,11 @@ required. A rollup gets the required reviews.
   before the next rollup. Follow the current-review rule for both PR
   bases. Use `Refs #N` on rollups too. Issue closure and card movement
   are separate from merges.
+- **Automatic sync drafts.** Repository Actions may prepare a clean
+  `main` → `dev` draft PR after `main` advances, using a dedicated topic
+  branch and recorded source, base and result. Conflicts stay with a
+  maintainer. Reviewers verify both live tips and the resulting tree,
+  and Marshal merges through the usual controls.
 - **Review the sync.** A `main` → `dev` sync PR records the source
   `main` SHA and target `dev` base SHA. Verify both are current
   upstream branch tips before merge and are ancestors of the sync head.
