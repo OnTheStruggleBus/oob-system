@@ -15,6 +15,8 @@
 - [Billing & Subscriber Management Specification — mini-headend](Billing%20&%20Subscriber%20Management%20Specification%20—%20mini-headend.md)
 - [Programming & Ad Management Specification — mini-headend](Programming%20&%20Ad%20Management%20Specification%20—%20mini-headend.md)
 - [Encoding & Transport Specification — mini-headend](Encoding%20&%20Transport%20Specification%20—%20mini-headend.md)
+- [Console Interface Design Specification — Oob Console](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md)
+- [OobOS Design — Adversarial Review r1](OobOS%20Design%20—%20Adversarial%20Review%20r1.md)
 - [Management Console Specification — Oob Console](Management%20Console%20Specification%20—%20Oob%20Console.md)
 - [Project Milestones & Stage Gates — mini-headend](Project%20Milestones%20&%20Stage%20Gates%20—%20mini-headend.md)
 - [Hardware Acquisition List — mini-headend](Hardware%20Acquisition%20List%20—%20mini-headend.md)
