@@ -37,7 +37,7 @@ holds no O48 entry. Vue 3 is therefore recorded here as "O48, as relayed",
 and the request to evaluate alternatives is answered in the Options table
 below. The identity of the speaker is not verified by this ADR; Marshal
 confirms the attribution, and whether the evaluation leaves O48 standing
-(open question 5), by accepting or changing it.
+(open question 6), by accepting or changing it.
 
 Only two decisions below rest on owner direction: **the name and placement
 (OobOS inside Oob Console)** and **Vue 3 as the framework (O48, as
@@ -84,6 +84,9 @@ Forces:
    (brand skins, guide themes, templates) shown in the shell is inert
    data: the Console renders it and never executes it, never feeds it to
    `v-html` or an in-DOM template, and ships the Vue runtime-only build.
+   Skins and themes are consumed as values (colours, sizes, an image through
+   `<img>` or a CSS custom property), never as markup or stylesheet text,
+   and nothing loads a remote resource.
    Two follow-ups sit outside this ADR: sanitising on import belongs to
    the pack importer ADR-003 §4 defines, and a content-security policy
    forbidding inline script and `eval` belongs to whatever serves the SPA
@@ -217,13 +220,13 @@ Forces:
 
 ## Options considered
 
-Criteria, in the order applied: fit with ADR-002 and ADR-003 (one daemon, API client only, no runtime code); dependency weight and licence; the window-manager work each option leaves to us; contributor pool; and how long the option is likely to stay buildable.
+This is a recommendation-level evaluation: the verdicts are the architect's judgement from the documented properties of each option, and none was prototyped. The criteria: fit with ADR-002 and ADR-003 (it excludes only options that bring their own backend or runtime code); dependency weight and licence; the window-manager work each option leaves to us; contributor pool; and how long the option is likely to stay buildable.
 
 | Option | Verdict |
 | --- | --- |
-| **Vue 3 + in-house window manager** (this ADR) | Chosen. Vue is owner direction. No new dependency. A few hundred lines to own |
+| **Vue 3 + in-house window manager** (this ADR) | Chosen. Vue is O48 as relayed. No new dependency. A few hundred lines to own |
 | Vue + a window/dock library (WinBox, dockview, golden-layout) | Spike only if the in-house manager proves costly. Each library needs a registered entry and a look-and-feel fit |
-| Svelte 5 or Solid | Smaller runtime, but too little gain to reopen the framework choice and shrink the contributor pool |
+| Svelte 5 or Solid | Smaller runtime, but too little gain to justify moving away from Vue and shrinking the contributor pool |
 | React + dock libraries | Largest contributor pool and most ready-made parts. Right only if the Vue direction is reversed. Console spec §2 would then stay |
 | Lit / Web Components applets under a thin shell | Standards-based, with real isolation, but weaker state tooling and a second component model. Worth a spike only if applets must be independently forkable |
 | Existing web-desktop projects (Puter, OS.js, daedalOS) | They bring their own backend and file model, which conflicts with the single daemon (ADR-002). Puter is, as recalled, under a network-copyleft licence that ADR-004 would exclude from the product. Read for ideas only |
