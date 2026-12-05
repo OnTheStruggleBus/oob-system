@@ -26,19 +26,23 @@
 The session operator, working under the git identity Marshal, said on
 2026-12-05:
 
-- "OobOS is the shell inside Oob Console, draft ADR-005." (this session)
+- "OobOS is the shell inside Oob Console, draft ADR-005."
 - "O48 was Marshal's ruling, but evaluate alternative frameworks to meet the
-  new in-browser OobOS system I am considering (new name)." (same session,
-  earlier turn)
+  new in-browser OobOS system I am considering (new name)." (an earlier
+  turn of the same session)
 
-The repository holds no open-item O48 entry; the ID comes from the draft
-unified specification. The identity of the speaker is not verified by this
-ADR; Marshal confirms the attribution by accepting it.
+The second quote does not itself say what O48 ruled. O48 is defined only in
+the draft unified specification, which records it as Vue 3; the repository
+holds no O48 entry. Vue 3 is therefore recorded here as "O48, as relayed",
+and the request to evaluate alternatives is answered in the Options table
+below. The identity of the speaker is not verified by this ADR; Marshal
+confirms the attribution, and whether the evaluation leaves O48 standing
+(open question 5), by accepting or changing it.
 
-Only two decisions below are owner direction: **the name and placement
-(OobOS inside Oob Console)** and **Vue 3 as the framework**. Everything else
-is an architect proposal that Marshal accepts, changes or rejects with the
-ADR.
+Only two decisions below rest on owner direction: **the name and placement
+(OobOS inside Oob Console)** and **Vue 3 as the framework (O48, as
+relayed)**. Everything else is an architect proposal that Marshal accepts,
+changes or rejects with the ADR.
 
 ## Context
 
@@ -77,14 +81,18 @@ Forces:
    "OobOS" names the shell only: window manager, taskbar, workspaces and
    the applet host. It is not a platform: it loads no third-party code, has
    no shell access and no backend of its own. Community-pack content
-   (brand skins, guide themes, templates) shown in the shell is inert data:
-   it is rendered, never executed, sanitised on import, and the Console is
-   served under a content-security policy that forbids inline script and
-   `eval`. "OobOS" is added to the naming set (AGENTS.md §4) when this ADR
+   (brand skins, guide themes, templates) shown in the shell is inert
+   data: the Console renders it and never executes it, never feeds it to
+   `v-html` or an in-DOM template, and ships the Vue runtime-only build.
+   Two follow-ups sit outside this ADR: sanitising on import belongs to
+   the pack importer ADR-003 §4 defines, and a content-security policy
+   forbidding inline script and `eval` belongs to whatever serves the SPA
+   (#50's design note). "OobOS" is added to the naming set (AGENTS.md §4) when this ADR
    is accepted, and is never used for the daemon, a crate or a release.
 
-2. **Framework: Vue 3 + TypeScript + Vite.** *(Vue 3 is owner direction;
-   Pinia for client state is a proposal.)* The rest of the Console toolchain
+2. **Framework: Vue 3 + TypeScript + Vite.** *(Vue 3 is O48 as
+   relayed, see "Owner direction on record"; Pinia for client state is a
+   proposal.)* The rest of the Console toolchain
    stays as AGENTS.md §10 pins it: Node LTS, pnpm, Vite, TypeScript, vitest,
    and types generated from `openapi.json` with `openapi-typescript`. The
    Console spec's React text (§2 diagram and stack rationale) is replaced.
@@ -109,8 +117,10 @@ Forces:
      applet until Marshal adds it to that table.
    - `requiredRole` uses the roles the oob-dac policy layer defines (guest,
      operator, owner; `architecture/oob-dac-policy.md`) as the REST adapter
-     (#27) exposes them. How operators authenticate is unresolved and is
-     not decided here; the manifest follows whatever #27 ships.
+     (#27) exposes them. Authentication is the token scheme the Console spec
+     §2 and #27 define; this ADR does not change it. Every configuration
+     change is owner-only in the policy layer, so an applet that saves
+     configuration declares `owner`.
    - Whether a phase is enabled is a build-time setting changed by the PR
      that schedules it, never a runtime switch. Applets for unscheduled
      phases are absent from the build.
@@ -138,9 +148,13 @@ Forces:
    - **Publish** is a save or a batch save through the command layer,
      sent with the revision the editor loaded (`If-Match` in #27). A stale
      base is `conflict` (HTTP 409) and the shell shows it; the editor
-     reloads and re-applies, it does not overwrite. Edits that span several
-     config kinds publish as one batch, validated as one candidate, all or
-     nothing (`architecture/oob-dac-config.md`).
+     reloads and shows the difference for the operator to re-apply by hand;
+     it never overwrites or re-applies silently. A batch publishes several
+     singleton kinds (for example lineup and PID plan) as one candidate,
+     all or nothing; a unit is never part of a batch
+     (`architecture/oob-dac-config.md`). Unit edits are separate saves. If
+     #27 does not yet expose `If-Match` or batch saves, the API changes
+     first (decision 5).
    - A publish is validated on save, written as a new revision with
      rollback, journalled, and subject to the F6-10 policy layer. A
      destructive operation takes its dry-run and confirmation-token calls
@@ -202,6 +216,8 @@ Forces:
     §6 rule 6), not before.
 
 ## Options considered
+
+Criteria, in the order applied: fit with ADR-002 and ADR-003 (one daemon, API client only, no runtime code); dependency weight and licence; the window-manager work each option leaves to us; contributor pool; and how long the option is likely to stay buildable.
 
 | Option | Verdict |
 | --- | --- |
@@ -265,7 +281,9 @@ Marshal has not yet made.
 - #50: the scaffold becomes Vue 3 + TypeScript (PO edit on the issue, after
   Marshal's authorization is recorded).
 - The Console mdBook page that #50 adds: dependency register, contrast and
-  keyboard criteria, content-security policy.
+  keyboard criteria.
+- Follow-ups outside this ADR: pack sanitising in the importer (ADR-003 §4
+  scope) and the content-security policy in #50's serving design note.
 
 The role files name no framework; the only React text in the repository is
 Console spec §2.
@@ -281,6 +299,9 @@ Console spec §2.
    AGENTS.md §4 and this ADR approves none of them.
 3. Does the draft unified specification supersede the Console spec, or
    become an annex under it (DA-9)?
-4. Does the Console interface design document keep the daylight theme and
-   wallboard mode that decision 9 preserves, and does it want server-side
-   drafts (decision 6)?
+4. Console spec §1 requires a daylight theme and a wallboard mode, and
+   decision 9 preserves them. Do they stay?
+5. Do server-side drafts belong in the store? That would reverse
+   decision 6 and needs a store design of its own.
+6. Does the request to evaluate alternative frameworks leave O48 (Vue 3)
+   standing?
