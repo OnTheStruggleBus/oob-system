@@ -4,35 +4,52 @@
   acceptance; ADRs are owner-accepted, AGENTS.md §14 step 10)
 - **Date:** 2026-12-05
 - **Deciders:** Marshal (decision); oob-architect (author role)
-- **Addresses:** the drift review of the unified "Oob Console & On-Air
-  Graphics" specification (DA-2, DA-4, DA-5, DA-7, DA-9, DA-12, DA-13) and
-  the owner's direction, given in the oob-architect session of 2026-12-05,
-  that **OobOS is the shell inside Oob Console** and that the Console
-  framework is **Vue 3** (open item O48, recorded here because the
-  repository carries no O48 entry).
+- **Addresses:** two directions given in the oob-architect session of
+  2026-12-05, recorded below, and the drift review of a draft "Oob Console
+  & On-Air Graphics" unified specification (that draft and the review note
+  are held outside the repository; the review's finding IDs DA-2, DA-4,
+  DA-5, DA-7 and DA-12 are cited for traceability only).
 - **Builds on:** ADR-002 decision 7 (the Console and lab tooling are API
   clients only); ADR-003 §2 and §5 (server-validated saves with revisions
   and a journal; server-side guardrails for every client); ADR-004 (the
   dependency tiers, once accepted); the
   [Management Console Specification](Management%20Console%20Specification%20—%20Oob%20Console.md)
-  (rules 1–3, §2 architecture, §5 phasing).
+  (rules 1–3, §2 architecture, §5 phasing); `architecture/oob-dac-policy.md`
+  (roles) and `architecture/oob-dac-config.md` (revisions, batches).
 - **Does not decide:** where the on-air graphics renderer runs (DA-3 needs
-  its own design note or ADR), the contents of any applet, or the schedule
-  of any phase.
+  its own design note or ADR), the contents or names of any applet, the
+  schedule of any phase, whether the unified draft supersedes the Console
+  spec (DA-9), or the shell's visual language.
+
+## Owner direction on record
+
+The session operator, working under the git identity Marshal, said on
+2026-12-05:
+
+- "OobOS is the shell inside Oob Console, draft ADR-005." (this session)
+- "O48 was Marshal's ruling, but evaluate alternative frameworks to meet the
+  new in-browser OobOS system I am considering (new name)." (same session,
+  earlier turn)
+
+The repository holds no open-item O48 entry; the ID comes from the draft
+unified specification. The identity of the speaker is not verified by this
+ADR; Marshal confirms the attribution by accepting it.
+
+Only two decisions below are owner direction: **the name and placement
+(OobOS inside Oob Console)** and **Vue 3 as the framework**. Everything else
+is an architect proposal that Marshal accepts, changes or rejects with the
+ADR.
 
 ## Context
 
 The Console spec says the Console is a thin client of oob-dac's admin API,
 with no state of its own, and names its stack as "Vite + React +
-TypeScript". The unified Console and graphics specification instead
-describes a windowed desktop with applets (W-10…W-80), a client-side
-stage-then-publish model, a terminal applet, and Vue 3 as the framework.
-Both documents cannot be normative.
+TypeScript". The draft unified specification instead describes a windowed
+desktop with applets, a client-side stage-then-publish model, a terminal
+applet, and Vue 3. Both cannot be normative.
 
-The owner has since ruled two things. The windowed shell is called
-**OobOS** and lives *inside* Oob Console. The framework is **Vue 3**. This
-ADR fixes the boundaries those choices must respect so the shell cannot
-become a second control plane.
+This ADR fixes the boundaries the owner's choices must respect so the shell
+cannot become a second control plane.
 
 Forces:
 
@@ -47,118 +64,153 @@ Forces:
   generated from `openapi.json`; hand-written API types are not allowed
   (AGENTS.md §3, §10; #50).
 - **C0 is a stub on purpose.** The Console spec §5 warns against building
-  a beautiful fleet manager before the first box connects. The shell must
-  not pull C0 forward.
+  a beautiful fleet manager before the first box connects.
 - **Long-term buildability.** This is an archival project. Few
-  dependencies, permissive licences (ADR-004), and standards-based pieces
-  last longest.
+  dependencies, permissive licences, and standards-based pieces last
+  longest.
 
 ## Decision
 
-1. **OobOS is the windowed shell of Oob Console, not a product.** The
+1. **OobOS is the windowed shell of Oob Console, not a product.** *(Owner
+   direction for name and placement; the limits are proposals.)* The
    operator UI stays **Oob Console** (`facts.yaml` `naming.operator_ui`).
    "OobOS" names the shell only: window manager, taskbar, workspaces and
-   the applet host. It is not a platform: it hosts no third-party code, has
-   no shell access, and has no backend of its own. "OobOS" is added to the
-   naming set (AGENTS.md §4) when this ADR is accepted. It is never used
-   for the daemon, a crate or a release.
+   the applet host. It is not a platform: it loads no third-party code, has
+   no shell access and no backend of its own. Community-pack content
+   (brand skins, guide themes, templates) shown in the shell is inert data:
+   it is rendered, never executed, sanitised on import, and the Console is
+   served under a content-security policy that forbids inline script and
+   `eval`. "OobOS" is added to the naming set (AGENTS.md §4) when this ADR
+   is accepted, and is never used for the daemon, a crate or a release.
 
-2. **Framework: Vue 3 + TypeScript + Vite, with Pinia for client state.**
-   This records O48. The rest of the Console toolchain stays as AGENTS.md
-   §10 pins it: Node LTS, pnpm, Vite, TypeScript, vitest, and types
-   generated from `openapi.json` with `openapi-typescript`. The Console
-   spec's React text (§2 diagram and stack rationale) is replaced. The
-   rationale becomes: the window manager and applets are a bespoke kit,
-   so ecosystem component depth carries little weight, and all real
-   logic stays in Rust.
+2. **Framework: Vue 3 + TypeScript + Vite.** *(Vue 3 is owner direction;
+   Pinia for client state is a proposal.)* The rest of the Console toolchain
+   stays as AGENTS.md §10 pins it: Node LTS, pnpm, Vite, TypeScript, vitest,
+   and types generated from `openapi.json` with `openapi-typescript`. The
+   Console spec's React text (§2 diagram and stack rationale) is replaced.
+   The new rationale: the window manager and applets are a bespoke kit, so
+   ecosystem component depth carries little weight; all real logic stays in
+   Rust; and the SPA stays deliberately thin so it can be rewritten without
+   touching the system of record.
 
-3. **The window manager is in-house and small.** It uses Pinia for window
-   and workspace state, `<Teleport>` for window layers and pointer events
-   for move and resize. It adds no dependency. A window or docking library
-   (WinBox, dockview, golden-layout) may be adopted only through a
-   registered dependency entry with its ADR-004 tier, after a spike shows
+3. **The window manager is in-house and small.** *(Proposal.)* It uses
+   Pinia for window and workspace state, `<Teleport>` for window layers and
+   pointer events for move and resize, and adds no dependency. A window or
+   docking library (WinBox, dockview, golden-layout) is adopted only
+   through a registered dependency entry (decision 10), after a spike shows
    the in-house manager is the costlier choice.
 
-4. **Applets are compiled in, declared by a typed manifest.** Each applet
-   is a module in the Console build with a manifest: `id`, `title`, `icon`,
-   `phase` (C0–C5), `requiredRole` (owner, operator or guest), and its root
-   component, loaded lazily. There is no runtime applet loading, no plugin
-   directory and no remote code. A new applet is a code change reviewed
-   through the gate process; an operator cannot add one (ADR-003 Layer 3).
-   The shell shows an applet only if its phase is scheduled (decision 8) and
-   hides or disables it for roles below `requiredRole`; the server enforces
-   the same role regardless.
+4. **Applets are compiled in, declared by a typed manifest.** *(Proposal.)*
+   Each applet is a module in the Console build with a manifest: `id`,
+   `title`, `icon`, `phase`, `requiredRole` and its root component, loaded
+   lazily.
+   - `phase` is a C-phase from the Console spec §5 table. A surface with no
+     phase there (for example a future-state mockup) is not built as an
+     applet until Marshal adds it to that table.
+   - `requiredRole` uses the roles the oob-dac policy layer defines (guest,
+     operator, owner; `architecture/oob-dac-policy.md`) as the REST adapter
+     (#27) exposes them. How operators authenticate is unresolved and is
+     not decided here; the manifest follows whatever #27 ships.
+   - Whether a phase is enabled is a build-time setting changed by the PR
+     that schedules it, never a runtime switch. Applets for unscheduled
+     phases are absent from the build.
+   - There is no runtime applet loading, no plugin directory and no remote
+     code. A new applet is a code change reviewed through the gate process;
+     an operator cannot add one (ADR-003 Layer 3).
+   - The shell hides or disables an applet below `requiredRole`; the server
+     enforces the same role regardless.
 
 5. **Applets are API clients only.** No applet has its own backend,
    namespace, event bus or transport. Every read and write is a call on the
-   oob-dac admin API (#27) using types generated from `openapi.json`. An
-   applet that needs a capability the API lacks changes the API first, in
-   its own design note and PR. The OpenAPI document is the parity
-   mechanism: if it is not in `openapi.json`, the Console cannot do it. No
-   endpoint is bound to a particular applet; scripts and the nightly canary
-   use the same verbs.
+   oob-dac admin API (#27) using types generated from `openapi.json`. Live
+   channels (the WebSocket telemetry the Console spec §2 draws) are part of
+   that API surface when the #27/#29 design notes admit them; an applet adds
+   none of its own. An applet that needs a capability the API lacks changes
+   the API first, in its own design note and PR. The OpenAPI document is the
+   parity mechanism: if it is not in `openapi.json`, the Console cannot do
+   it. No endpoint is bound to a particular applet; scripts and the nightly
+   canary use the same verbs.
 
-6. **Staged edits are UI state; publishing is a store save.** An applet may
-   keep unsaved edits in Pinia (draft, undo, dirty marker). That state is
-   lost on reload and is never shown as the installation's state. A
-   "publish" is exactly one authenticated API call through the command
-   layer: validated on save, written as a new revision with rollback,
-   journalled, and subject to the F6-10 policy layer where the operation
-   is destructive. There is no server-side draft, no second audit log and
-   no applet-local versioning. Window layout and workspace preferences are
-   client-side (browser storage). If they ever become server-side
-   settings, that is a config kind with its own issue.
+6. **Staged edits are UI state; publishing is a store save.** *(Proposal.)*
+   An applet may keep unsaved edits in Pinia (draft, undo, dirty marker).
+   That state is lost on reload and is never shown as the installation's
+   state.
+   - **Publish** is a save or a batch save through the command layer,
+     sent with the revision the editor loaded (`If-Match` in #27). A stale
+     base is `conflict` (HTTP 409) and the shell shows it; the editor
+     reloads and re-applies, it does not overwrite. Edits that span several
+     config kinds publish as one batch, validated as one candidate, all or
+     nothing (`architecture/oob-dac-config.md`).
+   - A publish is validated on save, written as a new revision with
+     rollback, journalled, and subject to the F6-10 policy layer. A
+     destructive operation takes its dry-run and confirmation-token calls
+     first; a publish is therefore not always one call, but it is always the
+     same calls a script would make.
+   - There is no server-side draft, no second audit log and no applet-local
+     versioning. A server-side draft, if wanted, is a store design change
+     with its own issue, not an applet feature.
+   - Window layout and workspace preferences are client-side (browser
+     storage). Console spec rule 1 ("no state of its own") means no state
+     of the *system*; UI preferences and drafts are not that. If preferences
+     ever become server-side settings, that is a config kind with its own
+     issue.
 
-7. **No shell, no exec.** The Console has no terminal applet that runs
-   commands on the daemon host and no exec whitelist in runtime config. A
-   terminal-styled applet is allowed only as a command-line front end in
-   which each line maps to one API call and is subject to the same roles
-   and confirmation tokens. Reconsidering this needs a new ADR.
+7. **No shell, no exec.** *(Marshal's call; the architect's recommendation.)*
+   The Console has no terminal applet that runs commands on the daemon host
+   and no exec whitelist in runtime config. A terminal-styled applet is
+   allowed only as a command-line front end in which each line maps to one
+   API call and is subject to the same roles and confirmation tokens.
+   Reconsidering this needs a new ADR.
 
 8. **Phasing follows the Console spec; the shell does not move it.**
-   - C0 stays as the Console spec §5 and #50 define it: a thin live
-     workbench against #27 (Protocol, Fleet read and unit ops, Logs). C0
-     is not required to use the window manager.
-   - OobOS is introduced by the first phase that needs more than one pane
-     at a time, and only when Marshal schedules it. Until G1 entry, it has
-     no schedule weight, like the other Console phases past the Slices C
-     and D exception (AGENTS.md §1).
+   - C0's scope stays as Console spec §5 and #50 define it: a thin live
+     workbench against #27 (Protocol, Fleet read and unit ops, Logs). C0 is
+     not required to use the window manager. C0's framework changes with
+     decision 2, so #50's scaffold text changes when this ADR is accepted.
+   - The OobOS shell is built only when Marshal schedules it. Like the
+     Console phases generally, it has no schedule weight before G0.5 closes
+     (AGENTS.md §1 rule 3); the Slices C and D exception does not cover the
+     Console.
    - Every applet's manifest names its C-phase from the Console spec §5
-     table. An applet with no phase in that table is not built. New phases
-     or sections are Marshal's change to the Console spec.
-   - Applets for unscheduled phases ship disabled or not at all; they are
-     never shown with mock data (Console spec rule 3).
+     table. New phases or sections are Marshal's change to the Console spec.
+   - Applets are never shown with mock data. The Console spec states this
+     for C0 (§5 C0 scope; #50); this ADR extends it to every applet.
 
-9. **Look and accessibility.** This ADR does not set the shell's visual
-   language; the Console's interface design document does. Whatever it
-   chooses, the shell keeps the two properties Console spec §1 requires
-   today: a theme readable in daylight at the bench, and a wallboard mode
-   that strips window chrome. It also meets the contrast and keyboard
-   criteria written in the Console page, and an intentionally
-   non-conforming palette is never the only theme. Changing either
-   property is a change to the Console spec §1 made by Marshal, not a side
-   effect of a skin. Period authenticity (AGENTS.md §8) governs box
-   behaviour, not Console chrome.
+9. **Look and accessibility.** *(Proposal.)* This ADR does not set the
+   shell's visual language; a Console interface design document would (none
+   is in `main` today; a draft is open as PR #105). Whatever it chooses, the
+   shell keeps the two properties Console spec §1 requires today: a theme
+   readable in daylight at the bench, and a wallboard mode that strips
+   window chrome. The Console mdBook page that #50 creates states contrast
+   and keyboard-operation criteria; none exists yet, and until it does the
+   shell is not claimed to meet any. An intentionally non-conforming
+   palette is never the only theme. Changing either property is a change to
+   Console spec §1 made by Marshal, not a side effect of a skin. Period
+   authenticity (AGENTS.md §8) governs box behaviour, not Console chrome.
 
-10. **Dependencies are registered and screened.** The Console page keeps a
-    dependency register: name, version policy, licence, ADR-004 tier and
-    reason. A dependency not in the register is not added. The register
-    includes the pinned toolchain (decision 2) and the shell's runtime
-    packages (Vue, Pinia). Static serving stays with axum
-    (Console spec §2); a separate web-server container needs its own
-    decision. An npm licence check is proposed in the same PR that adds it
-    to the required checks (AGENTS.md §6 rule 6), not before.
+10. **Dependencies are registered and screened.** *(Proposal.)* The Console
+    mdBook page keeps a dependency register: name, version policy, licence,
+    tier and reason. A dependency not in the register is not added. The
+    register includes the pinned toolchain (decision 2) and the shell's
+    runtime packages (Vue, Pinia). ADR-004 is still Proposed and defines
+    its tiers for the Rust binary and external processes; the register
+    applies them to npm and browser bundles as an assumption until ADR-004
+    is accepted and says so. Where the SPA is served from (axum, or nginx as
+    the Console spec §2 allows) is decided in #50's design note; a separate
+    web-server container needs its own decision. An npm licence check is
+    proposed in the same PR that adds it to the required checks (AGENTS.md
+    §6 rule 6), not before.
 
 ## Options considered
 
 | Option | Verdict |
 | --- | --- |
-| **Vue 3 + in-house window manager** (this ADR) | Chosen. Matches O48. No new dependency. A few hundred lines to own |
-| Vue + a window/dock library (WinBox, dockview, golden-layout) | Spike only if the in-house manager proves costly. Each library needs a registered tier and look-and-feel fit |
-| Svelte 5 or Solid | Smaller runtime, but too little gain to reopen O48 and shrink the contributor pool |
-| React + dock libraries | Largest contributor pool and most ready-made parts. Right only if O48 is reversed. Console spec §2 would then stay |
+| **Vue 3 + in-house window manager** (this ADR) | Chosen. Vue is owner direction. No new dependency. A few hundred lines to own |
+| Vue + a window/dock library (WinBox, dockview, golden-layout) | Spike only if the in-house manager proves costly. Each library needs a registered entry and a look-and-feel fit |
+| Svelte 5 or Solid | Smaller runtime, but too little gain to reopen the framework choice and shrink the contributor pool |
+| React + dock libraries | Largest contributor pool and most ready-made parts. Right only if the Vue direction is reversed. Console spec §2 would then stay |
 | Lit / Web Components applets under a thin shell | Standards-based, with real isolation, but weaker state tooling and a second component model. Worth a spike only if applets must be independently forkable |
-| Existing web-desktop projects (Puter, OS.js, daedalOS) | They bring their own backend and file model, which conflicts with the single daemon (ADR-002). Puter's licence is a network copyleft one (from memory), which ADR-004 would not allow in-process. Read for ideas only |
+| Existing web-desktop projects (Puter, OS.js, daedalOS) | They bring their own backend and file model, which conflicts with the single daemon (ADR-002). Puter is, as recalled, under a network-copyleft licence that ADR-004 would exclude from the product. Read for ideas only |
 | Electron or Tauri | The Console is a LAN browser client, including wallboard mode. Rejected |
 
 Licence names in this table come from memory. Verify each against the
@@ -171,9 +223,9 @@ register.
 
 - One control plane: the shell cannot hold state or privileges the API
   lacks, so a script, the canary and the UI see the same system.
-- Revisions, rollback, journal and policy apply to every publish with no
-  second mechanism.
-- Closed applet set keeps ADR-003's three layers intact and makes each
+- Revisions, rollback, journal, conflict detection and policy apply to every
+  publish with no second mechanism.
+- A closed applet set keeps ADR-003's three layers intact and makes each
   applet a reviewable PR.
 - No new dependency for windowing.
 
@@ -182,15 +234,19 @@ register.
 - Window management (focus, z-order, keyboard access, touch) is code we
   maintain, and it has to meet decision 9.
 - Contributors need Vue, a smaller pool than React.
-- The unified spec's applet-owned API namespaces, EventLog, `pack_version`
-  and `/api/term` do not survive. They must be re-expressed against #27 and
-  the config store (the drift review's DA-4, DA-5, DA-7).
+- The draft unified specification's applet-owned API namespaces, EventLog,
+  `pack_version` and `/api/term` do not survive. They must be re-expressed
+  against #27 and the config store (DA-4, DA-5, DA-7).
 
 **Risks**
 
 - "OS" reads as a platform. Mitigated by decisions 1, 4 and 7 and by never
   using the name outside the shell.
 - Shell polish pulls effort ahead of C0 and G1. Mitigated by decision 8.
+- Another proposal overlaps this one: draft PR #105 (to `dev`) states
+  React/Vite as normative, rewrites Console spec §1, lists a different
+  applet name set, and defines server-persisted drafts. Whichever PR lands
+  second reconciles with the first; see the PR description.
 
 ## Changes that must land with acceptance (same-commit rule, AGENTS.md §3)
 
@@ -199,23 +255,32 @@ regenerated `SUMMARY.md`. The normative text below changes in the commit
 that records acceptance, because it would otherwise state a decision
 Marshal has not yet made.
 
-- Console spec §1 (name the shell), §2 (diagram, deployment and stack
-  rationale: Vue, not React), §5 (state applets map to existing phases).
+- Console spec §1 (name the shell; read rule 1 as "no state of the
+  system"), §2 (diagram, deployment and stack rationale: Vue, not React),
+  §5 (applets map to existing phases).
 - `docs/facts.yaml`: `decisions.ADR-005`, and the shell name under
   `naming`.
-- AGENTS.md §4 (OobOS added to the naming set) and §10 (Console
-  framework line). Marshal-owned: not edited without his go-ahead.
-- #50: the scaffold becomes Vue 3 + TypeScript (PO edit on the issue).
-- Both role files that name the Console stack, if they name a framework
-  (neither names React today).
+- AGENTS.md §4 (OobOS added to the naming set) and §10 (Console framework
+  line). Marshal-owned: not edited without his go-ahead.
+- #50: the scaffold becomes Vue 3 + TypeScript (PO edit on the issue, after
+  Marshal's authorization is recorded).
+- The Console mdBook page that #50 adds: dependency register, contrast and
+  keyboard criteria, content-security policy.
+
+The role files name no framework; the only React text in the repository is
+Console spec §2.
 
 ## Open questions for Marshal
 
-1. Does the Console interface design document (not part of this ADR)
-   keep the daylight theme and wallboard mode that decision 9 preserves?
-2. Are "Art Director" and "Box Director" approved component names? Console
-   spec calls the latter **Fleet**. Not decided here.
-3. Does the unified specification supersede the Console spec, or does it
-   become an annex under it? Not decided here (DA-9).
-
-Oob-Role: oob-architect
+1. Decision 7: is a browser terminal ruled out, or allowed as the
+   API-call front end described?
+2. Which applet and component names are approved? The draft unified
+   specification uses "Art Director" and "Box Director"; draft PR #105 uses
+   "Fleet Manager", "Programming Director", "Master Control" and others;
+   the Console spec calls the section Fleet. None of these is in
+   AGENTS.md §4 and this ADR approves none of them.
+3. Does the draft unified specification supersede the Console spec, or
+   become an annex under it (DA-9)?
+4. Does the Console interface design document keep the daylight theme and
+   wallboard mode that decision 9 preserves, and does it want server-side
+   drafts (decision 6)?
