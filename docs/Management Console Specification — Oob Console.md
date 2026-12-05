@@ -44,19 +44,16 @@ Three rules shape it:
 
 ### Aesthetic
 
-Default skin is a nod to the period ops terminal: dark background,
-amber/green phosphor accents, monospace for anything hex — but the
-interactions are modern (tables, diff views, live charts). A plain light
-theme exists for daylight bench use; a wallboard mode strips chrome for
-an ops-room display. The skin is a theme, never an excuse for gimmicks
-that slow the work.
+The desktop interface is **OobOS**, with original SGI/Xwindows/Solaris-inspired gray chrome, restrained bevels and depth, movable overlapping applets, and visual broadcast editing tools. Terminal/phosphor styling is confined to logs and diagnostics. Master Control is the broadcast application; the desktop launcher remains separate. The detailed [Console Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) records names, typography, window behavior, media workflows and design-tool acceptance.
+
+Marshal has authorized Customer Manager and subscriber Move/Add/Change **mockups**. They are future S5 design surfaces, not an admission of a billing backend or a change to current C0–C5 gates. Runtime ownership remains unresolved as described in the Billing specification.
 
 ## 2. Architecture
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
 │ Browser (bench laptop / tablet / wallboard)                │
-│   SPA — Vite + React + TypeScript, "phosphor" theme        │
+│   SPA — Vite + React + TypeScript, OobOS desktop        │
 └──────────────┬───────────────────────────────┬─────────────┘
      REST/JSON │                     WebSocket │ (live telemetry)
                ▼                               ▼
@@ -419,7 +416,7 @@ stub does not add logic that the API does not expose.
 ## 6. Non-goals
 
 - **Not a SEM-EM replacement** (§4.7 boundary).
-- **No billing/subscriber-management system.** The period DAC interfaced
+- **No billing/subscriber-management runtime in the current Console phases.** Customer Manager and Move/Add/Change are owner-authorized future-state design surfaces; S5 scheduling and backend ownership remain separate decisions. The period DAC interfaced
   to billing; we have no subscribers to bill. The purchase/poll ledger
   (§4.11) is a log, not an invoice pipeline.
 - **No multi-tenancy.** One operator, one estate, hubs are sites not

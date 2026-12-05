@@ -325,6 +325,8 @@ decides which governs.
 | `Billing & Subscriber Management Specification — mini-headend.md` | The S5 theater layer: accounts, rate cards, immutable ledger, period-styled fictitious statements, dunning-driven disconnect/reconnect, and the documented Billing API (proposed, awaiting disposition) |
 | `Programming & Ad Management Specification — mini-headend.md` | The platform's programming schedule, avails, spots, campaigns, trafficking, as-run and affidavit, with the UI-and-database configuration rule (proposed; gate placement for Marshal) |
 | `Encoding & Transport Specification — mini-headend.md` | The advanced encoding profile: MPEG-2 MP@ML 480i, closed-GOP splice points, CBR transport budget, PCR and PSI timing, captions, and the lab-side verification (proposed; gate placement for Marshal) |
+| `Console Interface Design Specification — Oob Console.md` | OobOS shell, era/typography contract, complete app/screen catalog, media/graphics/guide/MAC workflows and reproducible handoff (proposed) |
+| `OobOS Design — Adversarial Review r1.md` | Design-specific adversarial findings, owner-request traceability, era references and remaining prototype evidence gaps; separate from the reproduction-plan review series |
 | `Management Console Specification — Oob Console.md` | The operator front-end — every setting, template, and campaign, API-first over the WireLink verbs |
 | `Project Milestones & Stage Gates — mini-headend.md` | The operating contract: milestone/gate map G0–G6 with entry/exit/evidence rules, enabling tracks, the living gate register, and the full development tool stack |
 | `Hardware Acquisition List — mini-headend.md` | The prioritized buy list: what to acquire, in P0→P3 order, and which gate or track each purchase unblocks |
