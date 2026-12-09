@@ -75,7 +75,7 @@ decisions:
 sister_project:
   name: Downlink                   # ADR-006, Marshal 2026-12-09
   seam_wires:
-    - program_feed_ts              # Downlink -> Oob SEM/adapter, elementary PES
+    - program_feed_ts              # Downlink -> Oob SEM/adapter; MPEG-2 TS with PAT + elementary PIDs (video/audio PES in TS, PCR in adaptation), no PMT/CAT/SI
     - library_metadata             # Downlink -> Oob, three transports
     - listings_feed                # Downlink -> Oob, three transports
     - lineup_vcm_mirror            # Oob -> Downlink, read-only
@@ -150,7 +150,13 @@ operator_layer:                    # ADR-011
   max_physical_box_profile: 10      # schema-CI on seed data only
   save_path_hard_cap: false         # Marshal ruling 13 — looser than hard-lock
   callsign_slot: empty_and_optional # Marshal ruling 14
-  commercial_use: not_permitted
+  # ADR-011 declares a hobbyist scope and support posture; it is NOT a
+  # license restriction. Oob is GPL-3.0-only (firmware subtree
+  # GPL-2.0-only per ADR-010); the GPL permits unlimited commercial use
+  # and bars further restrictions. Commercial deployment is unsupported
+  # (scope/support statement in README and sample scenario-pack text),
+  # not prohibited.
+  commercial_deployment: unsupported
 
 review_dispositions:               # all by Marshal
   r3: {findings: "F3-1..F3-11", state: accepted, date: 2026-11-22}

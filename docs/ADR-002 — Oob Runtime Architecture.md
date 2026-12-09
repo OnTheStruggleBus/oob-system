@@ -265,7 +265,9 @@ the deltas the batch introduces.
   have no implementation and no CI test beyond the structural shell
   check.
 - **PMT ownership.** `oob-mux` assembles PAT/PMT/CAT/SI from
-  Downlink-emitted elementary PES (path b of the architect's 2026-12-09
+  Downlink-emitted TS carrying PAT and the elementary PIDs (video and
+  audio PES packetised inside TS; PCR in TS adaptation fields) (path b
+  of the architect's 2026-12-09
   recommendation; simpler under ADR-007 because there are no CA
   descriptors to insert).
 - **Clock master coordination.** OOB-stream clock master stays

@@ -92,12 +92,19 @@ Forces at play:
    a fixed program-feed wire.** Downlink delivers content to Oob through
    exactly these four contracts and nothing else:
 
-   1. **Program-feed wire (primary).** Downlink emits MPEG-2 **elementary
-      PES streams** (one PID set per virtual channel) targeted at
-      `oob-playout`, which is the modulator adapter host (ADR-008).
-      `oob-mux` assembles PAT/PMT/CAT/SI (decision 6). PCR is driven by
+   1. **Program-feed wire (primary).** Downlink emits a **MPEG-2
+      Transport Stream (188-byte TS packets)** carrying **PAT and the
+      elementary-stream PIDs** (video + audio PES packetised inside TS,
+      with PCR in TS adaptation fields of the PCR-bearing PID) for one
+      virtual channel per PID set, targeted at `oob-playout`, which is
+      the modulator adapter host (ADR-008). **PMT, CAT and SI are
+      omitted on the wire;** `oob-mux` assembles PAT/PMT/CAT/SI into
+      the TS Oob emits to the modulator adapter (decision 6). (PIDs
+      and PCR are MPEG-TS header concepts; Downlink's wire is TS whose
+      elementary PIDs carry PES, not raw PES.) PCR is driven by
       Downlink; the SEM reclocks on its downstream path; software QAM
-      honours Downlink PCR directly (ADR-008 clock-master note).
+      honours Downlink's PCR directly (ADR-008 clock-master note). The
+      full binding shape is in `docs/architecture/downlink-seam.md` §1.
    2. **Library/metadata wire.** Read-only pull from Downlink exposing
       clip IDs, durations, parental flags, content-type tags and
       listings-level art blob references. Three transports, selectable
@@ -161,10 +168,14 @@ Forces at play:
    pinned output; pin enforcement is upstream of the adapter.
 
 6. **PMT ownership — `oob-mux` assembles (path b).** Downlink emits
-   elementary PES; `oob-mux` builds PAT/PMT/CAT/SI. ADR-007 removes CA
-   descriptors from committed scope, so DCII-flavored PSI/SI reduces to
-   clear-tier tables; the former G3 kill risk collapses. If a future
-   custom-CA profile lands (ADR-007 reserved families), PMT assembly
+   a TS carrying PAT and the elementary PIDs (video and audio PES
+   packetised inside TS; PCR in TS adaptation fields); `oob-mux` builds
+   PAT/PMT/CAT/SI into the TS Oob emits (so the PAT Oob ships to the
+   modulator is the one `oob-mux` composes, not Downlink's input PAT).
+   ADR-007 removes CA descriptors from committed scope, so DCII-flavored
+   PSI/SI reduces to clear-tier tables; the former G3 kill risk collapses.
+   If a future custom-CA profile lands (ADR-007 reserved families), PMT
+   assembly
    stays in `oob-mux`.
 
 7. **Interactive guide data flow.** The Prevue-style video guide channel
@@ -261,7 +272,7 @@ API, collapses the Console journey budget.
    ADR-005 land in the same commit.
 2. [ ] oob-architect: `docs/architecture/downlink-seam.md` design note
    (same commit with this ADR; names the three transports' on-the-wire
-   shapes and the elementary-stream contract).
+   shapes and the TS/PES/PCR program-feed contract).
 3. [ ] oob-po: shape the Oob-side seam-consumer issues (program-feed TS
    ingest with §8 codec-pin enforcement; three-transport library/listings
    consumer; Prevue renderer host; Trafficking overlay C6 applet;

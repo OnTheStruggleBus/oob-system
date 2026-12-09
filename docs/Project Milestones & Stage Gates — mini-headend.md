@@ -25,13 +25,16 @@ by Marshal; amendments noted per finding below.*
 3. **Entry criteria are enforced.** A workstream does not start a milestone
    whose entry criteria are unmet. Example, already on the books: W6 (code
    download) may not start before D0 flash restore is verified (r3 F3-3).
-4. **Review depth scales with the gate.** Major gates (G1, G3, G6) get a
-   full written adversarial review in the r1–r4 format. Minor gates get a
+4. **Review depth scales with the gate.** Major gates (G1, G6) get a full
+   written adversarial review in the r1–r4 format. Minor gates get a
    checklist review against this document. Any gate can be escalated to a
-   full review if the checklist surfaces something structural.
+   full review if the checklist surfaces something structural. (G3 is
+   retired per the 2026-12-09 scope correction — ADR-007.)
 5. **Kill criteria are re-checked at every gate**, not just where they
-   first apply. The current kill criteria (post-r4): FPK failure requires
-   *both* no working ACP *and* the O3 extraction routes failing.
+   first apply. **The former FPK kill criterion is retired per ADR-007
+   (2026-12-09 scope correction);** the project's committed definition of
+   done is clear-tier (M2 + M4 + M5). No active kill criterion is on the
+   books at this revision.
 6. **The evidence pack is commits.** Every gate tags the repo
    (`gate/g1`, `gate/g2`, …). Box-visible evidence (d-screen scrapes,
    camera OCR, counter logs) is attached as files in `lab/captures/`,
@@ -57,7 +60,7 @@ by Marshal; amendments noted per finding below.*
 | **G0.5** | M0.5 — PHY ready | OOB transport understood and reproducible on the bench | checklist | open |
 | **G1** | M1 — First connect | A box enrolls and reaches `E 00` from our stream alone | **major (adversarial)** | open |
 | **G2** | M2 — Clear tier | Boxes tune and decode live services from the SEM | checklist | open |
-| **G3** | M3 — FPK tier | The encrypted tier decodes fleet-wide via the SEM ACP | **major (adversarial)** | open |
+| **G3** | — | — | — | **retired** (2026-12-09 scope correction — ADR-007; not issued) |
 | **G4** | M4 — Code download | A download campaign lands and rolls back safely | checklist + drills | open |
 | **G5** | M5 — Return path (S1 stretch) | A box answers a poll end-to-end | checklist | open (stretch) |
 | **G6** | M6 — Period experience | The 2001 living-room: guide populated, ops polished | **major (adversarial)** | open |
@@ -150,27 +153,36 @@ gate rules (§5).
 - **Evidence:** meter photos, d-screen scrapes, CI log, SEM-EM config
   export in the first-contact archive.
 
-### G3 — FPK tier (M3) — MAJOR GATE
+### G3 — retired (2026-12-09 scope correction, ADR-007)
 
-- **Entry:** G2 passed; F4-2 archive complete (SEM-EM jar + MIBs in git);
-  ACP FPK mode verified license-enabled at the bench.
-- **Exit:**
-  - SEM ACP scrambling in FPK mode on ≥1 program; tier matrix committed.
-  - Encrypted services decode on fleet boxes; d 01 auth reason correct on
-    the encrypted tier; d 05 Seed Health observed.
-  - DES vs CSA decided and recorded (O11: SEM config + box behavior).
-  - V1 bench check done: SEM emits encrypted programs on its GigE/ASI
-    output (this is also the Interconnect R3 dependency).
-  - **EMM authorship resolved (r5 F5-4):** who authors addressed EMMs
-    (provider ID 0x0000/0x0001), over which interface (SEM-EM?
-    DAC-driven?), and in what format is answered with evidence, per the
-    escalation ladder: (1) SEM manual re-read for EMM/ACP interfaces,
-    (2) box-as-oracle against SEM-generated streams with the entitlement
-    matrix varied, (3) surplus escalation (OM/RADD — one purchase covers
-    both this and R11). "The ACP encrypts" alone does not pass the gate.
-- **Evidence:** SEM-EM screenshots, d-screen scrapes, tier matrix commit.
-- **Review:** full adversarial review; kill criteria explicitly re-checked
-  (this is the gate where they bite).
+G3 and its milestone M3 (DCII FPK encrypted tier) are **retired**, not
+issued. No CA material is available for a cleanroom reproduction of DCII
+on factory DCT2000 firmware; ADR-007 removes CA crypto from the
+committed scope and promotes the former fallback (M2 + M4 + M5) to the
+committed definition of done. The G3 slot is intentionally left empty so
+historical cross-references that say "G3" retain their meaning (the
+retired encrypted-tier gate). Numbering past G3 is non-contiguous by
+design.
+
+`oob-msg` carries **shells only** (`reserved` status label) for the
+former crypto families (ECM, EMM-with-crypto, factory-init crypto
+blocks) so a future custom-CA profile can land without wire-format
+churn. This is a documentation decision, not a product plan — a future
+ADR would be needed to reopen the tier.
+
+Downstream effects elsewhere in this document:
+
+- Rule 4 drops G3 from the list of major adversarial gates.
+- Rule 5's FPK kill criterion is retired; no active kill criterion is on
+  the books at this revision.
+- The §4 enabling tracks note on E4 (SEM bench) keeps its G2 entry role;
+  its G3-entry responsibility falls away with the gate.
+- §5 Console & Interconnect inheritance: Interconnect R3's "G3's V1
+  bench check first" is retired (R-gates remain closed until G6).
+- §5 S4 VOD/PPV proposals that cited G3 fall back to G5/G6 slots per the
+  VOD spec's §7 proposals; disposition remains Marshal's.
+- §7 Gate register: the G3 row records the retirement date and this
+  ADR's number.
 
 ### G4 — Code download (M4)
 
@@ -205,8 +217,10 @@ gate rules (§5).
 
 ### G6 — Period experience complete (M6) — MAJOR GATE
 
-- **Entry:** G3 passed; G4 passed; W8 guide work done or fallback
-  dispositioned per R12.
+- **Entry:** G2 passed; G4 passed; W8 guide work done or fallback
+  dispositioned per R12. (G3 is retired — ADR-007; G2 is the last
+  clear-tier gate before G4, so the former G3-entry prerequisite falls
+  back to G2.)
 - **Exit:**
   - Guide grid renders on **≥1 box per platform family the census found**
     (r4 F4-5) and populates from our synthesized listings feed
@@ -235,7 +249,7 @@ gate rules (§5).
 | **E1 — Capture rig** (r3 F3-2) | G1 entry | Camera OCR of the front panel, capture-card d-screen grabs, and DCT2500 RS-232 scrape all producing files into `lab/captures/`; OCR accuracy spot-checked against manual d-screen readings. Specified in the [Capture Rig Specification](Capture%20Rig%20Specification%20—%20mini-headend.md) (zero human interaction per experiment) |
 | **E2 — D0 flash RE** (r3 F3-3, r4 F4-3) | G4 entry; W8/O13 support | Clean dump via *both* validated routes (TL866 + 68k BDM), verified restore, message-ID enum registry extracted; dumps held in private storage outside the public repository |
 | **E3 — F0 census** (O2/O12) | G2 exit; G6 fidelity call | Every fleet box's d-screen set recorded; platform table built; guide residency known per platform; CPSC 02-227 cord check logged |
-| **E4 — SEM bench** (r4 F4-2) | G2 entry; G3 entry (license) | ACP presence + **license state** verified (FPK selectable, not greyed); SEM-EM jar + MIBs archived to git; tsp loop via GigE → RF out confirmed on the meter; W4 fallback re-documented |
+| **E4 — SEM bench** (r4 F4-2) | G2 entry | SEM reachable on the bench; tsp loop via GigE → RF out confirmed on the meter; W4 fallback re-documented. (The former G3-entry responsibilities — ACP license state, SEM-EM jar + MIBs archival — are retired with G3 per ADR-007.) |
 
 ### 4.1 Slice C/D tracking (status, 2026-11-27)
 
@@ -315,13 +329,15 @@ missing.
   Console is still born with a live workbench because G1's evidence pack
   demands one.
 - **Interconnect R0–R5** (Interconnect spec §8): R1 (loopback hub with
-  netem) is its own mini-gate with the same evidence rules; R3 requires
-  G3's V1 bench check first; R-gates open only after G6.
+  netem) is its own mini-gate with the same evidence rules; R3's former
+  "G3 V1 bench check" prerequisite is retired with G3 (ADR-007);
+  R-gates remain closed until G6.
 - **S3 analog tier:** registered stretch, no gate defined until scoped.
-- **S4 VOD/PPV:** P1–P3 (CAPPV, IPPV, NVOD) proposed as G3/G5/G6 checklist
+- **S4 VOD/PPV:** P1–P3 (CAPPV, IPPV, NVOD) proposed as G5/G6 checklist
   items in `VOD & PPV Simulation Specification — mini-headend.md` §7 —
-  **proposals awaiting Marshal's disposition**; true session VOD = registered
-  stretch, no gate defined until scoped.
+  **proposals awaiting Marshal's disposition**; the former G3 anchor
+  for CAPPV falls back to G5 with G3's retirement (ADR-007). True session
+  VOD = registered stretch, no gate defined until scoped.
 - **S5 Billing & subscriber management:** accounts, rate cards, immutable
   ledger, fictitious statements/payments, dunning-driven disconnect/reconnect,
   and the documented Billing API proposed as G6 checklist items in
@@ -407,7 +423,7 @@ carrier drift — F4 escalation path, not a default buy).
 | G0.5 | — | — | — | — |
 | G1 | — | — | — | — |
 | G2 | — | — | — | — |
-| G3 | — | — | — | — |
+| G3 | 2026-12-09 | RETIRED | — | not issued; see 2026-12-09 scope correction (ADR-007) |
 | G4 | — | — | — | — |
 | G5 | — | — | — | — |
 | G6 | — | — | — | — |
@@ -434,8 +450,9 @@ one — it is not a writing phase after the coding phase. Concretely:
 
 - **The doc site:** everything under `docs/` builds into an mdBook site on
   every CI run. Broken internal links fail the build. The published
-  artifact is attached to every gate tag, so `gate/g3` forever includes
-  the docs exactly as they stood when G3 passed.
+  artifact is attached to every gate tag, so each `gate/gN` forever
+  includes the docs exactly as they stood when that gate passed. (G3 is
+  retired per ADR-007; no `gate/g3` tag will be issued.)
 - **What's in it:** the O4 protocol document (every message family with
   its documented/hypothesized/verified status and evidence backrefs),
   the PHY/stream parameters, the runbook (Marshal-style build log with

@@ -14,19 +14,27 @@ them. The Oob side depends only on this document and on ADR-006.
 
 - **Direction:** Downlink → Oob (`oob-playout`).
 - **Transport:** UDP/GigE; one PID set per virtual channel.
-- **Payload:** **MPEG-2 elementary PES streams** (one video PID, one or
-  more audio PIDs, PCR-bearing PID identified in the binding).
-  **No PMT, no CAT, no SI on the wire.** `oob-mux` assembles PSI/SI
-  from `oob-dac`'s lineup/VCM (ADR-006 D6).
-- **PCR.** Driven by Downlink. The SEM reclocks on its downstream path
-  (ADR-008); software QAM honours Downlink PCR directly.
-- **Codec pins (§8, enforced at ingest, ADR-006 D5).** MPEG-2 MP@ML 480i
-  video; AC-3 192–384 kbps or MP2 audio. Off-pin ingest is rejected
-  with an audit entry in `history_event` (ADR-011).
+- **Payload: MPEG-2 Transport Stream (188-byte TS packets) carrying
+  PAT and the elementary-stream PIDs for one virtual channel** —
+  video (PES-encapsulated in TS), one or more audio PES streams
+  (PES-encapsulated in TS), and the PCR carried in TS adaptation fields
+  of the PCR-bearing PID named in the binding. **PMT, CAT and SI are
+  omitted on the wire;** `oob-mux` assembles PAT/PMT/CAT/SI into the
+  TS Oob emits to the modulator adapter (ADR-006 D6). "PES" alone is
+  not a wire shape — PIDs and PCR are MPEG-TS concepts; Downlink emits
+  TS whose elementary PIDs carry PES, not raw PES.
+- **PCR.** Driven by Downlink and carried in the TS adaptation field
+  of the configured PCR PID. The SEM reclocks on its downstream path
+  (ADR-008); software QAM honours Downlink's PCR directly.
+- **Codec pins (§8, enforced at ingest, ADR-006 D5).** MPEG-2 MP@ML
+  480i video; AC-3 192–384 kbps or MP2 audio. Off-pin ingest is
+  rejected with an audit entry in `history_event` (ADR-011).
 - **Binding row.** In `oob-dac`:
   - `virtual_channel_id`
   - `multicast_group`, `multicast_port`
   - `video_pid`, `audio_pids` (ordered), `pcr_pid`
+  - `transport_shape` — pinned to `ts_pat_plus_elementary_pids`
+    (no PMT/CAT/SI; Oob inserts them)
   - `codec_profile` (pin: `mpeg2_mp_ml_480i`)
   - `audio_codec_profile` (pin: `ac3_192_384` or `mp2`)
   - `scte35_pid` (optional; splice markers for the Trafficking overlay,
@@ -120,8 +128,9 @@ with the first FTP integration capture under `lab/captures/downlink-ftp/`.
 Per AGENTS.md §2, box-visible claims are made only with captures. The
 first Downlink stand-up will produce:
 
-- `lab/captures/downlink-program-feed/` — a short MPEG-2 elementary PES
-  dump with metadata (PCR observed, pin compliance, PID map).
+- `lab/captures/downlink-program-feed/` — a short MPEG-2 TS dump
+  (PAT + elementary PIDs; PES inside TS; PCR in adaptation; no
+  PMT/CAT/SI) with metadata (PCR observed, pin compliance, PID map).
 - `lab/captures/downlink-json/` — a JSON/HTTPS pull transcript for one
   library ETag and one listings ETag.
 - `lab/captures/downlink-ftp/` — one FTP session transcript (passive

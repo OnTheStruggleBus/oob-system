@@ -32,7 +32,8 @@ Marshal, orchestrator session 2026-12-09:
   (ruling 13, looser than the architect-proposed hard validator).
   Homelab-friendly stance: an 11th DCT2000 save is not refused at
   runtime.
-- **No commercial use.**
+- **Commercial deployment is unsupported** (a scope/support statement,
+  not a license restriction — see decision 4).
 - Four operator-layer surfaces: identity bundle, scenario packs,
   gameplay loops, operator wall + history ledger.
 - Subscribers as a first-class entity in `oob-dac`, scale past the
@@ -189,9 +190,16 @@ Forces:
      an 11th box save is not refused by `oob-dac`. The project *states*
      10 in docs and sample content; the software does not police it.
      Homelab-friendly.
-   - **No commercial use.** Declared in the project README and the
-     default scenario-pack text. Not enforced by code (it is a
-     license/norm issue, not a validator issue).
+   - **Commercial deployment is unsupported.** This is a **scope and
+     support statement, not a license restriction.** Oob is GPL-3.0-only
+     (the firmware subtree is GPL-2.0-only per ADR-010); the GPL permits
+     unlimited commercial use of the program and bars further
+     restrictions on the recipient (§§2, 10). ADR-011 states that a
+     commercial headend deployment is out of scope for upstream — the
+     project is a hobbyist reproduction, not a product — so no support,
+     SLA, roadmap weight or conformance claim attaches to such use.
+     Declared in the project README and the default scenario-pack text.
+     Not enforced by code or by license.
    - **Closed plant only.** §7 remains the hard rule; nothing in
      ADR-011 relaxes it.
 
