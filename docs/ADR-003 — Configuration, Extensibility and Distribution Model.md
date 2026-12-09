@@ -262,3 +262,61 @@ the source of truth when run against a local clone (the F6-4 attack).
 6. [ ] oob-dev-core: convert `ops/lineup.yaml` / `ops/units.yaml` to seed
    data plus the upstream box-type catalog when they are first created;
    no box instance in git.
+
+## Addendum — 2026-12-09 (Marshal, orchestrator session 2026-12-09)
+
+Batched with ADR-006 through ADR-013 and the amendments to ADR-002 and
+ADR-005. The decisions above still stand; this addendum records the
+deltas the batch introduces.
+
+- **§2 (one control plane).** ADR-006 affirms F6-4 across the Downlink
+  seam: Oob and Downlink each hold their own write path; neither
+  writes the other. Lineup/VCM is Oob's; schedule/library/listings are
+  Downlink's; both expose read-only mirrors over the seam wires. The
+  Trafficking overlay (C6) reads schedule and writes only Oob-local
+  reconciliation state. MCP destructive tools (ADR-012) are subject to
+  the same F6-10 policy layer as the Console; the MCP server is
+  localhost-only by default.
+- **§4 (distribution).** Oob ships the homebrew DCT2000 reference
+  firmware under **GPL-2.0-only** (ADR-010), a deliberate license
+  split from Oob main's GPL-3.0-only to match the kernel/m68k embedded
+  era (ADR-004 tier reasoning). Factory DCT2000 firmware stays in
+  private storage per §5. Oob also ships **scenario packs** (ADR-011)
+  and **theme packs** (ADR-013) as community-pack siblings: one
+  envelope, `pack_kind` discriminates (`theme`, `scenario`,
+  `brand_skin`, `box_type_profile`, `message_template`). The Chromium
+  Prevue backend ships as a bundled Podman image (ADR-013 D6). Oob
+  ships no CA material and no broadcaster content.
+- **§5 (secrets tier).** ADR-007 removes DCII crypto from committed
+  scope. The secrets tier shrinks to **captures-only** — box-identifying
+  captures remain encrypted under the approved git-crypt tier or in
+  private storage. FPK and CA-system IDs are no longer live concerns.
+- **Layer-1 object list grows.** Add rows for:
+  - `subscriber`, `subscriber_box_binding`, `ticket`, `history_event`,
+    `scenario_pack`, `scenario_event`, `operator_identity`,
+    `fictional_subscriber` (ADR-011).
+  - `firmware_prefs`, `firmware_revision` (ADR-010); revisions carry a
+    `semver` string (Marshal's ruling 18).
+  - `remote_library_binding`, `remote_schedule_binding` (ADR-006):
+    transport is JSON/HTTPS, file-drop/rsync, or FTP (passive default,
+    active opt-in per binding; anonymous allowed per binding; Marshal's
+    rulings 16, 17).
+  - `modulator_backend_config` (ADR-008), keyed by backend.
+  - `theme_pack` rows and MCP server config rows (ADR-012, ADR-013).
+- **Brand-skin slot paragraph.** Per ADR-006, the Downlink deployment
+  supplies the brand-skin asset; the Oob slot still holds the slot and
+  server-side validation. The Prevue callsign slot is an
+  **empty-and-optional** per-deployment string in the operator identity
+  bundle (ADR-011 D1(a)) and ships blank or as an obvious placeholder
+  in sample packs (ADR-006 D9, Marshal's ruling 14). The Prevue
+  renderer runs without a callsign (blank strip or placeholder).
+- **F6-10 policy layer scope.** MCP destructive tools are subject to
+  F6-10 (ADR-012 D4). The `sacrificial-only CDL lock` (QA-7) stays as
+  an owner-role setting; a new **`sacrificial-unit-verified`** label
+  attaches at G4 on any firmware-subtree or physical-DCT2000 card
+  (Marshal's ruling 8; the board-rule record itself is in the board
+  README, not in this ADR).
+- **Max 10 boxes is schema-CI only** (Marshal's ruling 13). The 10 is
+  the hobbyist profile statement, enforced on `ops/units.yaml` seed-
+  data schema CI. **No save-path validator** refuses an 11th save at
+  runtime. Homelab-friendly stance.

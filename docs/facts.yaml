@@ -61,6 +61,96 @@ decisions:
   ADR-001: proposed (rev 8)
   ADR-002: accepted 2026-11-22
   ADR-003: accepted 2026-11-22     # the amended r6 F6-4
+  ADR-004: proposed
+  ADR-005: proposed
+  ADR-006: proposed                # Downlink seam
+  ADR-007: proposed                # DCII scope correction
+  ADR-008: proposed                # QAM modulator adapter abstraction
+  ADR-009: proposed                # Virtual box subsystem (oob-emu)
+  ADR-010: proposed                # DCT2000 reference firmware
+  ADR-011: proposed                # Operator layer
+  ADR-012: proposed                # MCP host integration
+  ADR-013: proposed                # Theming system + Prevue backends
+
+sister_project:
+  name: Downlink                   # ADR-006, Marshal 2026-12-09
+  seam_wires:
+    - program_feed_ts              # Downlink -> Oob SEM/adapter, elementary PES
+    - library_metadata             # Downlink -> Oob, three transports
+    - listings_feed                # Downlink -> Oob, three transports
+    - lineup_vcm_mirror            # Oob -> Downlink, read-only
+  transports: [json_https_pull, file_drop_rsync, ftp]   # Marshal rulings 16, 17
+  ftp:
+    mode_default: passive          # active opt-in per binding
+    anonymous: allowed per binding
+  r12_cache: local_file_snapshot_with_ttl                # Marshal ruling 16
+  one_write_path_per_repo: F6-4 reaffirmed               # ADR-006 D4
+
+scope_correction:                  # ADR-007
+  dcii_crypto: removed from committed scope
+  retired_milestones: [M3]
+  retired_gates: [G3]              # non-contiguous numbering by design
+  gate_stack: [G0, G0.5, G1, G2, G4, G5, G6]
+  fpk_kill_criterion: retired
+  oob_msg_status_scale: [documented, hypothesized, verified, reserved]
+  secrets_tier: captures only      # FPK and CA-system IDs no longer live
+
+workstreams_new:                   # Marshal ruling 1, 2026-12-09
+  W9: oob-emu
+  W10: operator-layer
+  W11: firmware-subtree
+  W-ops: operations/scenario
+  wip_caps:                        # Marshal ruling 7
+    W9: 1
+    W10: 1
+    W11: 1
+
+console_slots:                     # ADR-005 addendum; Marshal ruling 3
+  budget: 5 primary + 2 overlays + 1 poppable wall
+  primary: [factory-init-and-enrol, lineup-and-vcm, vueguide-studio, code-download-campaign, firmware-prefs]
+  overlays: [trafficking-C6, theme-pack-generator]       # C6 is Marshal ruling 2
+  poppable_wall:
+    name: operator-wall
+    url: /wall                     # Marshal ruling 11
+
+firmware:
+  subtree_path: firmware/dct2000/
+  license: GPL-2.0-only            # ADR-010 D1, Marshal ruling 9
+  main_repo_license: GPL-3.0-only  # deliberate split per ADR-004 tier reasoning
+  versioning: semver               # Marshal ruling 18
+  cross_toolchain: m68k-elf-gcc    # AGENTS.md §10
+  label_sacrificial_unit_verified: attaches at G4   # Marshal ruling 8
+
+modulator:
+  first_class: [oob-mod-sem, oob-mod-swqam]           # ADR-008 D2
+  second_class_pattern: community/contrib             # ADR-008 D3
+
+virtual_box:
+  tiers: [oob-emu-proto, oob-emu-m68k]                # ADR-009 D1
+  unit_db_types: [virtual_proto, virtual_m68k]        # ADR-009 D2
+  usb_first_class: [hauppauge-wintv-dualhd, hdhomerun-connect]
+  default_input: on_screen_remote_widget              # ADR-009 D4
+  shell_placement: oob_console_browser_surface        # ADR-009 D5
+
+mcp:
+  oob_crate: oob-mcp                # sibling, Marshal ruling 10
+  downlink_crate: dl-mcp
+  manifest_source: oob-po drafts    # Marshal ruling 15
+  localhost_default: true
+  destructive_policy: F6-10         # Marshal ruling 12
+
+theming:
+  theme_pack_format: json           # ADR-013 D1
+  generator_v0_params: [era, region, palette, typography]   # Marshal ruling 20
+  prevue_backends: [external, chromium, uae, ffmpeg]        # ADR-013 D6
+  chromium_backend: bundled_podman_image                    # Marshal ruling 20
+  community_pack_siblings: [theme, scenario, brand_skin, box_type_profile, message_template]
+
+operator_layer:                    # ADR-011
+  max_physical_box_profile: 10      # schema-CI on seed data only
+  save_path_hard_cap: false         # Marshal ruling 13 — looser than hard-lock
+  callsign_slot: empty_and_optional # Marshal ruling 14
+  commercial_use: not_permitted
 
 review_dispositions:               # all by Marshal
   r3: {findings: "F3-1..F3-11", state: accepted, date: 2026-11-22}
