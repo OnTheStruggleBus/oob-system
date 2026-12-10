@@ -104,9 +104,10 @@ committed scope:
   clone / LibreSDR) is a first-class modulator backend alongside the
   period-authentic Motorola SEM. The primary SDR is chosen at the
   G0.5 bench by the F4-1 level log.
-- **Fictional subscribers** are first-class entities in `oob-dac` with
-  temporal box↔subscriber bindings. Easy reassign (F6-10-gated) moves
-  entitlements with the household.
+- **Fictional subscribers** (future-state, S5) — temporal box↔subscriber
+  bindings with easy reassign (F6-10-gated) that moves entitlements with
+  the household. Persistence owner is open pending the Billing spec
+  (ADR-011 D2, reopened 2026-12-10).
 - **Gameplay loops** — NVRAM dies, VCM updates fail, hunt-table
   carriers degrade; fictional-subscriber trouble tickets drive the
   diagnostic surface.
