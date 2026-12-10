@@ -1,391 +1,256 @@
-# Oob — an out-of-band headend for DCT-class cable boxes
+# Oob — a faithful homelab reproduction of a DCII-shape cable headend
 
-*An MVPD of one.* — **Oob: An AncientEnterprise Venture**
+**Oob** is a software reproduction of a GI/Motorola DCII-shape cable
+television headend — the DAC 6000 controller, OM-class out-of-band
+modulator, KLS/DLS code download system, STARVUE II / STARFONE return
+paths, and the guide-data feed — operated as a **closed home-lab RF
+plant** so real DCT2000-class cable boxes boot, tune clear services,
+receive code download, and show a period-authentic program guide again.
 
-**Oob** is a faithful software reproduction of a decommissioned
-GI/Motorola cable television headend — the DAC 6000 controller, OM
-1000/2000 out-of-band modulator, KLS/DLS code download system, STARVUE II /
-STARFONE return paths, and the guide data feed — operated as a closed
-home-lab RF plant so that real DCT2000/2500-series cable boxes boot,
-authorize, tune, download code, and show their resident program guide
-again.
+The project is a **homelab / hobbyist tradition** piece. The fleet
+hardware is the referee: every behaviour is validated against box
+diagnostics, never assumptions. The lab/estate nickname is
+**mini-headend**; the guide stack is **VueGuide+**; the operator UI is
+**Oob Console**. The operator brand skin is a per-deployment config
+slot — no preset operator identity ships.
 
-The boxes are the referee: every behavior is validated against fleet
-hardware diagnostics, never assumptions. **mini-headend** is the lab/estate
-nickname; the guide stack is **VueGuide+**; the operator UI is **Oob
-Console**. Oob is **operator-agnostic by design** — the guide and Console
-brand skin is a per-deployment config slot, no preset operator identity
-ships, and the project is built so others can stand up their own plants,
-interconnect them, share configs, and transfer subscribers.
+**Commercial deployment is unsupported** — that is a scope and support
+statement, not a license restriction. Oob is GPL-3.0-only (the firmware
+subtree is GPL-2.0-only; see "License" below); the GPL permits unlimited
+commercial use of the program and bars further restrictions. ADR-011
+simply says: this project is for hobbyist closed-plant reproduction, so
+no roadmap weight, SLA, conformance claim or upstream support attaches
+to a commercial operator-headend deployment.
 
-## What it reproduces
+## What's in — what's out
 
-| Original system | Role in the original network | Oob realization |
-| --- | --- | --- |
-| **DAC 6000** (Digital Addressable Controller) | System brain: unit database, entitlements, message scheduler, operator interface | `oob-dac` — Rust daemon, sqlite unit DB, WireLink-verb admin API |
-| **OM 1000/2000** (OOB Modulator) | Out-of-band control channel (QPSK, 1.024 Msym/s, 70–130 MHz) | GNU Radio flowgraph → SDR from the supported set (HackRF One clone, ADALM-Pluto range-hacked, LibreSDR; primary chosen at the G0.5 bench by the F4-1 level log) |
-| **KLS/DLS** (Code Download System) | Firmware/application delivery to boxes as 68k objects over the OOB stream | `oob-cdl` — .obj/.dat loader + carousel builder |
-| **SEM V8** (SmartStream Encryptor Modulator) | Edge QAM + MediaCipher encryption | **Period hardware in the estate** — Motorola SEM V8, P/N 507199-001-00, ACP encryption module confirmed |
-| **STARVUE II** | Upstream return-path receiver (5–42 MHz) | SDR receive flowgraph (stretch S1) |
-| **STARFONE** | Telephone return path for purchases/polls | `oob-starfone` — modem-bank bridge to an mgetty NAS (stretch S1) |
-| **EPG inserter + TV Guide Interactive (i-Guide)** | Resident guide app fed listings over the OOB stream | **VueGuide+** (`oob-guide`) — donor app re-served over our own download system + synthesized listings feed |
-| **DAC operator terminals + WireLink BSI** | Day-to-day operations: units, messages, lineups, downloads, purchases | **Oob Console** — web front-end over the WireLink-verb API |
+ADRs 006–013, landed as one batch on 2026-12-09, reset the project's
+committed scope:
 
-Everything not marked "period hardware" is software we write, deployed on a
-Debian 13 host: the Rust daemons and the Console in rootless Podman
-containers, the PHY flowgraph as a host `systemd` service (ADR-002).
+**In scope (committed):**
 
-## Features
+- **Clear-tier plant.** OOB QPSK signalling, hunt-table carriers, VCM,
+  entitlements, unit DB, factory-init → unit-creation → connect
+  enrolment, STARVUE/STARFONE return.
+- **Clear-tier playout** through `oob-playout` + a pluggable
+  [modulator adapter](docs/ADR-008%20—%20QAM%20Modulator%20Adapter%20Abstraction.md)
+  (first-class: Motorola SEM V8, software QAM over GNU Radio + an SDR
+  from the supported set; community-contrib: ZeeVee, Blonder-Tongue,
+  Pico Digital, VeCOAX, Thor, Harmonic).
+- **Homebrew DCT2000 reference firmware** —
+  [GPL-2.0-only cleanroom firmware](docs/ADR-010%20—%20DCT2000%20Reference%20Firmware%20and%20Build%20Pipeline.md)
+  authored from datasheets and air-reverse-engineered protocol
+  knowledge; delivered to boxes over CDL (primary) or TL866/BDM
+  (bootstrap). Same binary runs on real DCT2000s and on `oob-emu-m68k`.
+- **Virtual boxes** —
+  [`oob-emu-proto`](docs/ADR-009%20—%20Virtual%20Box%20Subsystem.md) (Rust
+  state machine, zero firmware, zero barrier) and `oob-emu-m68k` (m68k
+  CPU core + DCT2000-shaped I/O harness; boots the same firmware a
+  real box does). Virtual boxes live in the unit DB with the same
+  validators as physical boxes.
+- **USB peripherals** for virtual boxes: **ATSC USB tuners** (Hauppauge
+  WinTV-dualHD via `libdvbv5`) and **HDHomeRun Connect** for sourcing
+  clear OTA content; USB-IR, USB video capture, USB audio out, and
+  USB-serial for the diagnostic port as enhancements.
+- **Operator layer** —
+  [identity bundle, scenario packs, gameplay loops, Operator Wall at
+  `/wall`, fictional subscribers](docs/ADR-011%20—%20Operator%20Layer.md).
+  Period-authentic degradation (NVRAM death, VCM-update failure,
+  carrier degradation) drives a trouble-ticket simulator.
+- **MCP host-mode** — a sibling
+  [`oob-mcp`](docs/ADR-012%20—%20MCP%20Host%20Integration.md) crate
+  exposes per-install, labber-controlled tool surfaces (theme packs,
+  firmware prefs, CDL campaigns, scenario primitives). Localhost-only
+  by default; destructive tools require the F6-10 confirmation token.
+- **Theming system** — a
+  [JSON theme-pack format](docs/ADR-013%20—%20Theming%20System%20and%20Pluggable%20Prevue%20Backends.md)
+  with a sliders-and-knobs generator (Oob Console, MVP) and a
+  DPaint-like Amiga-era designer (Downlink Art Director applet,
+  end-goal). Prevue-style channel renderer is Oob-side with a
+  pluggable backend (external, chromium, uae, ffmpeg).
 
-The feature set below is the design target, documented in `docs/`. Nothing
-here claims working code until the gate evidence says so — see
-[Progress](#progress-living-status) for what is actually built, and
-[How we work](#how-we-work) for why.
+**Out of scope (explicitly):**
 
-### Control plane — `oob-dac`
+- **No DCII crypto.** Scope-corrected on 2026-12-09:
+  [ADR-007](docs/ADR-007%20—%20DCII%20Scope%20Correction.md) retires
+  milestone M3 and gate G3 — no CA material is available for a
+  cleanroom reproduction. The former crypto message families survive
+  as `reserved` shells in `oob-msg` so a future custom-CA profile
+  could land without wire-format churn, but no such profile is
+  planned. The committed definition of done is clear-tier.
+- **No station-side authoring.** Program scheduling, the library/clip
+  store, bumpers, promos, Master Control and Art Director live in the
+  **Downlink sister repo** (see below). The seam between Oob and
+  Downlink is fixed by
+  [ADR-006](docs/ADR-006%20—%20Downlink%20Seam%20and%20Station%20Headend%20Split.md).
+- **No real broadcaster content, ever.** Playout is self-authored
+  loops and authored listings only. No off-air redistribution.
+- **No GitHub credentials or cloud API keys in the running system.**
+  Oob opens no PRs. The running system is operated through its
+  Console; the repository is for developing Oob.
 
-- **Unit database** (sqlite) implementing the DAC's Define Terminal schema:
-  terminal type (One-Way / Fone-Way / Two-Way / Ethernet / DOCSIS), 40-bit
-  unit address, 24-bit DAC terminal ID, serial, account, plant assignment,
-  poll state, chronic non-responder tracking.
-- **Enrollment done the period way:** the operator adds the terminal, then
-  the headend sends the sequence — factory-init → unit-creation → connect
-  (manual-confirmed order). No over-the-air auto-enrollment, exactly like
-  the original; the unit DB *is* the enrollment mechanism.
-- **Entitlements:** service/program/package authorization, the single
-  shared IPPV impulse tier, per-terminal impulse credit and purchase
-  limits, Clear PIN (Event / Parental Control / All).
-- **Scheduler:** the DAC's Define Operations model — bulk operations
-  (All Terminals / ID range / single × RADD, plant, type filters),
-  ≥250 ms inter-terminal delay, repeat-every scheduling, auto-generated
-  operations (Global Auth Refresh, Channel Map, **Insert System Time**,
-  Compute DST Interval, Code Download, **PPV Window Auth**), and the full
-  New → Request Sent → … → Completed/Failed lifecycle.
-- **WireLink-verb admin API** (tokio + axum, utoipa → OpenAPI with CI
-  drift checks) — the only interface the Console ever talks to.
-- **Business-system endpoint** (S4, proposed): a WireLink 600/700-series
-  BSI server so the Console can play business system — PPV program
-  downloads with BSG handles, call-ahead authorizations, impulse purchase
-  uploads, orphan-purchase handling.
+## The hobbyist stance
 
-### Transport — `oob-mux`
+- **Max 10 physical DCT2000 boxes per install** — a profile statement,
+  enforced only as `ops/units.yaml` schema CI on seed data. The
+  runtime save path does not refuse an 11th box; homelab-friendly.
+- **Unbounded virtual boxes.** `oob-emu-proto` runs with no hardware
+  whatsoever; `oob-emu-m68k` runs the homebrew firmware against an
+  m68k core. Scenario packs scale through virtual boxes.
+- **USB ATSC tuners and HDHomeRun** source clear content to virtual
+  boxes (for the "watching OTA channels" workflow) without touching
+  regulated bands.
+- **Software QAM** (GNU Radio + ADALM-Pluto range-hacked / HackRF One
+  clone / LibreSDR) is a first-class modulator backend alongside the
+  period-authentic Motorola SEM. The primary SDR is chosen at the
+  G0.5 bench by the F4-1 level log.
+- **Fictional subscribers** are first-class entities in `oob-dac` with
+  temporal box↔subscriber bindings. Easy reassign (F6-10-gated) moves
+  entitlements with the household.
+- **Gameplay loops** — NVRAM dies, VCM updates fail, hunt-table
+  carriers degrade; fictional-subscriber trouble tickets drive the
+  diagnostic surface.
+- **Scenario packs** ship worlds: *1997 upstart with 32 channels*,
+  *college-town micro-op*, *converting a 1985 analog plant in 1998*.
 
-- MPEG-TS writer (188-byte packets, asynchronous, null-stuffed) feeding
-  the OOB QPSK stream at **1.024 Msym/s**; the flowgraph owns timing.
-- **DCII-flavored PSI/SI** (PAT/PMT/CAT/NIT + CA descriptors with
-  GI/Motorola CA-system IDs) — not vanilla DVB tables; validated box-side
-  via the d 15/d 16 diagnostic dumps.
-- PID plan and a ~1000 Kbps **insertion-bandwidth shaper**
-  (criterion-benched).
-- **Ten-carrier hunt table** in the box's fixed scroll order
-  (75.25 → 104.20 → 72.75 → … MHz) with the acceptance-critical
-  **EMM provider IDs 0x0000/0x0001** from day one.
+## Downlink sister repo
 
-### Protocol — `oob-msg`
+Station-side authoring — schedule DB, library/clip store, theme-pack
+designer, Master Control — lives in a separate **Downlink** project
+that Marshal creates. Oob is the plant; Downlink is the station that
+sends via uplink to the plant's downlink. The seam is fixed by
+[ADR-006](docs/ADR-006%20—%20Downlink%20Seam%20and%20Station%20Headend%20Split.md):
 
-- The GI out-of-band message layer as code — the crate *is* the O4
-  protocol document.
-- Every message family carries a status — `documented` (manual-sourced),
-  `hypothesized` (constructed, unverified), `verified` (box-accepted,
-  capture-referenced) — promoted only on capture evidence.
-- Catalog seeded from the DAC §11 operations catalog and the install
-  manual's E-code remedies: connect, VCM, region, inband-processor,
-  general, multicast-16, phone, the poll family, disconnect, code-download
-  control, system time.
+- Program-feed wire (primary): MPEG-2 TS carrying PAT and the
+  elementary-stream PIDs (PES in TS, PCR in TS adaptation); `oob-mux`
+  inserts PMT/CAT/SI.
+- Library/metadata and listings wires: three transports —
+  JSON/HTTPS pull (default), file-drop/rsync, FTP (Tribune TMS
+  style; passive default; anonymous allowed per binding).
+- Lineup/VCM read-only mirror Oob → Downlink.
+- **One write path per repo (F6-4 reaffirmed).** Neither repo writes
+  the other.
 
-### Code download — `oob-cdl`
+Interactive guides (VueGuide+, R12 fallback, the Prevue-style video
+guide channel renderer) stay on the Oob side and consume Downlink's
+wires. The brand-skin asset slot stays on Oob; Downlink supplies the
+asset.
 
-- DLS `.obj` / `.dat` loader and carousel builder; download control riding
-  the EMM stream.
-- **Platform → object compatibility** keyed on census Platform/Family/
-  Model IDs — DCT2000 objects are 68k, DCT2500 are Broadcom/MIPS, and
-  donors never cross platforms.
-- Donor-object re-serving (the guide app is the first customer) and the
-  **modified-object round trip**: patch a string resource, download,
-  capture the changed behavior — mutation as proof of understanding.
-- Gated on D0: two validated flash recovery routes (TL866 + 68k BDM)
-  before any download enable.
+## Status
 
-### Playout — `oob-playout`
+- **G0 passed** (retroactive); **G0.5 open** (the PHY-ready gate; see
+  the Milestones doc).
+- **Foundation ADR batch (ADR-006 through ADR-013) landing on PR #168**
+  — the scope correction, the Downlink seam, the modulator adapter
+  trait, the virtual box subsystem, the homebrew firmware pipeline,
+  the operator layer, the MCP host integration, and the theming
+  system all accepted as one coherent pack.
+- Slices C and D (`oob-mux`/`oob-msg` and `oob-dac`) under way in the
+  workspace; nothing through a gate.
+- Backlog #118–#167 shaped post-batch by oob-po against the expanded
+  scope (seam consumers, Trafficking C6 overlay, Operator Wall,
+  subscribers, scenario packs, firmware prefs, `oob-fwbuild`,
+  modulator adapter + first two backends, `oob-emu-proto`, USB
+  subsystem, `oob-mcp`, theme-pack format, generator v0 applet,
+  sample theme packs).
 
-- Clear-tier **MPEG-2 MP@ML 480i** playout (ffmpeg / tsduck) over UDP/GigE
-  into the SEM V8's Annex B QAMs; CBR per J.83 Annex B with tsp policing.
-- Audio: MPEG-1 Layer II (Musicam) primary; AC-3 only where the census
-  confirms decoder support. Never anything newer — a box that can't decode
-  masquerades as a tuning failure.
-- Self-authored content only, ever; barker/EPG channels and the PPV
-  ordering-instruction slate as first-class services.
-- NVOD stagger-set generator (S4, proposed): N offset instances of one
-  feature, each a scheduled PPV service with its own epochs.
+Gate register and workstream state are authoritative in
+[`docs/Project Milestones & Stage Gates — mini-headend.md`](docs/Project%20Milestones%20&%20Stage%20Gates%20—%20mini-headend.md).
 
-### Guide — `oob-guide` (VueGuide+)
+## Governance / contributing
 
-- **Residency-first:** census the fleet for the resident guide app
-  (expected i-Guide), re-serve a donor object to the fleet over `oob-cdl`,
-  then synthesize the listings feed in whatever format the resident app
-  parses — discovered box-as-oracle, with the d 14 message-type counters
-  as the transport oracle.
-- Listings synthesizer: schedule DB (W4 amendment; seeded from `lineup.yaml`) → feed; per-program
-  attributes evidenced by the period frame corpus (genre colors,
-  ratings, cast synopses, PPV price/`$` badging, preview links).
-- The guide feed is an **always-on service** under watchdog; the nightly
-  canary asserts grid population, not just authorization.
-- Fallbacks in order (risk R12): donor object sourced fleet-externally →
-  **headend-rendered Prevue-style video guide channel** → native
-  substitute grid (explicitly degraded, optional), themed
-  **Navigator/Passport** per the operator's preference.
+[`AGENTS.md`](AGENTS.md) is the operating contract — read it before
+you contribute. The short version:
 
-### Operator UI — Oob Console
+- **Marshal is the owner.** He authorizes feature scope and merges
+  every PR (his merge is the approval).
+- **Role reviews, two lenses.** oob-qa reviews bugs; oob-architect
+  reviews drift. No other role comments on a PR.
+- **Closed plant is a hard rule** (§7). Dummy load first; leakage
+  sweep before connecting any coax; nothing radiates.
+- **Destructive box operations default to the sacrificial unit** (§7,
+  §11). Code download, cold initialize, flash write-back —
+  sacrificial DCT2000 first, D0 verified restore before any fleet box.
+  The `sacrificial-unit-verified` label attaches at G4 on any
+  firmware-subtree or physical-DCT2000 card.
+- **Every experiment is a commit.** The box is the referee; no
+  capture, no evidence.
+- **Documentation is a build artifact** — change and docs land in the
+  same commit; mdBook builds in CI; no gate passes with stale docs.
 
-- Web front-end, API-first: generated types from `openapi.json`, no logic
-  the admin API doesn't expose.
-- Fleet registry (the Define Terminal schema), ops views mirroring the
-  DAC's operation lifecycle, program schedule editor (over the schedule DB, W4 amendment), purchase ledger and
-  orphan-purchase queue, per-terminal credit display, Clear PIN op.
-- **Born as the experiment workbench** — Console phase C0 is a G1 exit
-  requirement, because the discovery gate's evidence pack demands it.
-- Six operator journeys, all passing without SSH by G6; a museum-mode
-  reader against the versioned mdBook.
-- **Billing & subscriber management** (S5, proposed): accounts, rate
-  cards, an immutable ledger, period-styled fictitious statements,
-  fictitious payments, and non-pay disconnect/reconnect that drives real
-  DAC entitlements — fronted by a fully documented Billing API (OpenAPI
-  3.1, CI drift-checked). The theater layer: the subscribers are friends
-  and the monthly bill is half the fun.
+## License
 
-### Return path (stretch S1)
+- **Oob main repository:** GPL-3.0-only (see [`LICENSE`](LICENSE)).
+- **Firmware subtree (`firmware/dct2000/`):** GPL-2.0-only, a
+  deliberate split documented in
+  [ADR-010](docs/ADR-010%20—%20DCT2000%20Reference%20Firmware%20and%20Build%20Pipeline.md)
+  D1 to match the kernel/m68k embedded era. The firmware is a
+  separate artefact built with a cross-toolchain and loaded as opaque
+  bytes; there is no in-process linking with Oob's Rust code, so the
+  license split carries no linking issue (ADR-004 tier reasoning).
+- Both licenses **permit unlimited commercial use** and bar further
+  restrictions on recipients (GPL-3 §§2, 10; GPL-2 §§5, 6). The
+  hobbyist scope above is a project posture, not a legal restriction.
 
-- `oob-starfone`: STARFONE telephone return via an mgetty modem bank;
-  STARVUE II upstream demod on an RX SDR (5–42 MHz).
-- The poll family — Purchase Poll, Diagnostic Poll, Chronic Non-Responding
-  Poll — closing the loop on impulse purchases and fleet health, with the
-  box's d 12 sign-on state machine and d 13 MAC tables as observables.
+## Safety and intent
 
-### Lab harness
+Closed plant only. Several OOB carriers sit inside the FM broadcast
+band, so shielding and termination are policy, not preference.
+Self-authored content only. Self-owned hardware only. Sacrificial-
+unit discipline on every destructive box operation. Nothing here
+touches a live cable network, a licensed service, or anyone else's
+content — the subscribers are boxes that would otherwise be
+landfill, and the output is working history plus a public protocol
+document.
 
-- **E1 capture rig:** camera OCR of the 7-segment front panel,
-  capture-card diagnostic-screen grabs, DCT2500 RS-232 console scrape —
-  the discovery loop's eyes, zero human interaction per iteration.
-- Every experiment is a commit: message template hash → box response →
-  verdict. Nightly hardware canary post-M1 (reboot → assert `E 00` →
-  scrape d 02/d 15) guards passed gates.
+## Documentation map
 
-## Roadmap
+Everything human-readable lives in [`docs/`](docs/) and builds into
+an mdBook site in CI. Build locally with `mdbook build` (output in
+`target/book/html`); the SUMMARY is regenerated from the Overview's
+document map by `ops/docs-summary.py`. Start here:
 
-Every milestone ends at a **gate** — an evidence pack plus an
-owner-dispositioned review. Work does not "finish," it *passes*.
-
-| Gate | Milestone | Goal | Review |
-| --- | --- | --- | --- |
-| **G0** | M0 — Foundations | Documentation base built; manuals mined; plan + ADR current | checklist (retroactive) |
-| **G0.5** | M0.5 — PHY ready | OOB transport understood and reproducible on the bench | checklist |
-| **G1** | M1 — First connect | A box enrolls and reaches `E 00` from our stream alone | **major (adversarial)** |
-| **G2** | M2 — Clear tier | Boxes tune and decode live services from the SEM | checklist |
-| **G3** | M3 — FPK tier | The encrypted tier decodes fleet-wide via the SEM ACP | **major (adversarial)** |
-| **G4** | M4 — Code download | A download campaign lands, mutates, and rolls back safely | checklist + drills |
-| **G5** | M5 — Return path (S1) | A box answers a poll end-to-end | checklist (stretch) |
-| **G6** | M6 — Period experience | The 2001 living-room: guide populated, ops polished, canary green | **major (adversarial)** |
-
-Enabling tracks feeding the gates: **E1** capture rig → G1 entry; **E2**
-D0 flash RE → G4 entry; **E3** fleet census → G2 exit and the G6 fidelity
-call; **E4** SEM bench → G2/G3 entry.
-
-Registered stretch goals (no planning weight until scoped): **S1** return
-path (above), **S2** Interconnect — remote service delivery to hub sites
-over the internet (post-G6), **S3** analog tier (unscoped), **S4** VOD/PPV
-simulation — scheduled PPV + call-ahead, impulse PPV, NVOD; true session
-VOD registered but unscoped, **S5** billing & subscriber management —
-accounts, statements, fictitious payments, and dunning-driven disconnect,
-behind a documented Billing API.
-
-Releases are tagged `rel/<carrier>` after the hunt-table carriers in box
-scroll order: `rel/75.25` → `rel/104.20` → `rel/72.75` → …
-See the [release tag template](.github/release_tag_template.md) for the
-annotation and evidence fields.
-
-## Progress (living status)
-
-*Updated **2026-11-28** from the status snapshot of 2026-11-28 in the
-Project Overview §9. This section is maintained under the same-commit
-rule: progress lands here in the commit that makes it, and gate rule 9
-means no gate passes with it stale. The authoritative log is the gate
-register in `docs/Project Milestones & Stage Gates — mini-headend.md` §7.*
-
-**Done**
-
-- **G0 passed** (retroactive): the full documentation base — plan, ADR-001
-  lineage, operations reference, gates doc, Console spec, Interconnect
-  spec, Sci-Atlanta spec, VOD/PPV spec, HW list, prior-art scan, five
-  adversarial reviews.
-- Three period manuals mined in full: **DAC 6000 V3.1** (648 pp), **SEM V8
-  SW 7.1.x** (295 pp), **DCT2000 Installation Manual** (Dec 2001, 86 pp) —
-  banked discoveries include the ten-carrier OOB hunt table, the EMM
-  provider-ID acceptance constraint, the E-code recovery semantics, the
-  fleet-wide d 14 protocol sniffer, the d 05 addressing taxonomy, and the
-  DAC's complete enrollment/terminal-database model.
-- **Stage-gate system adopted** (G0–G6, rules 1–9, tracks E1–E4);
-  documentation declared a build artifact (mdBook in CI, gate rule 9).
-- **Adversarial reviews r3 (×11), r4 (×8), r5 (×14) dispositioned — all
-  findings accepted**, deltas folded across ten corpus files.
-- **Software architecture review r6 (×16) dispositioned — all accepted**;
-  ADR-002 (runtime architecture) accepted; ADR-003 (the amended F6-4)
-  makes Oob an operator system users configure themselves at runtime,
-  with sample content, community packs and firmware import tooling.
-- **SEM V8 in the estate**, ACP (MediaCipher FPK, DES or CSA) confirmed by
-  part number — the project's two largest risks (QAM, encryption) collapsed
-  into one period-correct appliance.
-- Prior-art scan complete: no public SCTE 55-1 Mode A headend reproduction
-  exists; the gap this project fills is documented.
-- **Guide reference corpus built:** 11 curated period references,
-  including a 13-frame i-Guide analysis, Passport Echo grids from two
-  operators, the PTCI guide-era PPV purchase flow end-to-end, and six
-  frames from the 1999 TV Guide Interactive instructional tape (three
-  guide palettes documented; three period PPV discovery surfaces).
-- **VOD/PPV simulation specified** (S4): scheduled PPV, impulse PPV with
-  orphan semantics, NVOD, Console-as-business-system — gate-text
-  amendments proposed, awaiting disposition.
-- **Billing & subscriber management specified** (S5): accounts, rate
-  cards, immutable ledger, period-styled fictitious statements,
-  dunning-driven disconnect/reconnect coupled to real DAC entitlements,
-  fully documented Billing API — gate-text amendments proposed, awaiting
-  disposition.
-
-**In flight — gate G0.5 (PHY ready)**
-
-- Buy list items 1–2 (OOB TX from the supported set, primary chosen at the G0.5 bench; F3-7 RF chain) → flowgraph
-  loopback BER test → metered carrier through the chain into a dummy load.
-- O7: SCTE 55-1 acquisition (two-week timebox; box-as-oracle PHY fallback
-  defined).
-- Pre-exit engineering task: mdBook scaffold + CI link-check + OpenAPI
-  drift stub (F5-10), plus the prose-vs-`facts.yaml` check (F6-13) —
-  built (`book.toml`, generated `docs/SUMMARY.md`, `ops/docs-*.py`, three
-  CI jobs, `openapi drift` still a stub until Slice D); the G0.5 evidence
-  is their green doc-site CI run.
-- Pre-exit engineering task still to do: the 24 h mux ↔ PHY pull loopback
-  (F6-2).
-
-**Under way — Slices C and D** (`oob-mux`/`oob-msg` and `oob-dac`, on the
-ADR-002 schedule Marshal ruled on 2026-11-23)
-
-- Merged to `main`, none of it through a gate:
-  - `oob-mux`: scheduler → packetizer → pacer skeleton (#14, PR #42), mux ↔
-    PHY pull seam (#15, PR #47), class-based insertion scheduler (#16,
-    PR #52), DCII-flavored PSI assemblers (#17, PR #55) and box-free stream
-    verification (#18, PR #60).
-  - `oob-dac`: sqlite store (#21, PR #43), command layer (#22, PR #51),
-    policy layer (#23, PR #57) and its fixes (#59, PR #64), and the runtime
-    configuration store (#25, PR #87).
-- Recommended next builds (Marshal picks each): #26 save-path validators,
-  then #27 REST adapter, #49 pacer control channel and #29 daemon, then #24
-  backup and restore; the #19 message catalog can take any slot.
-- Follow-ups in Backlog: #53 (scheduler candidate scan), #54 (WireLink
-  vocabulary cross-check page) and #56 (source the DCII `CA_system_id`).
-- A WireLink v3.0 corpus document is ingested on branch
-  `docs/wirelink-v3-corpus`, not yet merged; open item O15 is partly
-  acquired, with its §4 and §5 still missing.
-- Outside those slices, the runtime diagrams and architecture chapter (#38,
-  PR #89) are merged.
-
-**Next after G0.5**
-
-- **E3 fleet census** (box variants, firmware, NVRAM battery state,
-  platform/module IDs, guide residency; CPSC 02-227 cord check).
-- **E4 SEM bench bring-up** (first-contact archive, FPK license check,
-  GigE → RF loop), **E1 capture rig**, **E2 D0 flash routes**.
-- G1: the first connect-message experiments against the sacrificial box.
-
-**Awaiting Marshal (manual actions, no agent can do these)**
-
-ADR-001 approval (rev 8) ·
-git-crypt init + key escrow (G1 entry requirement) · buy list purchases ·
-confirmation that the Slice C/D ruling covers #49 · restricted-document
-acquisitions O7, O16 and the rest of O15 (upload pattern) · VOD/PPV §7 and
-billing §7 gate-proposal dispositions · repository setting "require
-approval for workflows from outside collaborators" (r6 F6-8) ·
-add `agent-guard` and the F5-10 CI jobs `mdbook (link check)`,
-`docs facts` and `openapi drift` to the `main` ruleset's required checks
-(the ruleset itself is in place; AGENTS.md §6 rule 6).
-
-## How we work
-
-1. **The boxes are the referee** — a claim without a capture is not
-   evidence; fleet diagnostics outrank assumptions.
-2. **The census defines "correct"** — the fleet's actual hardware and
-   resident apps decide what the headend must speak.
-3. **Period-authentic means period-authentic** — MPEG-2 MP@ML only;
-   68k-era redraw lag is a feature; degradation modes are reproduced, not
-   papered over.
-4. **Closed plant, always** — coax, taps, dummy loads; nothing radiates,
-   nothing touches outside plant.
-5. **Self-authored content** — no off-air redistribution, ever.
-6. **Every experiment is a commit** — the protocol document grows from
-   reproducible evidence.
-7. **Software first; surplus is opportunism** — no milestone depends on
-   eBay.
-8. **Documentation is a build artifact** — change and docs land in the
-   same commit; mdBook builds in CI; no gate passes with stale docs.
-
-Process details live in [`AGENTS.md`](AGENTS.md) (agent working rules) and
-the Milestones & Stage Gates doc (the operating contract).
+| Start with | What it is |
+| --- | --- |
+| [Project Overview](docs/mini-headend%20Project%20Overview%20—%20Faithful%20Lab%20Reproduction.md) | Orientation — ground rules, topology, document map |
+| [Milestones & Stage Gates](docs/Project%20Milestones%20&%20Stage%20Gates%20—%20mini-headend.md) | The operating contract — gates G0 → G6, tracks E1–E4, gate register |
+| [Reproduction Plan](docs/Oob%20Reproduction%20Plan%20—%20mini-headend.md) | Workstreams W1–W11 + W-ops, discovery methodology, tech stack |
+| [`AGENTS.md`](AGENTS.md) | Working rules for AI agents in this repo |
+| [ADR-002](docs/ADR-002%20—%20Oob%20Runtime%20Architecture.md) | Runtime architecture (accepted) |
+| [ADR-003](docs/ADR-003%20—%20Configuration,%20Extensibility%20and%20Distribution%20Model.md) | Configuration + distribution (accepted) |
+| [ADR-006](docs/ADR-006%20—%20Downlink%20Seam%20and%20Station%20Headend%20Split.md) | Downlink seam (proposed, PR #168) |
+| [ADR-007](docs/ADR-007%20—%20DCII%20Scope%20Correction.md) | DCII scope correction (proposed, PR #168) |
+| [ADR-008](docs/ADR-008%20—%20QAM%20Modulator%20Adapter%20Abstraction.md) | QAM modulator adapter (proposed, PR #168) |
+| [ADR-009](docs/ADR-009%20—%20Virtual%20Box%20Subsystem.md) | Virtual box subsystem (proposed, PR #168) |
+| [ADR-010](docs/ADR-010%20—%20DCT2000%20Reference%20Firmware%20and%20Build%20Pipeline.md) | Homebrew DCT2000 firmware pipeline (proposed, PR #168) |
+| [ADR-011](docs/ADR-011%20—%20Operator%20Layer.md) | Operator layer (proposed, PR #168) |
+| [ADR-012](docs/ADR-012%20—%20MCP%20Host%20Integration.md) | MCP host integration (proposed, PR #168) |
+| [ADR-013](docs/ADR-013%20—%20Theming%20System%20and%20Pluggable%20Prevue%20Backends.md) | Theming system + Prevue backends (proposed, PR #168) |
 
 ## Repository layout
 
 ```
-crates/      oob-dac, oob-mux, oob-msg, oob-cdl, oob-playout,
-             oob-starfone, oob-guide (Rust workspace)
-flowgraphs/  GNU Radio OOB TX / STARVUE RX — versioned here
+crates/      oob-dac, oob-mux, oob-msg (current)
+             oob-cdl, oob-playout, oob-starfone, oob-guide,
+             oob-mod + oob-mod-sem + oob-mod-swqam + community
+             backends, oob-fwbuild, oob-emu (-proto/-m68k/-usb/
+             -remote), oob-guide-prevue, oob-theme, oob-mcp
+             (planned per the ADR batch)
+flowgraphs/  GNU Radio OOB TX / software QAM / STARVUE RX
+firmware/    dct2000/ (GPL-2.0-only cleanroom; created by W11 work;
+             empty until that lands)
 lab/         harness/ discovery runner + captures/ box evidence
-             (git-crypt tier)
+             (git-crypt tier — captures-only after ADR-007)
 ops/         lineup.yaml, units.yaml (seed data + box-type catalog,
-             schema-validated; ADR-003), CI
-             (nightly canary), agent-guard.py (agent command guard),
-             check-agent-hooks.py (CI: every agent hook wired and blocking)
-docs/        the mdBook source — specs, protocol, runbook, reviews
+             schema-validated; ADR-003), CI (nightly canary),
+             agent-guard.py, check-agent-hooks.py
+docs/        mdBook source — specs, protocol, ADRs, runbook,
+             adversarial reviews, facts.yaml
 .github/     agent role files, PR template, workflows
 .claude/     Claude Code subagent launchers, one per role, and
-             settings.json (runs the agent guard on every shell call)
+             settings.json (agent guard on every shell call)
 .cursor/ .gemini/ .codex/ .github/hooks/
-             the same agent guard for Cursor, Gemini CLI, Codex, Copilot
-             (Kimi Code users: uv run --python 3.12 python3
+             the same agent guard for Cursor, Gemini CLI, Codex,
+             Copilot (Kimi Code users: uv run --python 3.12 python3
              ops/install-agent-guards.py)
 ```
-
-## Documentation
-
-Everything human-readable lives in [`docs/`](docs/) and builds into an
-mdBook site in CI (broken links and anchors fail the build; prose is
-checked against `docs/facts.yaml`). Build it locally with
-`mdbook build` (output in `target/book/html`); the table of contents is
-generated from the Overview's document map by `ops/docs-summary.py`, so
-add a document there, not in `docs/SUMMARY.md`. Start here:
-
-| Start with | What it is |
-| --- | --- |
-| [`docs/mini-headend Project Overview — Faithful Lab Reproduction.md`](docs/mini-headend%20Project%20Overview%20—%20Faithful%20Lab%20Reproduction.md) | Orientation — ground rules, topology, document map |
-| [`docs/Project Milestones & Stage Gates — mini-headend.md`](docs/Project%20Milestones%20&%20Stage%20Gates%20—%20mini-headend.md) | The operating contract: gates G0–G6, tracks E1–E4, tool stack, gate register |
-| [`docs/Oob Reproduction Plan — mini-headend.md`](docs/Oob%20Reproduction%20Plan%20—%20mini-headend.md) | Workstreams W1–W8, discovery methodology, tech stack, the guide frame-analysis corpus |
-| [`docs/DAC-6000 Operations Reference — Oob Design Basis.md`](docs/DAC-6000%20Operations%20Reference%20—%20Oob%20Design%20Basis.md) | Everything the DAC manual teaches, as design input |
-| [`docs/VOD & PPV Simulation Specification — mini-headend.md`](docs/VOD%20&%20PPV%20Simulation%20Specification%20—%20mini-headend.md) | The transactional layer (S4): PPV, IPPV, NVOD, VOD stretch |
-| [`docs/Billing & Subscriber Management Specification — mini-headend.md`](docs/Billing%20&%20Subscriber%20Management%20Specification%20—%20mini-headend.md) | The theater layer (S5): accounts, statements, fictitious payments, dunning, and the Billing API |
-| [`docs/Management Console Specification — Oob Console.md`](docs/Management%20Console%20Specification%20—%20Oob%20Console.md) | The operator front-end, API-first, phases C0–C5 |
-| [`docs/Remote Service Delivery Specification — Interconnect (Stretch Goal).md`](docs/Remote%20Service%20Delivery%20Specification%20—%20Interconnect%20(Stretch%20Goal).md) | S2: boxes at remote sites off this headend |
-| [`docs/Sci-Atlanta Ecosystem Specification — Explorer, DNCS, SCTE 55-2.md`](docs/Sci-Atlanta%20Ecosystem%20Specification%20—%20Explorer,%20DNCS,%20SCTE%2055-2.md) | The rival ecosystem (theming source; far-future second front) |
-| [`docs/Hardware Acquisition List — mini-headend.md`](docs/Hardware%20Acquisition%20List%20—%20mini-headend.md) | The prioritized buy list and what each item unblocks |
-| [`docs/Prior Art & External References — mini-headend.md`](docs/Prior%20Art%20&%20External%20References%20—%20mini-headend.md) | The prior-art scan and the gap this project fills |
-| [`docs/ADR-001 — Emulated GI Cable Headend for DCT2000 Revival.md`](docs/ADR-001%20—%20Emulated%20GI%20Cable%20Headend%20for%20DCT2000%20Revival.md) + adversarial reviews r1–r5 | The decision record and its review lineage |
-| [`docs/ADR-002 — Oob Runtime Architecture.md`](docs/ADR-002%20—%20Oob%20Runtime%20Architecture.md) + [adversarial review r6](docs/Reproduction%20Plan%20—%20Adversarial%20Review%20r6.md) | Runtime shape: one control-plane daemon, pull-driven mux ↔ PHY seam, traffic classes (accepted) |
-| [`docs/ADR-003 — Configuration, Extensibility and Distribution Model.md`](docs/ADR-003%20—%20Configuration,%20Extensibility%20and%20Distribution%20Model.md) | How Oob is configured and distributed: runtime-configurable by its users, community packs, firmware import tooling (accepted) |
-| [`AGENTS.md`](AGENTS.md) | Working rules for AI agents in this repo |
-
-## Safety and intent
-
-Closed plant only — coax, taps, and terminators on a bench; several OOB
-carriers sit inside the FM broadcast band, so shielding and termination
-are policy, not preference. Self-authored content only. Self-owned
-hardware only. Nothing here touches a live cable network, a licensed
-service, or anyone else's content — the subscribers are boxes that would
-otherwise be landfill, and the output is working history plus a public
-protocol document, so the next person who finds a DCT2000 at a thrift
-store can bring it back to life too.
-
-License: GPLv3 (see [LICENSE](LICENSE)).

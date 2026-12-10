@@ -19,7 +19,10 @@
   siblings), ADR-012 (MCP asset-gen tools).
 - **Does not decide:** which specific FOSS PrevueGuide project the
   external backend connects to (research; oob-expert follow-up); the
-  specific visual language of the three sample packs.
+  specific visual language of the three sample packs; the Amiga-era
+  **palette profile** or **period-font ship list** that the end-goal
+  aesthetic engine (decision 3) targets — deferred to a later
+  revision after an oob-expert research pass (see "To revisit").
 
 ## Owner direction on record
 
@@ -86,6 +89,21 @@ Forces:
        fallback chain.
      - `assets` — bitmap/SVG/font refs with role tags (`boot_splash`,
        `channel_logo`, `prevue_bumper`, `console_wallpaper`, ...).
+     - `slides/` **subdirectory** — the authored-content shelf that
+       the phase-2 designer (decision 4) writes to and the Prevue
+       renderer / `oob-playout` read from. Content types (each a PNG
+       plus a sidecar metadata JSON pair in the same directory):
+       channel bugs / station IDs, channel logos, channel ident cards,
+       into-/out-of-commercial bumpers, into-/out-of-show bumpers,
+       technical-difficulty cards, please-stand-by cards,
+       EAS/emergency-alert overlays, test patterns. A sidecar
+       `slides/aesthetic.json` documents the Amiga-aesthetic
+       constraints the pack claims (palette profile, intended fonts,
+       interlace flags, scanline flags); the validator enforces
+       shape, not pixel-accurate conformance (that is a renderer
+       concern). The `slides/` subdirectory is defined here by the
+       theme-pack format; no directory is created in-tree by this
+       ADR.
      - `bindings` — maps roles → target surfaces. A labber can bind a
        single splash asset to both `boot_splash` and `prevue_bumper`
        or specify different ones.
@@ -121,9 +139,32 @@ Forces:
      generator is one of the three overlays alongside the Trafficking
      overlay (C6, ADR-006) and the virtual-box Emulator applet
      (ADR-009 D5)).
+   - **MVP vs end-goal (Marshal, 2026-12-10).** The v0 described above
+     is the **MVP**: a sliders-and-knobs generator that writes a
+     theme pack from parameterized templates against a modern
+     rasterizer. The **end-goal is both**: the same slider input is
+     rendered through an **Amiga-era aesthetic engine** (chunky
+     32-colour or 64-colour EHB palette, 320×200-ish NTSC-interlaced
+     bitmap, period fonts, dithering, sprite overlays, scanline /
+     interlace artefacts) that targets the hardware-shaped look the
+     DCT fleet expects to decode and the look the era authored. The
+     aesthetic engine is a later revision of the generator, not of
+     the theme-pack format; v0 packs remain loadable in the aesthetic
+     generator (the manifest records which generator version produced
+     each pack, so the designer can flag a mismatch cleanly).
 
 4. **Designer (phase 2, Downlink Art Director applet).**
 
+   - The phase-2 designer in Downlink's Art Director applet is
+     specified as a **DPaint-like chunky-palette bitmap editor**
+     targeting the Amiga-era aesthetic (decision 3's end-goal). It
+     authors channel graphics, bumpers, and program-interruption
+     screens; outputs land in the theme pack's `slides/` subdirectory
+     (decision 1). **Content types to support:** channel bugs /
+     station IDs, channel logos, channel ident cards,
+     into-/out-of-commercial bumpers, into-/out-of-show bumpers,
+     technical-difficulty cards, please-stand-by cards,
+     EAS/emergency-alert overlays, test patterns.¹
    - Full editor: upload SVG/bitmaps, edit strings, preview per-
      surface. **MCP-tool-assisted asset gen (ADR-012)**: Oob tools
      (`generate_boot_splash`, `generate_channel_logo`,
@@ -131,8 +172,19 @@ Forces:
      (`generate_bumper`, `generate_prevue_strip`, `generate_promo`)
      surface into the designer's asset shelf.
    - Live preview: Prevue mock, OSD mock, boot-splash mock, Console
-     shell mock.
+     shell mock; the designer honours the aesthetic constraints the
+     pack's `slides/aesthetic.json` declares.
    - Export produces the same theme-pack format as the generator.
+   - **Scope.** ADR-013 names the applet as the owning surface and
+     fixes its content-type list; implementation details live in the
+     Downlink repo (not created by this ADR; Marshal creates the
+     Downlink repo himself per ADR-006 D8).
+
+   ---
+
+   ¹ Prevue and Preview Channel were historically authored on Amigas
+   (Video Toaster / ToasterPaint / Deluxe Paint IV); the Amiga-era
+   aesthetic is period-authentic fidelity, not stylistic affectation.
 
 5. **Roundtrip.** Generator output → designer input → shareable
    pack. The theme-pack format is single-source; the authoring
@@ -235,6 +287,22 @@ Rejected: contradicts Marshal's phasing; closes the zero-barrier
   not implement without an ADR change).
 - Generator v1 parameter set (version bump; v0 is frozen at the
   four parameters named in decision 3).
+- **Amiga-era aesthetic end-goal (Marshal, 2026-12-10)** — two items
+  not locked in by this revision:
+  (a) which Amiga-era **palette profile** ships as the v0 aesthetic
+      — 32-colour planar, 64-colour EHB, HAM-6, or a shortlist the
+      labber picks from per pack. Trade-off is decode fidelity on the
+      DCT fleet vs authoring freedom in the designer.
+  (b) which **period fonts** are shipped and under what licensing.
+      Candidates to investigate: **Topaz** (the Amiga 1.x/2.x system
+      font, authored by Jim Hastings for Commodore, licensing status
+      varies by revision and redistribution path), **Helvetica
+      Narrow** (proprietary; a licensed revival or a metrics-
+      compatible F/OSS substitute is needed), and the cable-industry
+      Prevue/Preview Channel typographic revival candidates (e.g.
+      TV-ident fonts whose licensing is unclear). oob-expert
+      research pass: name the ship list and its licensing shape
+      before the aesthetic engine's first release.
 
 ## Action items
 
@@ -243,8 +311,14 @@ Rejected: contradicts Marshal's phasing; closes the zero-barrier
    overlay in the Console applet directory (same batch).
 3. [ ] oob-po: shape the theme-pack format issue; the generator v0
    applet issue; the three sample packs (as a single shape-and-ship
-   issue).
+   issue). Include the `slides/` subdirectory shape per decision 1.
 4. [ ] oob-expert: research pass to name the default
-   `backend::external` target and to confirm UAE licensing shape for
-   the future Podman image.
-5. [ ] oob-dev-console (follow-up): the generator v0 applet.
+   `backend::external` target, to confirm UAE licensing shape for
+   the future Podman image, and to name the Amiga-era aesthetic
+   ship list (palette profile + period fonts with licensing
+   shape — see "To revisit" item on the aesthetic end-goal).
+5. [ ] oob-dev-console (follow-up): the generator v0 applet
+   (sliders-and-knobs MVP first; aesthetic engine is a later
+   revision per decision 3).
+6. [ ] oob-po (Downlink repo, when it stands up): shape the Art
+   Director applet issue against decision 4's content-type list.

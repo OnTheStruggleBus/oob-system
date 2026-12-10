@@ -141,9 +141,13 @@ mcp:
 
 theming:
   theme_pack_format: json           # ADR-013 D1
+  theme_pack_slides_subdir: slides  # ADR-013 D1 — authored content shelf (Marshal, 2026-12-10)
   generator_v0_params: [era, region, palette, typography]   # Marshal ruling 20
+  generator_v0_mode: sliders_and_knobs_mvp                  # Marshal, 2026-12-10
+  generator_end_goal: amiga_era_aesthetic_engine            # Marshal, 2026-12-10
   prevue_backends: [external, chromium, uae, ffmpeg]        # ADR-013 D6
   chromium_backend: bundled_podman_image                    # Marshal ruling 20
+  designer_applet_owner: downlink_art_director              # ADR-013 D4
   community_pack_siblings: [theme, scenario, brand_skin, box_type_profile, message_template]
 
 operator_layer:                    # ADR-011
