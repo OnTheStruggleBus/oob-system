@@ -162,8 +162,8 @@ says which parts are.
 └────────────────────────┼───────────────────────────────────────────┼────────┘
                          ▼ USB or Ethernet                           ▼ UDP/GigE
                   OOB SDR (supported set)                    ┌──────────────┐
-                         │ QPSK, hunt-table carrier          │ SEM V8 (ACP) │
-                         ▼                                   │ FPK: DES/CSA │
+                         │ QPSK, hunt-table carrier          │ SEM V8      │
+                         ▼                                   │ clear tier   │
                   BPF + attenuator                           └───────┬──────┘
                          │                                           │ QAM Annex B
                          └─────────────► combiner ◄──────────────────┘
@@ -198,9 +198,11 @@ instrumented unit; a sacrificial DCT2000 fronts the risky experiments.
 
 ## 5. How the work is organized
 
-Eight workstreams, W1–W8: PHY/carrier, core+mux, message discovery lab,
-clear-tier playout, FPK tier, code download, return path + polish, and the
-guide. Discovery runs **box-as-oracle**: the boxes *want* to connect and
+The original workstream map, W1–W8, covers PHY/carrier, core+mux,
+message discovery, clear-tier playout, code download, return path + polish,
+and the guide; W5's FPK tier is retired by ADR-007. The 2026-12-09 ADR
+batch adds W9 (emulator), W10 (operator layer), W11 (firmware subtree), and
+W-ops (operations/scenario). Discovery runs **box-as-oracle**: the boxes *want* to connect and
 their diagnostics report exactly how far each attempt got, so candidate
 message formats iterate against a cooperative referee with an OCR-rigged
 camera watching its front panel.
@@ -215,10 +217,7 @@ remedies; and — best of all — a built-in fleet-wide protocol sniffer
 in-band sides.
 
 Milestones: **M0** documentation base (done) → **M0.5** PHY + SCTE 55-1 →
-**M1** connect (box reaches `E 00`) → **M2** clear tier → **M3** FPK
-encrypted tier (via the SEM's ACP) → **M4** code download → **M5**
-return-path stretch → **M6** polish, including the resident guide grid
-populating from our own listings feed.
+**M1** connect (box reaches `E 00`) → **M2** clear tier → **G3/M3 retired** (ADR-007) → **M4** code download → **M5** return-path stretch → **M6** polish, including the resident guide grid populating from our own listings feed.
 
 ## 6. The guide question (a fidelity chapter of its own)
 
@@ -335,7 +334,7 @@ decides which governs.
 | `ADR-002 — Oob Runtime Architecture.md` | Runtime shape: one control-plane daemon, the pull-driven mux ↔ PHY seam with the flowgraph as clock master, traffic classes for the insertion budget, deployment split — **accepted (Marshal, 2026-11-22)**; gates Slice C/D design |
 | `ADR-003 — Configuration, Extensibility and Distribution Model.md` | How Oob is configured and distributed: an operator system users run and configure themselves at runtime (no git, no PRs), three layers of change, `user-defined` trust label, community packs, firmware import tooling, server-side guardrails — **accepted (Marshal, 2026-11-22)**; the amended r6 F6-4 |
 | `ADR-004 — Dependency Licensing Tiers and External-Component Packaging.md` | Dependency licensing policy: the A/B/C tiers made normative (A permissive → in-process; B copyleft/LGPL/GPL → external process only; C reference-only/barred), the packaging and compliance obligations for non-GPL-3 tools Oob ships or deploys (aggregation boundary, digest pinning, notice + corresponding-source, GPL-2.0-only incompatibility), and cargo-deny alignment — **proposed**; makes the #83 survey normative |
-| `ADR-005 — Console Shell and Applet Contract.md` | The Oob Console shell contract: OobOS as the windowed shell inside the Console (not a product or platform), Vue 3 (O48, as relayed) with an in-house window manager, compiled-in applets declared by a typed manifest, applets as API clients only, staged edits as UI state with publish as a store save (base revision, conflict, batch), no shell or exec on the daemon host, C0 scope unchanged, a dependency register — **proposed**; owner direction is the name and O48 only, the rest is architect proposal; does not place the graphics renderer or name applets. Addendum 2026-12-09 adds the applet directory (5 primary + 2 overlays + 1 poppable wall; the Trafficking C6 overlay from ADR-006; the Operator Wall at `/wall` from ADR-011) |
+| `ADR-005 — Console Shell and Applet Contract.md` | The Oob Console shell contract: OobOS as the windowed shell inside the Console (not a product or platform), Vue 3 (O48, as relayed) with an in-house window manager, compiled-in applets declared by a typed manifest, applets as API clients only, staged edits as UI state with publish as a store save (base revision, conflict, batch), no shell or exec on the daemon host, C0 scope unchanged, a dependency register — **proposed**; owner direction is the name and O48 only, the rest is architect proposal; does not place the graphics renderer or name applets. Addendum 2026-12-09 adds the applet directory (5 primary + 3 overlays + 1 poppable wall; Trafficking C6 from ADR-006, Theme pack generator from ADR-013, Emulator applet from ADR-009; Operator Wall at `/wall` from ADR-011) |
 | `ADR-006 — Downlink Seam and Station Headend Split.md` | The seam between Oob (headend/plant) and the sister project Downlink (station): program-feed TS to the modulator adapter, three sideband wires (library, listings, lineup/VCM mirror) with JSON/HTTPS, file-drop/rsync and FTP transports, interactive-guide carve-out (VueGuide+, R12, Prevue renderer stay Oob), one write path per repo (F6-4 reaffirmed), Trafficking overlay as Console slot C6, Prevue callsign slot empty-and-optional — **proposed** |
 | `ADR-007 — DCII Scope Correction.md` | Remove DCII crypto from committed scope (no CA material available): retire milestone M3 and gate G3; shrink the AGENTS.md §5 secrets tier to captures-only; add a `reserved` label to `oob-msg` for former crypto family shells; the committed definition of done becomes clear-tier (M2 + M4 + M5) — **proposed**; scope-correction note NEW-A2 batched with this ADR's merge |
 | `ADR-008 — QAM Modulator Adapter Abstraction.md` | The modulator trait and backends: two first-class Oob-shipped backends (`oob-mod-sem`, `oob-mod-swqam`) CI-tested; a community pattern for ZeeVee, Blonder-Tongue, Pico Digital, VeCOAX, Thor, Harmonic; input kind `TsOverIp` or `Hdmi`; codec-pin enforced upstream at `oob-playout`; r4 F4-7 host-net/macvlan scoped to SEM-style IP-TS adapters — **proposed** |

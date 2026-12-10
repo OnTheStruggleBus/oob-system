@@ -26,6 +26,7 @@
 
 Marshal, orchestrator session 2026-12-09:
 
+- **Console budget (Marshal, 2026-12-09):** the emulator applet is counted as the third overlay in the approved 5-primary + 3-overlay + 1-wall budget (ADR-005 addendum).
 - Two tiers in `oob-emu`: `oob-emu-proto` (Rust state machine; clear
   MPEG-2 decode; minimal OSD; zero-barrier, no dumps) and
   `oob-emu-m68k` (m68k CPU core + DCT2000-shaped I/O harness; boots
@@ -151,10 +152,11 @@ Forces:
      emulator is a backend subject to `oob-dac` config), and plays
      nicely with ADR-012 MCP tooling.
    - The browser surface is an applet under ADR-005's contract:
-     emulator applet in the Console applet directory (overlay, not a
-     primary journey; ADR-005 addendum). Launches a specific virtual
-     box by unit DB ID; displays the on-screen remote; renders decoded
-     video + OSD; exposes a d-screen scraper for integration tests.
+     emulator applet in the Console applet directory (the third overlay
+     in the 5+3+1 budget, per Marshal's 2026-12-09 amendment to ADR-005).
+     Launches a specific virtual box by unit DB ID; displays the on-screen
+     remote; renders decoded video + OSD; exposes a d-screen scraper for
+     integration tests.
    - **Second-screen case:** the applet is poppable to its own window,
      like the Operator Wall (ADR-011 D3). One UI code path, two
      framings. This keeps the pop-out pattern uniform across the

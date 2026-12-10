@@ -106,9 +106,9 @@ workstreams_new:                   # Marshal ruling 1, 2026-12-09
     W11: 1
 
 console_slots:                     # ADR-005 addendum; Marshal ruling 3
-  budget: 5 primary + 2 overlays + 1 poppable wall
+  budget: 5 primary + 3 overlays + 1 poppable wall
   primary: [factory-init-and-enrol, lineup-and-vcm, vueguide-studio, code-download-campaign, firmware-prefs]
-  overlays: [trafficking-C6, theme-pack-generator]       # C6 is Marshal ruling 2
+  overlays: [trafficking-C6, theme-pack-generator, virtual-box-emulator] # emulator per Marshal, 2026-12-09
   poppable_wall:
     name: operator-wall
     url: /wall                     # Marshal ruling 11

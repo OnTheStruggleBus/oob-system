@@ -311,18 +311,21 @@ Console spec §2.
 
 ## Addendum — 2026-12-09 (Marshal, orchestrator session 2026-12-09)
 
+**Budget amendment (Marshal, 2026-12-09, PR #168 review):** the approved Console budget is **5 primary journeys + 3 overlays + 1 poppable wall**. The emulator applet is the third overlay; ADR-006, ADR-009, ADR-011 and `facts.yaml` use the same count.
+
+
 Batched with ADR-006 through ADR-013 and the amendments to ADR-002 and
 ADR-003. ADR-005 remains **proposed** for Marshal's acceptance; this
 addendum records the Console-applet-directory deltas that the batch
 introduces and should land with ADR-005's acceptance.
 
 - **Applet directory (Oob Console).** The Console budget from ADR-006
-  D2 and ADR-011 D3 resolves to **5 primary journeys + 2 overlays + 1
+  D2 and ADR-011 D3 resolve to **5 primary journeys + 3 overlays + 1
   poppable wall** (Marshal's ruling 3, 2026-12-09):
   - **Primary journeys (5).** Factory-init & enrol; Lineup & VCM;
     VueGuide+ Studio (narrowed board item #114; stays Oob per ADR-006);
     Code download campaign; Firmware prefs (ADR-010).
-  - **Overlays (2).** Trafficking overlay (new Console slot **C6**,
+  - **Overlays (3).** Trafficking overlay (new Console slot **C6**,
     ADR-006; read schedule + write Oob-local reconciliation state
     only; never writes Downlink schedule); Theme pack generator
     (ADR-013 D3; parameters frozen at `{era, region, palette,
@@ -330,13 +333,11 @@ introduces and should land with ADR-005's acceptance.
   - **Poppable wall (1).** Operator Wall at URL **`/wall`** (ADR-011
     D3; Marshal's ruling 11; one UI code path, two framings — embedded
     journey and standalone window).
-  - **Emulator applet (overlay).** The `oob-emu` applet (ADR-009 D5)
+  - **Emulator applet (third overlay).** The `oob-emu` applet (ADR-009 D5)
     renders the on-screen remote + virtual-box video + OSD inside the
     Console browser surface over a local socket; it is poppable using
-    the same pattern as the Operator Wall. The emulator applet is a
-    distinct overlay from the two counted above — the Console budget
-    counts it under the ADR-005 applet directory as an overlay slot
-    reserved for virtual-box views.
+    the same pattern as the Operator Wall. Marshal's budget amendment
+    above explicitly includes it as the third overlay slot for virtual-box views.
 - **Applet directory (Downlink Console, informational).** Art
   Director, Programming Director, Master Control, brand-skin publisher.
   **VueGuide+ Studio-equivalent is NOT in Downlink** — it stays Oob per

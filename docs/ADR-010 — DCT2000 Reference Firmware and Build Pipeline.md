@@ -96,13 +96,7 @@ Forces:
 1. **Ship a homebrew cleanroom reference firmware by default.** DCT2000
    only for now. **License GPL-2.0-only**, deliberately different from
    Oob main's GPL-3.0-only to match the kernel/m68k embedded era.
-   Because the firmware is a separate artefact — a cross-compiled m68k
-   binary, loaded and flashed as opaque bytes, never linked with Oob's
-   Rust code — the license split carries no in-process-linking issue
-   (ADR-004 tier reasoning; the firmware is a Tier C external artefact
-   that Oob *builds and distributes* but never *links against*). The
-   `firmware/dct2000/` subtree carries its own `LICENSE` file (GPL-2.0)
-   and `README` that calls out the license deliberately.
+   Because the firmware is a separate first-party artefact — a cross-compiled m68k binary that runs on the DCT2000, is delivered as opaque bytes, and is never linked into Oob's Rust executable — it is outside ADR-004's A/B/C tiers, which classify third-party components. Keep the GPL-2.0-only firmware source and license together in `firmware/dct2000/`; apply ADR-004 §2 packaging duties to the separately shipped builder/tool image and include the firmware's corresponding source and license materials with firmware distribution.
 
 2. **Toolchain pin (§10 grows).**
 

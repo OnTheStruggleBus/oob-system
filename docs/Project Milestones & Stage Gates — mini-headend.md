@@ -147,7 +147,7 @@ gate rules (§5).
     across SEM / lineup.yaml / VCM — r4 F4-8) from tsp/ffmpeg playout
     over GigE.
   - ≥1 box tunes and decodes both services; d 15/d 16 show our PAT/PMT;
-    DCII PSI/SI conformance row validated (r4 F4-6).
+    Clear-tier PSI/SI structural conformance per ADR-007 D5 must receive box-side validation via d 15/d 16; no CA descriptors are required.
   - Lineup consistency CI green; Insert System Time + Region verified
     box-side (clock set, region fields in diagnostics).
 - **Evidence:** meter photos, d-screen scrapes, CI log, SEM-EM config

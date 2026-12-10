@@ -204,7 +204,7 @@ Forces at play:
 | Period fidelity | High: station emits essence, headend builds PSI/SI |
 | Complexity | Low–medium: one program-feed wire + three sideband wires |
 | F6-4 conformance | Clean; no cross-repo write |
-| Console scope | 5 primary + 2 overlays + 1 poppable wall under ADR-011 |
+| Console scope | 5 primary + 3 overlays + 1 poppable wall under ADR-011 |
 
 **Pros:** cleanly separates concerns, matches real-plant doctrine,
 leaves PSI/SI with the CA-and-PID-plan authority (`oob-mux`), keeps
@@ -235,11 +235,7 @@ API, collapses the Console journey budget.
   2026-12-09) is **not** folded into W2/W3/W6/W7. ADR-006 scopes the
   Downlink seam; the new workstreams land under their own ADRs (ADR-008
   through ADR-013).
-- The six-journey Console budget resolves to **5 primary + 2 overlays +
-  1 poppable wall** (Marshal, ruling 3). Primary journeys: factory-init &
-  enroll, lineup & VCM, VueGuide+ Studio, Code download campaign,
-  Firmware prefs (ADR-010). Overlays: Trafficking (C6), Theme pack
-  generator (ADR-013). Poppable wall: Operator Wall at `/wall` (ADR-011).
+- The Console budget is **5 primary + 3 overlays + 1 poppable wall** (Marshal, ruling 3, expanded by Marshal on 2026-12-09 during PR #168 review). Primary journeys: factory-init & enroll, lineup & VCM, VueGuide+ Studio, Code download campaign, Firmware prefs (ADR-010). Overlays: Trafficking (C6), Theme pack generator (ADR-013), and the virtual-box Emulator applet (ADR-009 D5). Poppable wall: Operator Wall at `/wall` (ADR-011).
 - Three transports grow `oob-guide` a transport-agnostic record-fetching
   abstraction behind one trait; three transport implementations each have
   their own integration tests. FTP integration gets a dedicated capture

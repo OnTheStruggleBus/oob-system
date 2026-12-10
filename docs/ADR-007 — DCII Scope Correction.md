@@ -103,12 +103,11 @@ Forces:
 
    Numbering is non-contiguous by design: the G3 slot stays empty so
    existing doc cross-references ("G3" means the retired encrypted-tier
-   gate) keep their meaning. The Milestones document's §3.3 and §3.4
-   sections (the G3 and FPK kill-criterion paragraphs) are deleted in
-   the same commit as this ADR; the gate register records the retirement
-   with the date and this ADR's number.
+   gate) keep their meaning. The Milestones document's G3 subsection and FPK kill-criterion paragraph
+   are replaced with the retirement notice in this batch; the gate register
+   records G3's retirement date and this ADR's number.
 
-4. **AGENTS.md §1 rule 5 collapses.** It now reads, in its entirety:
+4. **Proposed AGENTS.md mirror update.** AGENTS.md is held for a separate owner-directed mirror-pass PR; until that PR lands, its §1 rule 5 still contains the former FPK criterion. On Marshal's acceptance of this ADR and the separate mirror-pass, §1 rule 5 will read:
    *"Kill criteria are re-checked at every gate. The former FPK kill
    criterion is retired per ADR-007; the project's committed definition
    of done is clear-tier (M2 + M4 + M5)."* Everything else in §1 is
@@ -133,25 +132,20 @@ Forces:
 
 ## Consequences
 
-- Several documents see large deletions in the same commit as this ADR:
-  - `docs/Project Milestones & Stage Gates — mini-headend.md` loses the
-    M3/G3 section; §1 rule 5 collapses per decision 4; the gate register
-    records the retirement.
-  - `docs/Oob Reproduction Plan — mini-headend.md` §4 (Workstreams)
-    withdraws W5 (FPK tier via SEM) and strikes W2's CA-descriptor row;
-    W4's codec pin line stays.
-  - `docs/Management Console Specification — Oob Console.md` drops the
-    CA-related operator journey; the five-primary / two-overlay / one-wall
-    budget from ADR-006 is reaffirmed.
+- These scope-correction documents are updated together in this PR:
+  - `docs/Project Milestones & Stage Gates — mini-headend.md` retires
+    M3/G3, updates downstream entry criteria and records the gate retirement.
+  - `docs/Oob Reproduction Plan — mini-headend.md` retires W5 and the
+    FPK backlog, removes CA descriptors from W2, and preserves clear-tier
+    PSI/SI structural validation.
+  - `docs/Management Console Specification — Oob Console.md` removes the
+    encryption panel and identifies firmware preferences per ADR-010.
   - `docs/ADR-001 — Emulated GI Cable Headend for DCT2000 Revival.md`
-    gets a dated addendum noting the scope correction; ADR-001 remains
-    accepted.
-  - `AGENTS.md`: §1 rule 5 collapse (decision 4); §5 secrets tier shrinks
-    to captures-only; §8 drops "CA descriptors with GI/Motorola
-    CA-system IDs; validated box-side via d 15/d 16 (r4 F4-6)" and keeps
-    "EMM provider ID 0x0000/0x0001 on the OOB stream from day one" as a
-    structural fact (wrong values still force re-hunt even in clear-tier
-    operation, per install manual).
+    adds the dated scope correction and retires M3, R10, O3/O11 and the
+    FPK kill criterion.
+- `AGENTS.md` is held for the separate mirror-pass PR, as Marshal directed.
+  Until that edit lands, §1 rule 5, §5 and §8 in AGENTS.md retain their
+  earlier wording; this ADR does not claim those edits are already present.
 - `docs/facts.yaml` loses entries for FPK and CA-system IDs *as
   rejection criteria*. The EMM provider ID stays as a structural fact
   (it still matters in the clear tier).
@@ -208,13 +202,12 @@ would obscure. Rejected.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR; the Milestones/Plan/Console/ADR-001/
-   AGENTS.md edits listed under "Consequences" land in the same commit
-   as this ADR's merge.
-2. [ ] oob-architect: strike the §1 rule 5 branch and shrink §5 secrets
-   tier wording in AGENTS.md (same commit); strike the M3/G3 section in
-   the Milestones doc; withdraw W5 and the CA-descriptor row in the
-   Reproduction Plan.
+1. [ ] Marshal: accept this ADR. The Milestones, Reproduction Plan,
+   Console spec, and ADR-001 scope-correction edits are included in this
+   PR; the AGENTS.md mirror pass is held for its separately directed PR.
+2. [x] oob-architect: update the Milestones, Reproduction Plan, Console
+   spec and ADR-001 in this batch. AGENTS.md §1/§5/§8 mirror edits remain
+   follow-up work; no present-tense claim is made for those edits.
 3. [ ] oob-po: shape an `oob-msg` issue adding the `reserved` status
    label with a CI shape test asserting that `reserved` families carry
    no implementation and no tests beyond the shell check; include a

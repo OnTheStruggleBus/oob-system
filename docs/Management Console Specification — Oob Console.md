@@ -116,7 +116,7 @@ architecture — period-faithful *and* proven. Top-level sections:
 | Protocol | (the O4 document, browsable) | W3/O4 |
 | Lineup & Plant | OM/DAC channel & source config | W2/W4 |
 | Playout | (OM-side services) | W4 |
-| Encryption | DAC EMMS config + SEM-EM (external) | W5 |
+| Firmware preferences | Operator firmware profile and revision controls (ADR-010) | W11 |
 | Code Download | KLS/DLS console | W6/W8 |
 | Guide | EPG inserter config | W8 |
 | PHY / OOB | OM 1000/2000 front panel | W1 |
@@ -236,8 +236,7 @@ architecture — period-faithful *and* proven. Top-level sections:
   POLL), with EMM provider-ID (0x0000/0x0001) scoping. Every template
   shows its address mode against this map; lint flags illegal
   combinations.
-- **DCII PSI/SI conformance row** (r4 F4-6) tracked here alongside the
-  message families, with d 15/d 16 scrape evidence.
+- **Clear-tier PSI/SI conformance row** per ADR-007 D5 tracked here alongside message families; d 15/d 16 box-side validation remains required, with no CA descriptors in committed scope.
 
 ### 4.5 Lineup & Plant
 
@@ -265,17 +264,12 @@ architecture — period-faithful *and* proven. Top-level sections:
 - **Job control:** ffmpeg/tsp process status, bitrates, PCR health,
   restart actions; per-service SCTE-35 placeholder (future).
 
-### 4.7 Encryption
+### 4.7 Firmware preferences
 
-- **Tier matrix:** clear vs FPK per program; DES/CSA flavor display.
-- **SEM panel:** status scraped where possible (SNMP if the MIBs turn
-  up); ACP presence/license state logged at bench; **deep link to the
-  archived SEM-EM** with the XP-VM runbook entry.
-- **Boundary (honest scope):** SEM-side provisioning (routing, FPK
-  enable, Annex mode) is performed *in SEM-EM* — the Console displays
-  and documents it, it does not re-implement Motorola's element manager.
-  The oob-dac EMMS interface (TCP 8080) remains a non-goal (Full
-  Encryption removed from scope).
+- **Firmware profile:** edit the operator-primary firmware preferences in `oob-dac` (operator identity/theme fields, feature flags, VueGuide+ variant, and optional callsign-slot binding) per ADR-010.
+- **Revisions:** show the semver firmware revision, source SHA, output hash, and build status; revisions are append-only and all edits/builds are journaled.
+- **Build outputs:** generate the CDL image and the bootstrap image plus its flasher script. CDL is the normal delivery path; TL866/68k BDM are bootstrap and recovery paths, subject to the D0 and sacrificial-unit rules.
+- **Boundary:** this applet does not configure the SEM's ACP or implement an encrypted tier. ADR-007 retires M3/G3 and the FPK panel from committed scope.
 
 ### 4.8 Code Download (CDL/DLS)
 
@@ -387,7 +381,7 @@ guide renders, are set out in the
 | --- | --- | --- |
 | **C0** | M0.5–M1 (G1) | **Stub to live:** a minimal live workbench against the oob-dac REST adapter (#27), with Protocol + Fleet (read + unit ops) + Logs. The full Discovery Lab / experiment workbench (§4.3) follows the E1 capture rig and is not a G1 exit criterion |
 | **C1** | M2 | Lineup & Plant, Playout, PHY/OOB, Dashboard v1 |
-| **C2** | M3 | Encryption panel (SEM monitoring, tier matrix) |
+| **C2** | — | Retired with M3/G3 per ADR-007; no encryption panel is in committed scope |
 | **C3** | M4 | Code Download |
 | **C4** | M6 | Guide, Ops & Monitoring polish, wallboard |
 | **C5** | S1/S2 | Return Path, Interconnect |

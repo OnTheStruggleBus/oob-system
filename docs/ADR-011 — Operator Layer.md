@@ -27,6 +27,8 @@
 
 Marshal, orchestrator session 2026-12-09:
 
+- **Console budget amendment (Marshal, 2026-12-09, PR #168 review):** expand the budget to **5 primary journeys + 3 overlays + 1 poppable wall**; count the emulator applet as the third overlay (ADR-005/ADR-009).
+
 - **Scope:** hobbyist, closed-plant only. Max 10 physical boxes +
   virtual boxes. **Schema-CI check on seed data; no save-path lock**
   (ruling 13, looser than the architect-proposed hard validator).
@@ -175,11 +177,12 @@ Forces:
      the applet can "pop out" into its own full-window surface
      (ADR-005 pop-out pattern, shared with the emulator applet in
      ADR-009 D5). One UI code path; two framings.
-   - This puts the G6 Console budget at **5 primary journeys + 2
+   - This puts the G6 Console budget at **5 primary journeys + 3
      overlays + 1 poppable wall** (Marshal's ruling 3). Primary
      journeys: factory-init & enrol, lineup & VCM, VueGuide+ Studio,
      Code download campaign, Firmware prefs (ADR-010). Overlays:
-     Trafficking (C6, ADR-006), Theme pack generator (ADR-013).
+     Trafficking (C6, ADR-006), Theme pack generator (ADR-013), and
+     Emulator applet (ADR-009 D5).
      Poppable wall: Operator Wall at `/wall`.
 
 4. **Scope limits.**
@@ -219,9 +222,9 @@ Forces:
 - `oob-dac` grows the new tables: `subscriber`, `subscriber_box_binding`,
   `ticket`, `history_event`, `scenario_pack`, `scenario_event`,
   `operator_identity`, `fictional_subscriber`. Validators cover each.
-- Console grows two surfaces: Trafficking overlay (C6, from ADR-006)
-  and Operator Wall (journey + `/wall` pop-out). ADR-005 applet
-  directory updated in this batch's addendum.
+- Console grows three surfaces: Trafficking overlay (C6, from ADR-006),
+  Emulator overlay (third slot, ADR-009 D5), and Operator Wall (journey +
+  `/wall` pop-out). ADR-005 applet directory updated in this batch.
 - F6-10 destructive policy covers: box reassignment, scenario event
   "fire at will", ticket force-close, scenario-pack delete.
 - The community-pack envelope grows siblings: scenario packs and theme
