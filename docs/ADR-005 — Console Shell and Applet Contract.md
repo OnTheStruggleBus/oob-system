@@ -308,3 +308,52 @@ Console spec §2.
    decision 6 and needs a store design of its own.
 6. Does the request to evaluate alternative frameworks leave O48 (Vue 3)
    standing?
+
+## Addendum — 2026-12-09 (Marshal, orchestrator session 2026-12-09)
+
+**Budget amendment (Marshal, 2026-12-09, PR #168 review):** the approved Console budget is **5 primary journeys + 3 overlays + 1 poppable wall**. The emulator applet is the third overlay; ADR-006, ADR-009, ADR-011 and `facts.yaml` use the same count.
+
+
+Batched with ADR-006 through ADR-013 and the amendments to ADR-002 and
+ADR-003. ADR-005 remains **proposed** for Marshal's acceptance; this
+addendum records the Console-applet-directory deltas that the batch
+introduces and should land with ADR-005's acceptance.
+
+- **Applet directory (Oob Console).** The Console budget from ADR-006
+  D2 and ADR-011 D3 resolve to **5 primary journeys + 3 overlays + 1
+  poppable wall** (Marshal's ruling 3, 2026-12-09):
+  - **Primary journeys (5).** Factory-init & enrol; Lineup & VCM;
+    VueGuide+ Studio (narrowed board item #114; stays Oob per ADR-006);
+    Code download campaign; Firmware prefs (ADR-010).
+  - **Overlays (3).** Trafficking overlay (new Console slot **C6**,
+    ADR-006; read schedule + write Oob-local reconciliation state
+    only; never writes Downlink schedule); Theme pack generator
+    (ADR-013 D3; parameters frozen at `{era, region, palette,
+    typography}` in v0, Marshal's ruling 20).
+  - **Poppable wall (1).** Operator Wall at URL **`/wall`** (ADR-011
+    D3; Marshal's ruling 11; one UI code path, two framings — embedded
+    journey and standalone window).
+  - **Emulator applet (third overlay).** The `oob-emu` applet (ADR-009 D5)
+    renders the on-screen remote + virtual-box video + OSD inside the
+    Console browser surface over a local socket; it is poppable using
+    the same pattern as the Operator Wall. Marshal's budget amendment
+    above explicitly includes it as the third overlay slot for virtual-box views.
+- **Applet directory (Downlink Console, informational).** Art
+  Director, Programming Director, Master Control, brand-skin publisher.
+  **VueGuide+ Studio-equivalent is NOT in Downlink** — it stays Oob per
+  ADR-006 D2.
+- **Pop-out pattern.** ADR-005's applet shell supports a pop-out
+  framing (one UI code path, two framings) for the Operator Wall and
+  the Emulator applet. Not a separate implementation.
+- **MCP surface coordination (ADR-012).** The MCP server surface
+  (ADR-012) and the ADR-005 applet shell share origin: every MCP tool
+  has a corresponding Console affordance, and destructive tools go
+  through the same F6-10 policy layer. Adding a tool means adding its
+  applet affordance in the same ADR update. The MCP manifest schema is
+  drafted by oob-po on the Oob side; Downlink picks it up (Marshal's
+  ruling 15).
+- **Scheduler Applet open question (ADR-005 open question 2)** —
+  resolved: **withdrawn** from Oob per ADR-006 D3; reappears in
+  Downlink Console as Programming Director. Art Director and Master
+  Control also resolve to Downlink; the Oob Console's applet names
+  are the ones in the "Applet directory" bullet above.

@@ -1,6 +1,6 @@
 # OobOS Design — Adversarial Review r1
 
-**Date:** 2026-12-04. **Scope:** owner-requested design/specification audit, separate from the Reproduction Plan r-series and gate reviews. **Status:** findings open for Marshal's disposition; proposed specification deltas written, prototype corrections and conformance evidence outstanding. No gate, implementation or visual design is declared passed.
+**Date:** 2026-12-04. **Scope:** owner-requested design/specification audit, separate from the Reproduction Plan r-series and gate reviews. **Status:** **dispositioned 2026-12-10 by Marshal (orchestrator session walk-through, PR #168).** The §2.0 disposition table below records each F-DES decision; the matching specification edits land on PR #168 (Console Interface Design Specification v0.5, ADR-006 Action 5, ADR-011 D2 reopen, Management Console Specification §1 scope strip). Prototype corrections and conformance evidence remain outstanding under the owner's deltas. No gate, implementation or visual design is declared passed.
 
 Marshal asked: “Do another review of the entire design spec. Make sure it matches the requests, aligns with older apps from the era. Make it adversarial review as well with all the design specs are written and open a branch against dev for these changes.” This is direct authorization for this documentation/review branch. Earlier session requests authorize OobOS, Fleet Manager, Programming Director, Master Control, Graphics Services, VueGuide+ Studio, Protocol Manager, Customer Manager and subscriber Move/Add/Change mockups, original era style without vendor branding, asset upload/scripted cards/music/export, movable overlapping applets, individual screen pages and consistent typography. They do not admit later-phase backend implementation.
 
@@ -11,6 +11,27 @@ The review compares the original uncommitted v0.3 Interface Design draft, curren
 Native object inspection supports text, geometry, component inventory and interaction-target findings. It does not establish browser runtime behavior, arbitrary drag/window management, backend persistence, hardware acceptance or pixel-level accessibility. Live design files can change after this review. A pinned editable export and hash manifest remain required before design acceptance. The following [Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) v0.4 writes the target contracts; unresolved prototype defects stay explicit below.
 
 ## 2. Findings
+
+### 2.0 Dispositions (Marshal, 2026-12-10, PR #168 walk-through)
+
+Authoritative record of Marshal's rulings for each F-DES finding below. Where a delta was dispositioned "Accept Delta", the specification edit lands on PR #168 as part of the same commit that flipped this review's status. "Shrunk scope" means the delta applies only to the remaining Oob apps after ADR-006 (Fleet Manager, Protocol Manager, Lineup & Plant, VueGuide+ Studio, Ops & Monitoring, Trafficking overlay, Theme pack generator overlay, Emulator overlay, Operator Wall, Customer Manager future-state, Terminal, Settings, Dashboard, Discovery Lab); audits of Master Control, Programming Director and Graphics Services move to Downlink with those apps.
+
+| ID | Decision | Where applied |
+| --- | --- | --- |
+| F-DES-1 | **Resolved via design-conflict 6.** ADR-011 D2 is reopened (persistence owner Open — pending Billing spec); IDS §5 Customer Manager language stands. | ADR-011 D2 (reopen + amendment block), IDS §5 app registry (Kind column marks Customer Manager as future-state S5 with persistence owner unresolved), IDS §1, §10. |
+| F-DES-2 | **Partial.** IDS §12 keeps 14 px body / 12 px dense as baseline **and** adds an explicit **10 px `density=legacy-dense` variant** for review tables/grids only; WCAG 2.2 AA contrast required on every variant. Mockups below AA remain nonconforming. | IDS §12 type-scale table (new legacy-dense row), §16 handoff checklist. |
+| F-DES-3 | **Already dispositioned** by current IDS §4 + Console Spec §1 text (SGI-era palette supersedes terminal-heavy baseline). No new edit. Recorded here for completeness. | IDS §4; Management Console Specification §1 (updated in this commit to strip the Master Control reference per design-conflict 5). |
+| F-DES-4 | **Accept Delta.** IDS §14 — one deterministic fixture per MAC scenario, immutable review snapshot, full equality, stale-revision handling. Current mockup reviews must be rebuilt before acceptance. | IDS §14 (unchanged — already contains the delta); prototype work remains outstanding. |
+| F-DES-5 | **Accept Delta.** IDS §§14–15 — named draft/request IDs, new account appears on its correct destination, distinct persisted/queued/provisioned/observed states, conflict and partial-failure variants, honest navigation-only labeling. | IDS §§14–15 (unchanged — already contain the delta); prototype work remains outstanding. |
+| F-DES-6 | **Accept Delta.** IDS §15 — full close/min/max/restore semantics + sibling preservation + focus + dirty-state guards + modal behavior; interaction manifest covering every window control; visual-only review pages explicitly labeled. | IDS §15 (unchanged — already contains the delta); prototype work remains outstanding. |
+| F-DES-7 | **Accept Delta, shrunk scope.** IDS §12 — common role scale + font-family manifest (pick one family, drop the other) + button frame + alignment + padding + states. **Audit applies only to remaining Oob apps.** Master Control / Programming Director / Graphics Services audits move to Downlink with those apps. | IDS §12, §16 handoff checklist (shrunk-scope note added in this commit). |
+| F-DES-8 | **Accept Delta.** IDS §§4.1/13/16 — individual review pages + reference/foundation/component pages + source-frame mapping + explicit CSS viewports + enumerated required components (window/button/form/table/job states) + pinned archive export with hash + gap inventory. | IDS §§4.1, 13, 16 (component list updated in §4.1 for the remaining Oob apps; §13 screen inventory rewritten to Oob-only scope in this commit). |
+| F-DES-9 | **Leave to Downlink.** Graphics Services and Master Control leave Oob per ADR-006; strip the Generator / Media Catalog / rundown mockups from Oob IDS. **Theme pack generator UX stays with ADR-013 D3 as the sole owner.** | IDS §§5, 6.1, 13, 17 rewritten in this commit; ADR-013 D3 unchanged. |
+| F-DES-10 | **Resolved via design-conflict 4.** VueGuide+ Publish stays in VueGuide+ Studio; Publish writes through oob-dac's guide API; user lands on Studio's own publish-history / revision view with explicit success / conflict / pending states. No cross-app navigation. Matches ADR-005's publish-as-store-save model. | IDS §13.1 (VueGuide+ ownership) and §17 (Oob-side publish contract) rewritten in this commit. |
+| F-DES-11 | **Resolved via design-conflict 5.** Master Control leaves Oob; no fixture correction in Oob IDS. ADR-006 Action 5 records that **Downlink inherits the Master Control mockups and redoes the RF fixture against a valid in-band J.83 Annex B channel.** | ADR-006 Action items (new item 5 added in this commit); IDS §17 "OOB versus program RF" paragraph records the Downlink hand-off. |
+| F-DES-12 | **Accept Delta, shrunk scope.** IDS §§2/4.1/15–16 — visible synthetic/prototype state + per-control implementation status + unknown/stale/offline views **on remaining Oob apps**; unsupported live/drag/autosave claims removed or labeled. Same shrunk-scope pattern as F-DES-7. | IDS §§2, 4.1 (prototype flows rewritten to Oob-side journeys), §16 handoff checklist (shrunk-scope note added in this commit). |
+
+Prototype corrections, pinned handoff manifests and conformance evidence remain outstanding after this disposition; writing the owner's deltas into the specification is not the same as fixing the Penpot file or passing a gate.
 
 ### F-DES-1 — High: Customer Manager denied by the written app registry
 
@@ -68,11 +89,15 @@ Native object inspection supports text, geometry, component inventory and intera
 
 ### F-DES-9 — High: the requested graphics-to-playout workflow stops before rendering
 
+**Dispositioned 2026-12-10; see §2.0. The IDS section numbers below are pre-rewrite and no longer resolve.**
+
 **Attack/evidence:** Generator has upload/title fields/preview/music, but no Render or Export-to-Master-Control control or result; Upload is unlinked. Media Catalog upload is also unlinked; Add to rundown navigates without a selected asset state.
 
 **Delta:** Interface §§6.1/13/17 specify upload validation, immutable bin media, script/form parity, title/action-safe preview, audio duration/fades, reproducible render records, export failure/retry and library identity. Add the full prototype flow and its failure states. Only an explicit later broadcast action puts media on air.
 
 ### F-DES-10 — High: guide publishing routes into broadcast control
+
+**Dispositioned 2026-12-10; see §2.0. The IDS section numbers below are pre-rewrite and no longer resolve.**
 
 **Attack/evidence:** VueGuide+ Publish guide rectangle navigates to Master Control Broadcast Center; its label is unlinked. This falsely equates publishing guide metadata with broadcast switching.
 
@@ -111,9 +136,9 @@ Reviewed 2026-12-04. Sources inform visual/workflow choices; exact OobOS pixel t
 | Browser OS with movable/overlapping applets | Interface §§3/12/15 | Drag/resize/z-order/workspace/focus demonstration |
 | OobOS and named apps, Master Control broadcast only | Interface §§1/5/13; parent Console aesthetic | Whole-file naming/control audit |
 | SGI/Xwindows/Solaris + broadcast workstation, no logos | Interface §12; this review §4 | Original asset/font provenance; screen-by-screen visual pass |
-| Media management, uploads, bins, drag/drop | Interface §§13.1/17 | Full valid/invalid ingest and draft rundown flow |
-| Scripted PPV/outage/info cards, music, export | Interface §§6.1/17 | Script/schema fixture, render/export success and failure |
-| VueGuide+ guide assets, ads, channel metadata | Interface §13.2; governing VueGuide+ spec | Guide-specific validation/publish job and capability evidence |
+| Media management, uploads, bins, drag/drop | Handed to Downlink per ADR-006 D2 (seam → Downlink); Oob no longer owns this surface. See Downlink's own design spec when it lands. | Full valid/invalid ingest and draft rundown flow (Downlink-side) |
+| Scripted PPV/outage/info cards, music, export | Handed to Downlink per ADR-006 D2 (Graphics Services); only the Theme pack generator overlay content stays in Oob per ADR-013 D3 and IDS §6.1. | Script/schema fixture, render/export success and failure (Downlink-side); Theme pack generator overlay evidence stays Oob-side |
+| VueGuide+ guide assets, ads, channel metadata | Interface §13.1; governing VueGuide+ spec | Guide-specific validation/publish job and capability evidence |
 | Customer Manager linked to boxes, MAC | Interface §14 | Consistent fixture reviews, stateful outcomes and cross-links |
 | Individual review pages and rich Penpot features | Interface §§4.1/16 | Component/variant library, manifest and versioned editable export |
 | All X controls work | Interface §15 | Every control/context/dirty variant in interaction manifest |
@@ -121,7 +146,7 @@ Reviewed 2026-12-04. Sources inform visual/workflow choices; exact OobOS pixel t
 
 ## 6. Disposition and handoff
 
-All findings remain **open for Marshal disposition**. Writing the proposed delta is not disposition, nor proof that the prototype now conforms.
+All findings were **dispositioned by Marshal on 2026-12-10** (orchestrator session walk-through, PR #168). The §2.0 table above is the authoritative record. Writing the owner's deltas into the specification is not proof that the prototype now conforms; prototype corrections and conformance evidence remain outstanding under the dispositioned deltas.
 
 | Findings | Specification delta | Prototype/implementation status | Next evidence |
 | --- | --- | --- | --- |

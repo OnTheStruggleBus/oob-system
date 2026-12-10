@@ -113,6 +113,8 @@ puts every heavyweight media/RF tool on the far side of such a boundary
 (`oob-playout` supervisor process; the flowgraph `systemd` service), so
 this rule confirms the existing architecture rather than reshaping it.
 
+**First-party artifacts with a separate license.** The A/B/C tiers classify third-party components, not Oob-authored firmware. A first-party artifact under a separate license is not labelled Tier B or C. Keep it separate from Oob executables where the licenses are incompatible, distribute the corresponding source and license material required by its own license, and apply the packaging duties in this section to any external builder/tool image shipped with it.
+
 ### 2. Packaging and compliance for shipped/deployed non-GPL-3 components
 
 This is the core of the ADR. For **every** Tier-B external tool that Oob
@@ -184,13 +186,9 @@ concrete and mandatory:
 
 ### 3. Reconciliation with ADR-003 §4 distribution
 
-ADR-003 §4 stands unchanged; this ADR reads onto it:
+ADR-003 §4, as amended by the 2026-12-09 ADR-003 addendum, governs distribution: Oob ships its first-party homebrew DCT2000 firmware under GPL-2.0-only (ADR-010) and does not ship third-party firmware or third-party executables:
 
-- **Oob ships** code, docs, and self-authored sample content (demo MPEG-2
-  MP@ML 480i loops, sample listings, a demo lineup, upstream box-type
-  profiles), the community-pack import/export format, and firmware import
-  tooling for the user's own boxes. **It does not ship third-party
-  executables, firmware, or key material.**
+- **Oob ships** code, docs, self-authored sample content, and the first-party homebrew DCT2000 reference firmware under GPL-2.0-only (ADR-010), as well as firmware import tooling for users' own boxes. **It does not ship third-party executables or firmware, key material, factory firmware, or broadcaster content.**
 - **External Tier-B tools are the operator's own install**, obtained by the
   operator from upstream under each tool's own license. Oob provides the
   **pinned reference** (digest, upstream URL, version) and the deploy
@@ -202,9 +200,7 @@ ADR-003 §4 stands unchanged; this ADR reads onto it:
   **A pack never contains a third-party executable, firmware, key material,
   or box-identifying data** — the exporter already strips/refuses those.
   This ADR adds no exception: packs are content, not tooling.
-- The result: the only GPL-3.0-only redistributable Oob ships is **Oob
-  itself**; every Tier-B tool crosses to the user as the user's own
-  upstream install, across the aggregation boundary.
+- The result: Oob's GPL-3.0-only application remains distinct from the first-party GPL-2.0-only DCT2000 firmware artifact. The firmware is not assigned an A/B/C tier (those classify third-party components), is never linked into Oob, and is distributed with its own source and license terms. Tier-B third-party tools remain operator-sourced upstream installs across the aggregation boundary.
 
 ### 4. cargo-deny alignment (policy stated; implementation deferred)
 

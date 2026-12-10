@@ -228,3 +228,58 @@ on restarts.
    of the other two; the diagrams and the
    [architecture chapter](architecture/runtime-architecture.md) landed
    together in #38.
+
+## Addendum — 2026-12-09 (Marshal, orchestrator session 2026-12-09)
+
+Batched with ADR-006 through ADR-013 and the amendments to ADR-003 and
+ADR-005. The runtime decisions above still stand; this addendum records
+the deltas the batch introduces.
+
+- **Decision 3 — `oob-playout` scope.** `oob-playout` is a *consumer*
+  of the Downlink program-feed wire per ADR-006; it does not re-encode.
+  Codec-pin validation per ADR-006 D5 happens at the ingest boundary
+  before any modulator handoff. The modulator surface is a trait
+  (ADR-008); `oob-playout` is the adapter host. ADR-002's F4-7
+  host-net/macvlan requirement is **scoped to SEM-style IP-TS adapters**
+  per ADR-008 D5; HDMI-input adapters do not need it.
+- **W4 narrows.** The Schedule DB lives in Downlink (ADR-006 D3);
+  `oob-playout` reads schedule and library IDs from the listings/library
+  wires. Oob keeps a local-file R12 snapshot cache with a TTL. There is
+  no Oob-side durable schedule.
+- **Crate list grows.** Add:
+  - `oob-mod` (modulator trait), `oob-mod-sem`, `oob-mod-swqam`, and
+    feature-gated `oob-mod-zeevee`, `oob-mod-bt`, `oob-mod-pico`,
+    `oob-mod-vecoax`, `oob-mod-thor`, `oob-mod-harmonic` (ADR-008).
+  - `oob-fwbuild` (ADR-010), plus the `firmware/dct2000/` subtree (its
+    own license — GPL-2.0-only, a deliberate split from Oob main's
+    GPL-3.0-only per ADR-010 D1 and ADR-004 tier reasoning).
+  - `oob-emu`, `oob-emu-proto`, `oob-emu-m68k`, `oob-emu-usb`,
+    `oob-emu-remote` (ADR-009).
+  - `oob-guide-prevue` with pluggable backends (ADR-013): `external`,
+    `chromium` (bundled Podman image), `uae` (later), `ffmpeg`.
+  - `oob-theme` (theme-pack validator + generator templates, ADR-013).
+  - `oob-mcp` (sibling crate, ADR-012).
+- **Scope correction (ADR-007).** M3 and G3 are retired from committed
+  scope. `oob-msg` gains a fourth status label **`reserved`** for the
+  message shells of the former crypto families; `reserved` families
+  have no implementation and no CI test beyond the structural shell
+  check.
+- **PMT ownership.** `oob-mux` assembles PAT/PMT/CAT/SI from
+  Downlink-emitted TS carrying PAT and the elementary PIDs (video and
+  audio PES packetised inside TS; PCR in TS adaptation fields) (path b
+  of the architect's 2026-12-09
+  recommendation; simpler under ADR-007 because there are no CA
+  descriptors to insert).
+- **Clock master coordination.** OOB-stream clock master stays
+  `oob-mux` + the QPSK flowgraph (unchanged). Program-feed PCR comes
+  from Downlink; the SEM reclocks on its downstream path; software QAM
+  honours Downlink PCR directly.
+- **Open questions updated.** `oob-emu` m68k core crate choice
+  (deferred; first `oob-emu-m68k` dev issue picks); software MPEG-2
+  decoder choice (deferred); the Trafficking overlay (C6) is scoped
+  read schedule + write Oob-local only.
+- **Workstreams.** New workstreams **W9 oob-emu**, **W10 operator-
+  layer**, **W11 firmware-subtree**, **W-ops operations/scenario** are
+  not folded into W2/W3/W6/W7 (Marshal's ruling 1, 2026-12-09). WIP
+  caps: one W9, one W10, one W11 in flight at a time (Marshal's ruling
+  7).
