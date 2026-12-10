@@ -172,4 +172,22 @@ review_dispositions:               # all by Marshal
     date: 2026-11-22
     amended:
       F6-4: "ADR-003"
+  # OobOS design review r1 — owner-requested design audit, separate from
+  # the Reproduction Plan r-series. Dispositioned per Marshal's PR #168
+  # walk-through 2026-12-10; the per-finding table lives in
+  # docs/OobOS Design — Adversarial Review r1.md §2.0.
+  oobos_r1:
+    findings: "F-DES-1..F-DES-12"
+    state: dispositioned
+    date: 2026-12-10
+
+subscriber_persistence_owner: open_pending_billing_spec   # ADR-011 D2 reopened by Marshal, 2026-12-10, PR #168
+
+console_apps:                      # IDS §5 after ADR-006; this is the Oob-side only
+  primary: [fleet, lineup, downloads, guide, firmware-prefs]
+  overlays: [trafficking, theme-pack-generator, emulator]
+  poppable_wall: wall
+  shell_utilities: [dashboard, discovery, protocol, encryption, phy, return-path, interconnect, ops, terminal, settings]
+  future_state_s5: [customer]      # persistence owner unresolved (ADR-011 D2)
+  downlink_side_not_oob: [programming-director, master-control, graphics-services]   # per ADR-006
 

@@ -275,3 +275,8 @@ API, collapses the Console journey budget.
    `remote_library_binding` / `remote_schedule_binding` table).
 4. [ ] oob-po: when Marshal creates the Downlink repo, hand over the
    bootstrap prompt prepared on 2026-12-09.
+5. [ ] Downlink (after creation): **inherits the Master Control
+   mockups**. The current RF fixture in those mockups conflates OOB
+   signaling and in-band program QAM (F-DES-11, Oob r1); Downlink's
+   design redoes it against a valid in-band J.83 Annex B channel
+   (Marshal, 2026-12-10, PR #168 design-conflict walk-through).

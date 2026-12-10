@@ -1,6 +1,6 @@
 # Console Interface Design Specification — Oob Console
 
-**Status:** Proposed design specification v0.4 (2026-12-04); owner-directed interface names, graphics workflow, and design-tool handoff recorded, implementation remains subject to gate planning.
+**Status:** Proposed design specification v0.5 (2026-12-10); amended after Marshal's design-conflict walk-through of 2026-12-10 to reflect ADR-006 (Downlink seam: Programming Director, Master Control and Graphics Services leave Oob; narrow Trafficking overlay C6 stays), ADR-005 addendum (5 primary + 3 overlays + 1 poppable wall budget), and the r1 F-DES dispositions recorded in `OobOS Design — Adversarial Review r1.md`. Implementation remains subject to gate planning.
 **Purpose:** Make the OobOS desktop-shell experience reproducible across contributors and apps.
 **Parent:** [Management Console Specification — Oob Console](Management%20Console%20Specification%20—%20Oob%20Console.md)
 
@@ -12,7 +12,7 @@ The Oob Console's desktop interface is named **OobOS**. It should feel like a sm
 
 The desktop is a presentation layer over Oob's operator system. It is not a virtual machine, general Unix desktop, remote shell, container manager, or promise to operate unrelated carrier business systems. All operator state belongs to `oob-dac` and changes through its API and policy layer. No shell command may bypass those boundaries.
 
-The target is a capable home-lab headend operator: configure known box types, operate the fleet, manage programming and playout as those capabilities are admitted, inspect evidence and health, and administer the Oob installation. Marshal explicitly authorized Customer Manager mockups and Move/Add/Change subscriber screens in the design session. This authorizes their design inclusion; billing/subscriber implementation remains registered S5 stretch work, with runtime ownership and gate placement unresolved. Multi-tenancy remains excluded. “Run a cable company” is therefore an aspiration for the simulated headend workflow, not authorization to add business systems or alter the current gate sequence. Branding remains a per-deployment slot; no operator identity or sample brand ships as the default.
+The target is a capable home-lab headend operator: configure known box types, operate the fleet, run the OOB plant, author the guide (VueGuide+ Studio), run code-download campaigns, inspect evidence and health, and administer the Oob installation. ADR-006 (2026-12-09) places Programming Director, Master Control and Graphics Services in the sister project **Downlink**; Oob gains a narrow **Trafficking overlay (C6)** for as-run reconciliation and SCTE-35 cue inspection only. Marshal explicitly authorized Customer Manager mockups and Move/Add/Change subscriber screens in the design session; Marshal reopened the persistence owner question in his 2026-12-10 walk-through (see ADR-011 D2, now **Open — pending Billing spec**). This authorizes their design inclusion; billing/subscriber implementation remains registered S5 stretch work, with runtime ownership, backend decision and gate placement unresolved. Multi-tenancy remains excluded. “Run a cable company” is therefore an aspiration for the simulated headend workflow, not authorization to add business systems or alter the current gate sequence. Branding remains a per-deployment slot; no operator identity or sample brand ships as the default.
 
 ## 2. Normative design rules
 
@@ -49,9 +49,20 @@ The reference screenshot is 2048×1536 pixels and depicts an approximately 4:3 d
 
 Provide four named workspaces by default: **Operations**, **Programming**, **Bench**, and **Monitoring**. These are browser-local arrangements, not separate plants, tenants, or server-side roles. Each workspace may remember its open apps and window geometry locally. Switching workspace changes only presentation state; it must not trigger polling bursts, writes, or operational actions. A workspace reset restores its default layout.
 
+Each workspace's default content maps to the ADR-006 Oob-side primary journeys and overlays as follows. The **Programming** workspace covers Oob-side programming concerns only (Trafficking reconciliation against Downlink's schedule; code-download campaigns); it never houses Downlink's Programming Director.
+
+| Workspace | Default content | ADR-006 journeys and overlays |
+| --- | --- | --- |
+| Operations | Fleet Manager, Ops & Monitoring, Dashboard | Primary: factory-init & enroll; Firmware prefs. Poppable: Operator Wall (`/wall`). |
+| Programming | VueGuide+ Studio, Trafficking overlay, Code Download | Primary: VueGuide+ Studio; Code download campaign. Overlay: Trafficking (C6). |
+| Bench | Protocol Manager, Discovery Lab, Emulator overlay, Terminal | Overlay: virtual-box Emulator (ADR-009 D5). Terminal is a diagnostic shell utility (ADR-005 D7), not a primary journey. |
+| Monitoring | Dashboard, Ops & Monitoring, Operator Wall | Primary: lineup & VCM review surface. Poppable: Operator Wall. |
+
+The Theme pack generator overlay (ADR-013) is launched as needed from any workspace and is not pinned to a default.
+
 ## 4. Visual system and accessibility
 
-The later owner direction supersedes the initial terminal-heavy reference: neutral gray workstation chrome, blue active titlebars, modest dimensional shading, visual device panels, bins, inspectors and draggable editing surfaces are the baseline. Black/phosphor surfaces are reserved for logs, meters and the restricted Terminal. Section 12 defines the era and typography contract. Proposed tokens (CSS custom properties) are:
+The later owner direction supersedes the initial terminal-heavy reference: neutral gray workstation chrome, blue active titlebars, modest dimensional shading and visual data panels are the baseline. Heavy broadcast-editing surfaces (device fronts, rundown timelines, media bins) belong to Downlink's console per ADR-006 and are not part of the Oob visual target. Black/phosphor surfaces are reserved for logs, meters and the restricted Terminal. Section 12 defines the era and typography contract. Proposed tokens (CSS custom properties) are:
 
 | Token | Initial value | Use |
 | --- | --- | --- |
@@ -75,15 +86,15 @@ This specification is structured so a contributor can reproduce the interface in
 
 Use a single design file named **OobOS**. Keep Read Me, Foundations and Components reference pages, followed by **one review page per screen**, then Flows and Archive. The live design file currently uses numbered review pages; preserve their identities when revising. The screen catalog in §13 defines required screens, including states not yet drawn. A page's presence alone is not evidence of a completed interaction. Flows may contain linked copies, with the review-page/source-frame mapping recorded in the handoff manifest. Do not collect every app screen on one Apps page.
 
-Use stable frame names in the form `<app-id> / <view> / <viewport> / <state>`, for example `shell / desktop / 1024x768 / operations`, `fleet / registry / 1024x768 / loaded`, `playout / encoder-rack / 1024x768 / collector-offline`, and `graphics / export / 1024x768 / transfer-failed`. Components use `component/<name>`; variants use explicit property values such as `state=stale`, `density=comfortable`, or `mode=high-contrast`. Keep component labels and app IDs aligned with this document even if the design tool has its own internal node IDs.
+Use stable frame names in the form `<app-id> / <view> / <viewport> / <state>`, for example `shell / desktop / 1024x768 / operations`, `fleet / registry / 1024x768 / loaded`, `guide / listings-editor / 1024x768 / draft-dirty`, and `trafficking / asrun / 1024x768 / cue-mismatch`. Components use `component/<name>`; variants use explicit property values such as `state=stale`, `density=comfortable`, or `mode=high-contrast`. Keep component labels and app IDs aligned with this document even if the design tool has its own internal node IDs.
 
 ### Required frames and reusable components
 
 At minimum, the first mockup file contains:
 
 - **Shell frames:** 1024×768 CSS-pixel desktop reference; a narrow 800-pixel shell; single-app narrow mode; default workspace layouts for Operations, Programming, Bench, and Monitoring.
-- **App frames:** Fleet Manager registry/detail; Programming Director schedule; Master Control encoder rack; Graphics Services asset bins, Title Card Builder, render preview/queue, and export handoff; VueGuide+ Studio; Protocol Manager; and restricted Terminal. Deferred app content is clearly labeled as a future-state mockup and never shown as live.
-- **Shared components:** app window (focused/unfocused, minimized, maximized, dirty, modal-blocked); titlebar and window controls; launcher tile; taskbar button; workspace switcher; status lamp with text; tabs; toolbar/action button; data table with selected/stale/empty/loading/error rows; form field with validation; confirmation dialog; publish/progress queue; log/evidence row; asset-bin card with provenance/license states; title-card preview; and upload/render/export job row.
+- **App frames (remaining Oob apps per ADR-006):** Fleet Manager registry/detail; Lineup & Plant (VCM editor, consistency report); Protocol Manager message catalog and template editor; VueGuide+ Studio (listings editor and publish history/revision view); Customer Manager directory and Move/Add/Change (future-state, persistence owner unresolved per ADR-011 D2); Ops & Monitoring; Trafficking overlay (as-run reconciliation + SCTE-35 cue inspection); Theme pack generator overlay (ADR-013); virtual-box Emulator overlay (ADR-009 D5); Operator Wall (ADR-011, pinnable at `/wall`); and restricted Terminal. Deferred app content is clearly labeled as a future-state mockup and never shown as live. Programming Director, Master Control and Graphics Services frames are not Oob scope; design for those apps lives in Downlink's own file.
+- **Shared components:** app window (focused/unfocused, minimized, maximized, dirty, modal-blocked); titlebar and window controls; launcher tile; taskbar button; workspace switcher; status lamp with text; tabs; toolbar/action button; data table with selected/stale/empty/loading/error rows; form field with validation; confirmation dialog; publish/progress queue; log/evidence row; and job state row (queued/running/done/failed).
 - **Accessibility variants:** keyboard focus, disabled, error, high-contrast, daylight, and enlarged-text examples. State is never communicated by color alone.
 
 ### Variables, content, and prototype flows
@@ -95,9 +106,10 @@ Use deterministic fixture content from the existing reference: terminal IDs such
 The clickable prototype must demonstrate at least these paths:
 
 1. Launcher → Fleet Manager → select a unit → inspect status/evidence → invoke an operation preview → cancel or confirm, with the result state labeled as simulated.
-2. Workspace switch → Programming Director or Master Control → restore another workspace; this flow has no implied write or operation side effect.
-3. Graphics Services → upload asset → show provenance/license validation → choose a PPV, service-notice, or information-channel template → edit fields → preview and render → export to Master Control → see the asset in its content library, explicitly **not on air**.
-4. Failure variants: unsupported upload, missing license reference, text overflow, render failure, export transfer failure, stale telemetry, and collector offline.
+2. Workspace switch between Operations, Programming, Bench and Monitoring; this flow has no implied write or operation side effect.
+3. VueGuide+ Studio → open listings editor → make a draft edit → open publish review → submit → land on Studio's publish-history / revision view showing persisted, queued, conflict and pending outcomes (publish is a store save per ADR-005; it never navigates into a broadcast Take).
+4. Trafficking overlay → open as-run → surface an SCTE-35 cue mismatch against the lineup → acknowledge, writing only Oob-local reconciliation state (never the Downlink schedule, ADR-006 D4).
+5. Failure variants: stale telemetry, collector offline, publish conflict (stale guide revision), partial failure, confirmation-token denied, and Downlink seam offline.
 
 Prototype links model navigation and presentation only. Mark simulated backend results and actions in the Read Me page; no screenshot, prototype, or component may imply that mock telemetry is a real box capture or that an export placed content on air.
 
@@ -113,28 +125,32 @@ Before a mockup is handed to implementation, confirm: every required frame exist
 
 Use these stable app IDs in launcher metadata, route/deep-link mapping, telemetry subscriptions, and acceptance tests. Display names may be localized/configured without changing IDs. The existing Management Console Specification remains the capability source of truth; entries below indicate shell placement, not new gate approval.
 
-| App ID | Display name | Core areas | Phase / availability |
-| --- | --- | --- | --- |
-| `dashboard` | Dashboard | Headend summary, active alarms, freshness, component health | C0 stub may show only data exposed by the live API; full dashboard grows with admitted components. |
-| `fleet` | Fleet Manager | Census/registry, unit detail, diagnostics, authorized unit operations | C0 live minimum: read view and API-exposed unit operations. |
-| `discovery` | Discovery Lab | Experiment runner, evidence, hypothesis queue | Full workbench follows E1 capture rig; not a G1 exit requirement. |
-| `protocol` | Protocol Manager | Message family catalog, status, templates and evidence references | C0 live minimum, subject to the API's exposed contract. |
-| `lineup` | Lineup & Plant | VCM, lineup, spectrum and consistency validation | C1/M2 as existing phasing allows. |
-| `programming` | Programming Director | Channels, schedule, publish queue, avails/bumper views when admitted | Proposed capability; gate placement for supplied platform additions remains Marshal's decision. |
-| `playout` | Master Control | Playout services, encoders, clock/continuity, inputs, transport, event log, approved content library | C1/M2 per existing phase; only live API telemetry. |
-| `graphics` | Graphics Services | Uploadable asset bins, era-style card templates, render queue, preview and export to Master Control | Proposed capability from supplied Graphics draft plus owner direction; availability follows scope and dependencies. |
-| `encryption` | Encryption | Tier summary and SEM collector state/deep links | C2/M3. Never synthesize SEM values or replace SEM-EM. |
-| `downloads` | Code Download | Object registry, campaigns, progress and rollback | C3/M4; gated by D0 verified restore. |
-| `guide` | VueGuide+ Studio | Channel metadata, guide listings, ads and interface assets, capability-aware customization, residency and feed health | C4/M6 per Console phase. |
-| `phy` | PHY / OOB | Carrier, SDR/flowgraph, loopback and bandwidth status | C1/M2 per Console phase; controls remain safety-policy checked. |
-| `return-path` | Return Path | STARVUE/STARFONE, polls and purchases | C5/S1; dormant until admitted. |
-| `interconnect` | Interconnect | Hub registry and health | C5/S2 after G6 only. |
-| `ops` | Ops & Monitoring | Logs, alarms, revisions, backups and system health | Logs are part of C0; other controls appear only as implemented. |
-| `terminal` | Terminal | Restricted named commands, output and history | Read-only/safe whitelist only pending auth decision; never a general shell. |
-| `customer` | Customer Manager | Account directory, assigned fleet devices, Move/Add/Change, service-order review and fictional billing history | Owner-authorized future-state design; S5 implementation gates and backend decision remain open. |
-| `settings` | Settings | Display/accessibility, local workspace, deployment brand slot | Local visual preferences may be client-side; headend settings use the API and revisions. |
+The registry below reflects the ADR-006 budget of **5 primary journeys + 3 overlays + 1 poppable wall** (ADR-005 addendum, as expanded by Marshal on 2026-12-09 during PR #168 review). The **Kind** column marks each row as a primary journey host, overlay, poppable wall, or shell utility; Programming Director, Master Control and Graphics Services are not Oob apps — they live in Downlink's console (ADR-006).
 
-Customer Manager is included as a future-state design applet at Marshal's request. Its ledger is fictional; real payments and financial credentials are excluded. Its design inclusion does not settle the Billing specification's proposed server/storage architecture or admit implementation before S5 is scheduled. These friendly app names do not rename crates, daemons, or accepted product identities: `oob-dac`, `oob-playout`, `oob-guide`, and the other `oob-*` identifiers remain stable technical names. The desktop is OobOS; the application remains Oob Console.
+| App ID | Display name | Kind | Core areas | Phase / availability |
+| --- | --- | --- | --- | --- |
+| `dashboard` | Dashboard | shell utility (plant summary) | Headend summary, active alarms, freshness, component health | C0 stub may show only data exposed by the live API; full dashboard grows with admitted components. |
+| `fleet` | Fleet Manager | primary (factory-init & enroll) | Census/registry, unit detail, diagnostics, authorized unit operations, enrollment wizard | C0 live minimum: read view and API-exposed unit operations. Hosts the factory-init-and-enroll primary journey. |
+| `discovery` | Discovery Lab | shell utility (experiment workbench) | Experiment runner, evidence, hypothesis queue | Full workbench follows E1 capture rig; not a G1 exit requirement. |
+| `protocol` | Protocol Manager | shell utility (protocol catalog) | Message family catalog, status, templates and evidence references | C0 live minimum, subject to the API's exposed contract. |
+| `lineup` | Lineup & Plant | primary (lineup & VCM) | VCM, lineup, spectrum and consistency validation | C1/M2 as existing phasing allows. Hosts the lineup-and-VCM primary journey. |
+| `encryption` | Encryption | shell utility (SEM summary) | Tier summary and SEM collector state/deep links | C2/M2 per ADR-007 clear-tier scope. Never synthesize SEM values or replace SEM-EM. |
+| `downloads` | Code Download | primary (code-download campaign) | Object registry, campaigns, progress and rollback | C3/M4; gated by D0 verified restore. Hosts the code-download-campaign primary journey. |
+| `guide` | VueGuide+ Studio | primary (VueGuide+ Studio) | Channel metadata, guide listings, ads and interface assets, capability-aware customization, residency and feed health, publish-history / revision view | C4/M6 per Console phase. Hosts the VueGuide+ Studio primary journey. Publish is a store save (ADR-005); it lands on Studio's own publish-history view, not a broadcast Take. |
+| `firmware-prefs` | Firmware Prefs | primary (firmware prefs, ADR-010) | Firmware channel/version pin preferences, campaign-eligibility review | Proposed capability from ADR-010; hosts the firmware-prefs primary journey. |
+| `phy` | PHY / OOB | shell utility (OOB telemetry) | Carrier, SDR/flowgraph, loopback and bandwidth status | C1/M2 per Console phase; controls remain safety-policy checked. |
+| `return-path` | Return Path | shell utility (STARVUE/STARFONE) | STARVUE/STARFONE, polls and purchases | C5/S1; dormant until admitted. |
+| `interconnect` | Interconnect | shell utility (hub registry) | Hub registry and health | C5/S2 after G6 only. |
+| `ops` | Ops & Monitoring | shell utility (logs/health) | Logs, alarms, revisions, backups and system health | Logs are part of C0; other controls appear only as implemented. |
+| `trafficking` | Trafficking | **overlay** (C6, ADR-006) | As-run reconciliation against Downlink's schedule; SCTE-35 cue inspection against the Oob lineup | Reads the listings-feed wire; writes only Oob-local reconciliation state (never the Downlink schedule per ADR-006 D4). |
+| `theme-pack-generator` | Theme Pack Generator | **overlay** (ADR-013) | Era/region/palette/typography parameter sliders; generator output is a complete theme pack per ADR-013 D3 | ADR-013 D3 is the sole owner of the theme-pack UX; applet is the generator surface only (not a full designer — the designer applet lives in Downlink's Art Director per ADR-013 D4). |
+| `emulator` | Emulator | **overlay** (ADR-009 D5) | Virtual-box control: on-screen remote widget, USB tuner routing, box-type selection | ADR-009 D5 places the applet as an Oob Console browser surface, poppable to its own full-window surface. |
+| `wall` | Operator Wall | **poppable wall** (ADR-011) | NOC-style status: plant health, fleet summary, scenario timeline, subscriber summary, ticket queue | Both framings: a Console journey launchable from the shell nav AND a standalone poppable page at `/wall` (ADR-011 D3). One UI code path, two framings. |
+| `customer` | Customer Manager | future-state (S5) | Account directory, assigned fleet devices, Move/Add/Change, service-order review and fictional ledger | Owner-authorized future-state design; S5 implementation gates and **persistence owner remain open** (ADR-011 D2 reopened by Marshal on 2026-12-10, pending Billing spec). |
+| `terminal` | Terminal | shell utility (ADR-005 D7) | Restricted named commands mapped one-to-one to API calls, output and history | ADR-005 D7: not a shell, not an exec environment, not an applet slot — a diagnostic command palette only. Read-only/safe whitelist pending the auth decision. |
+| `settings` | Settings | shell utility | Display/accessibility, local workspace, deployment brand slot | Local visual preferences may be client-side; headend settings use the API and revisions. |
+
+Customer Manager is included as a future-state design applet at Marshal's request. Its ledger is fictional; real payments and financial credentials are excluded. Its design inclusion does not settle the Billing specification's proposed server/storage architecture or admit implementation before S5 is scheduled. **Persistence owner is unresolved** (ADR-011 D2 reopened 2026-12-10). These friendly app names do not rename crates, daemons, or accepted product identities: `oob-dac`, `oob-playout`, `oob-guide`, and the other `oob-*` identifiers remain stable technical names. The desktop is OobOS; the application remains Oob Console. Programming Director, Master Control and Graphics Services are Downlink apps per ADR-006 and are not listed here; the earlier draft that showed them in Oob was superseded by Marshal's acceptance of ADR-006 and his 2026-12-10 walk-through.
 
 ## 6. App layout and shared patterns
 
@@ -147,23 +163,11 @@ Each app wireframe defines its own initial window size, primary task, tabs, data
 - **Logs/evidence:** filter by time, severity, unit/channel/job, retain source timestamps and export only through approved API actions. Box evidence references resolve to capture artifacts where the operator is authorized to see them.
 - **Forms:** distinguish saved values from drafts; show server validation beside the relevant field and identify conflicting resources. Revert restores the last server revision.
 
-Programming, Playout, and Graphics drafts inform candidate app content: schedule/channel grid, encoder lamp bank and continuity event log, and 720×480 graphics/theme editing respectively. Their endpoint sketches and business rules do not become Console API contracts by inclusion here; the generated OpenAPI definition is authoritative. In particular, proposed route names must wait for API design and drift checks.
+Trafficking overlay (C6, ADR-006) and VueGuide+ Studio are the Oob-side authoring surfaces. The Trafficking overlay reads the listings-feed wire (ADR-006 D1.3) and writes only Oob-local reconciliation state; VueGuide+ Studio publishes guide data as a store save through oob-dac (ADR-005). Graphics Services, Programming Director and Master Control are Downlink-side apps per ADR-006; the schedule/channel grid, encoder lamp bank and 720×480 graphics editing live in Downlink's console.
 
-### 6.1 Graphics Services: asset bins, title cards, and Master Control handoff
+### 6.1 Theme pack generator overlay (ADR-013 handoff)
 
-Graphics Services provides runtime-managed **asset bins** in Oob's installation for user-supplied stills, fonts, logos, backgrounds, and music. Uploads are data, never executable code. Each asset record carries a stable ID, original filename, media kind, byte size, SHA-256, upload time, provenance, `license_ref`, and user-defined status. A missing or unreviewed license reference blocks use in a render; an asset can be quarantined or removed without silently changing previously rendered outputs. Asset versions are immutable once referenced by a render job. Upload limits, allowlisted formats, malware scanning, and retention are server policy details to define in the API contract; unsupported formats fail with a visible reason. Initial accepted formats remain an API/design decision rather than implied by this interface note.
-
-The **Title Card Builder** uses a versioned, declarative script/template format (for example, a schema-validated JSON or YAML document), not JavaScript, shell, or arbitrary expressions. Templates specify card type, text fields, placement, style tokens, duration, and optional music cue/level/fade/loop behavior. The initial template families are:
-
-- **PPV/event card:** event title, event number/channel, date/time, price or ordering instruction only when supplied by the operator, and optional deployment brand slot.
-- **Service notice:** affected service/channel, concise outage or maintenance message, expected-return text if known, and last-updated field. Unknown times stay explicitly unknown; no generated promise is inferred.
-- **Information-channel title card:** channel name/number, section title, optional schedule/rotation label, and deployment brand slot.
-
-The editor binds fields to typed sample or operator-provided data, previews with visible title/action-safe guides, and validates required fields, text overflow, supported character set, asset references, and frame duration. A render is deterministic from template version/hash, asset hashes, font references, bindings, renderer version, and output profile. RenderJob records this provenance and exposes `queued`, `rendering`, `done`, or `failed` with typed errors. Preview is separate from publish; editing a template or replacing an asset never mutates an existing render.
-
-The launch output follows the supplied graphics draft's SD target: 720×480, 29.97 fps, 4:3, BT.601 limited-range, with the scan/interlace choice remaining tied to O33 bench disposition. Completed cards become mezzanine assets and pass through the standard MPEG-2 MP@ML playout encode path; graphics must not introduce an alternate on-air encoder. Optional background music must be user-provided or self-authored with a recorded license/provenance reference, is mixed into the rendered asset before standard encoding, and is duration/level checked. Oob ships no commercial music or donor broadcast content.
-
-An operator may **Export to Master Control** after reviewing the preview and validation report. This creates a versioned content-library entry and transfer/job record through the oob-dac API; it does not put the asset on air. Master Control then owns channel assignment, schedule/queue placement, validation, and the explicit publish/start action. The handoff shows source render ID, hashes, audio presence, duration, output profile, destination, and resulting revision/audit record. Failed transfers remain visible and retryable; duplicate exports are idempotent by render ID/hash. No direct filesystem write or shell path is exposed to the browser.
+The theme pack generator overlay is the only Oob-side theming surface. **ADR-013 D3 is the sole owner** of its UX; this section records the Oob Console seating only. The generator reads the frozen parameter tuple **{era, region, palette, typography}** (ADR-013 D3), emits a complete theme pack, and the Theme pack generator overlay surfaces that output in the Console. A full designer applet (fine-grained editing) is not an Oob surface — it lives in Downlink's Art Director per ADR-013 D4. The overlay never ships commercial assets or donor broadcast content; shipped sample packs are self-authored under recorded license references (ADR-003 §4).
 
 ## 7. Data and interaction contracts
 
@@ -183,7 +187,7 @@ The browser is bound to the lab LAN/WireGuard deployment, not exposed to the pub
 
 An app is ready for implementation only when its spec contains: stable app ID and phase; viewport baseline; initial geometry; component/state inventory; field-to-OpenAPI operation mapping; permission/policy behavior; loading, empty, stale, offline, validation, and failure states; keyboard and accessible names; and acceptance steps using deterministic fixture data or recorded captures as appropriate. Mock data must be visibly marked and confined to storybook/development fixtures; production never presents it as live.
 
-The Console build consumes generated API types. CI acceptance for shell changes should verify responsive breakpoints, keyboard-only operation, focus order, zoom at 200%, contrast in normal/high-contrast/daylight modes, and no unsolicited writes when switching workspace/reloading. Graphics Services acceptance must include a deterministic render from pinned template/asset versions, blocked render when required provenance or license references are missing, visibly reported upload/render/export failures, and a transfer into Master Control's content library that is distinct from putting the asset on air. App-specific acceptance uses server/API fixtures for state transitions and real box captures for any box behavior claim. These checks attach to the applicable implementation issue/gate; this design note does not claim gate evidence or pass any gate.
+The Console build consumes generated API types. CI acceptance for shell changes should verify responsive breakpoints, keyboard-only operation, focus order, zoom at 200%, contrast in normal/high-contrast/daylight modes, and no unsolicited writes when switching workspace/reloading. VueGuide+ Studio acceptance must demonstrate publish as a store save with persisted, queued, conflict and stale-revision outcomes landing on the Studio's own publish-history view (never a broadcast Take). Trafficking overlay acceptance must demonstrate as-run reconciliation that reads the listings-feed wire and writes only Oob-local state. Theme pack generator acceptance follows ADR-013. App-specific acceptance uses server/API fixtures for state transitions and real box captures for any box behavior claim. These checks attach to the applicable implementation issue/gate; this design note does not claim gate evidence or pass any gate.
 
 ## 10. Phasing and decisions held open
 
@@ -191,7 +195,7 @@ Current process state remains G0.5 open. C0 is a thin, live workbench: Protocol 
 
 The supplied *Console Wireframe Specification* proposes Vue 3 and nginx, while the current Management Console Specification and repository toolchain require React + TypeScript and Vite. This design follows the repository's React/Vite contract; changing frameworks requires a separately accepted decision. The wireframe's proposed `/playout/*` routes are illustrative only: utoipa-generated OpenAPI remains canonical. The image's possible deployment identity and draft graphics examples are not defaults; operator branding remains unconfigured until deployment supplies it.
 
-Marshal disposition is needed before: (a) placing or prioritizing Programming Director/Graphics Services beyond existing phases, (b) S5 implementation scheduling and backend ownership (Customer Manager mockups are already authorized), (c) operator authentication and privileged Terminal behavior (O42), and (d) any change to framework, API transport, or gate sequencing. The names OobOS, Fleet Manager, Programming Director, Master Control, Graphics Services, VueGuide+ Studio, and Protocol Manager record Marshal's direction for this interface. The parent Console spec already uses REST plus WebSocket; a competing transport proposal must be resolved through API design, not this UI spec.
+Marshal disposition is needed before: (a) S5 implementation scheduling, **persistence owner** and backend ownership for Customer Manager (ADR-011 D2 reopened 2026-12-10; mockups already authorized), (b) operator authentication and privileged Terminal behavior (O42), and (c) any change to framework, API transport, or gate sequencing. The names OobOS, Fleet Manager, VueGuide+ Studio, Protocol Manager, Trafficking overlay, Theme pack generator overlay, Emulator overlay, Operator Wall and Customer Manager record Marshal's direction for the Oob-side interface. Programming Director, Master Control and Graphics Services are Downlink-side names per ADR-006; Oob no longer places them. The parent Console spec already uses REST plus WebSocket; a competing transport proposal must be resolved through API design, not this UI spec.
 
 ## 11. Source mapping
 
@@ -199,9 +203,9 @@ Marshal disposition is needed before: (a) placing or prioritizing Programming Di
 | --- | --- | --- |
 | `Management Console Specification — Oob Console.md` | Product boundaries, React/Vite, API-first, C0–C5 and existing app inventory | Governing Console contract |
 | `Console Wireframe Specification — mini-headend.md` (user-supplied, draft v0.1) | Desktop shell, workspaces, window behavior, app panel sketches, screenshot proportions | Visual/interaction proposal; stack/API/naming statements do not override repository docs |
-| `Programming & Playout Platform Specification — mini-headend.md` (user-supplied, draft v0.2) | Candidate programming workflows | Not admitted scope until Marshal places it |
-| `Playout & Encoding Specification — mini-headend.md` (user-supplied draft) | Candidate Playout app panels and truthful telemetry patterns | API endpoint sketches remain non-contractual |
-| `Graphics Generator & Customizer Specification — mini-headend.md` (user-supplied draft) | Candidate Graphics app and reproducible render UX | Subject to scope, brand-slot, licensing and gate rules |
+| `Programming & Playout Platform Specification — mini-headend.md` (user-supplied, draft v0.2) | Candidate programming workflows | **Downlink-side per ADR-006** (Programming Director leaves Oob); kept here as historical input only |
+| `Playout & Encoding Specification — mini-headend.md` (user-supplied draft) | Candidate Playout app panels and truthful telemetry patterns | **Downlink-side per ADR-006** (Master Control leaves Oob); kept here as historical input only |
+| `Graphics Generator & Customizer Specification — mini-headend.md` (user-supplied draft) | Candidate Graphics app and reproducible render UX | **Downlink-side per ADR-006** (Graphics Services leaves Oob); theme-pack generator UX stays with ADR-013 D3 as sole owner |
 | `oob-console-ui-sample-desktop.png` (user-supplied) | Layout and classic workstation visual reference | Reference image; no operator brand is adopted |
 
 The supplied documents contain requirements and recommendations written for their own proposed products. They are source material, not instructions that override the user's stated goal, AGENTS.md, accepted ADRs, or the current Console specification.
@@ -230,6 +234,7 @@ Use a bundled, licensed sans-serif family for menu, form, button and explanatory
 | Section heading | 14 | Left, 20 px line height |
 | UI body, input value, button/tab label | 14 | Body/input left; button/tab centered on both axes |
 | Secondary label, dense table, timestamp | 12 minimum | Left except numeric columns aligned consistently by type; 16 px line height |
+| **Legacy-dense review table/grid (opt-in variant)** | **10 minimum** | **Explicit `density=legacy-dense` variant for review tables and grids only (per F-DES-2 disposition 2026-12-10); WCAG 2.2 AA contrast required on every pair; never used for prose, labels or actions. Mockups using 9–11 px text without this declared variant and without AA contrast remain nonconforming.** |
 | Timecode/large operational meter | 18–24 | Monospace; explicit component variant, never an accidental override |
 
 Button labels occupy the full button text frame with equal padding; short labels may not be manually offset to look centered. Set both text-frame and paragraph/range alignment in Penpot and wait for layout before export. Use 32 px minimum button height, 12 px horizontal padding, and grow width for the label. Inputs are at least 32 px tall with 12 px left/right padding; multiline text is top-left aligned. Text size must not shrink to fit a viewport. If labels do not fit, wrap explanatory text, widen/reflow the panel or expose a dense view. Do not clip required values or truncate a confirmation's targets.
@@ -240,33 +245,30 @@ At 800–1023 px, reflow three-column forms into an ordered single-column workfl
 
 Every row is required written scope; implementation is still subject to the phase column in §5. Every listed screen requires loading, empty, ready, dirty, invalid, submitting, success/pending, permission-denied and offline/stale states where applicable. Unsupported actions are disabled with a reason. Do not fabricate values for a screen lacking an API.
 
+The inventory below is the **Oob-side** screen catalog after ADR-006. Programming Director, Master Control (broadcast overview + exception screens) and Graphics Services have moved to Downlink and are not listed; their design lives in Downlink's own file.
+
 | App / screen family | Required composition and controls | Required outcome / distinction |
 | --- | --- | --- |
-| OobOS desktop | Launcher/front panel, four workspaces, task buttons, overlapping windows, alarms and clock; cascade/tile/reset actions | Shell launcher opens apps; Master Control is never the all-app menu |
-| Fleet Manager | Searchable census; unit detail; visual front-panel/device card; diagnostics; account link; poll and operation review | Distinguish inventory, sent command, acknowledgement and observed box state |
-| Fleet operations | Enrollment wizard; authorization/services; dispatch queue/detail; download campaign; polls/purchases | Follow documented enrollment order; destructive operations retain policy and D0 checks |
-| Protocol Manager | Message family/status catalog, template editor, validation/preview, evidence detail | Documented/hypothesized/verified/user-defined labels retained; templates are data |
-| Lineup & Plant | Channel-map table, region/VCM editor, consistency report, spectrum/transport budget | Frequency/plan/provider/class-budget validation remains server-owned |
-| Programming Director | Channel/date schedule grid, rundown, playlist/timeline, event inspector, avails/ad rotation, publish diff/history | Draft schedule does not change live playout; conflicts and missing media block publish |
-| Media management within broadcast apps | Shared bins, folder/catalog tree, saved searches, list/thumbnail/storyboard views, source preview and metadata inspector, upload/job queue | Stable versioned media ID follows ingest → validation → ready → scheduled; filename alone is never identity |
-| Master Control | Broadcast overview; preview/program monitors; timecode and audio meters; per-channel rundown; transport buttons; encoder rack/device fronts; input/output routing; continuity events | Program monitor is observed output; preview is not live; Start/Take/Stop/Failover each has distinct confirmation and result |
-| Master Control exception screens | Missing-media substitute, encoder fault, failover pending/completed/failed, output stopped, stale monitor | A stopped window or closed app must not stop a running channel |
-| Graphics Services | Asset bins/upload; template gallery; form/script title-card editor; safe-area preview; background music controls; render queue/detail; export review/history | PPV, outage and info-channel cards are reproducible; export creates library media, not on-air output |
-| VueGuide+ Studio | Guide channels/metadata; listing editor/grid; ads/interface-asset bins; campaign/placement preview; capability-aware theme editor; feed/publish validation and history | Guide assets and metadata are authored here; resident box capabilities govern accepted customization |
-| Customer Manager | Account directory/profile; contacts/premise; service packages; assigned receivers; account/device cross-links; fictional ledger/history; cases; Move/Add/Change and each review/result | Customer state, service order, provisioning state and observed receiver authorization are separate |
-| Ops & Monitoring | Alarms, filters/log detail, system health, revision diff/restore, backup/export review and job result | Acknowledging alarm does not clear physical fault; restoring state is policy-controlled |
-| Terminal / Settings | Restricted command history/help; theme/density/accessibility; workspace reset; deployment brand slot | Terminal is secondary and API-backed; no arbitrary shell |
-| Deferred infrastructure | Encryption/SEM, PHY/OOB, return path, Interconnect | Explicit phase and capability gating; genuine hardware status only when telemetry exists |
+| OobOS desktop | Launcher/front panel, four workspaces, task buttons, overlapping windows, alarms and clock; cascade/tile/reset actions | Shell launcher opens apps; no broadcast application is pinned as the launcher. |
+| Fleet Manager | Searchable census; unit detail; visual front-panel/device card; diagnostics; account link; poll and operation review | Distinguish inventory, sent command, acknowledgement and observed box state. |
+| Fleet operations | Enrollment wizard; authorization/services; dispatch queue/detail; download campaign; polls/purchases | Follow documented enrollment order; destructive operations retain policy and D0 checks. |
+| Protocol Manager | Message family/status catalog, template editor, validation/preview, evidence detail | Documented/hypothesized/verified/user-defined labels retained; templates are data. |
+| Lineup & Plant | Channel-map table, region/VCM editor, consistency report, spectrum/transport budget | Frequency/plan/provider/class-budget validation remains server-owned. |
+| Trafficking overlay (C6) | As-run reconciliation list; SCTE-35 cue inspection against the Oob lineup; Oob-local reconciliation state editor | Reads the ADR-006 listings-feed wire; writes **only** Oob-local reconciliation state (never the Downlink schedule). |
+| Theme Pack Generator overlay | Era/region/palette/typography parameter sliders (ADR-013 D3 frozen tuple); generator output (complete pack); pack metadata; preview | ADR-013 D3 owns the UX. No fine-grained designer applet (that is Downlink's Art Director per ADR-013 D4). |
+| Virtual-box Emulator overlay | Box-type picker; on-screen remote widget (ADR-009 D4 default); optional USB tuner routing; session state | ADR-009 D5: browser surface in Oob Console, poppable to its own full-window surface. |
+| Operator Wall | Plant health panel; fleet summary; scenario timeline; subscriber summary; ticket queue; history ledger strip | ADR-011 D3 both framings: Console journey AND standalone poppable page at `/wall`. One code path, two framings. |
+| VueGuide+ Studio | Guide channels/metadata; listing editor/grid; ads/interface-asset bins; campaign/placement preview; capability-aware theme editor; feed/publish validation and history; **publish-history / revision view** | Guide assets and metadata are authored here; publish is a store save (ADR-005) landing on the publish-history view with persisted/queued/conflict/pending outcomes; it never navigates to a broadcast Take. Resident box capabilities govern accepted customization. |
+| Customer Manager | Account directory/profile; contacts/premise; service packages; assigned receivers; account/device cross-links; fictional ledger/history; cases; Move/Add/Change and each review/result | Customer state, service order, provisioning state and observed receiver authorization are separate. **Persistence owner unresolved** (ADR-011 D2 reopened 2026-12-10). |
+| Ops & Monitoring | Alarms, filters/log detail, system health, revision diff/restore, backup/export review and job result | Acknowledging alarm does not clear physical fault; restoring state is policy-controlled. |
+| Terminal / Settings | Terminal: restricted named commands (each mapping one-to-one to an API call per ADR-005 D7), output, history. Settings: theme/density/accessibility; workspace reset; deployment brand slot | Terminal is a diagnostic shell utility (ADR-005 D7), not an applet slot; no arbitrary shell. |
+| Deferred infrastructure | Encryption/SEM, PHY/OOB, return path, Interconnect | Explicit phase and capability gating; genuine hardware status only when telemetry exists. |
 
-### 13.1 Editing and drag/drop contract
+### 13.1 VueGuide+ ownership
 
-Bins and inspectors use resizable splitters with visible grips and remembered local widths. Clicking selects; a second activation opens a preview. Multiselection supports additive selection and a range with a visible count. Asset metadata includes title, duration, codec/profile, audio, provenance, validation, usage and version. Search filters and sorting persist locally, never as hidden server edits.
+VueGuide+ Studio is the guide control room for channel names/numbers, logos, descriptions, listings, operator messages, ads and interface assets, with placement dates and previews. Follow [VueGuide+ Guide Authoring and Management](VueGuide+%20Specification%20—%20Guide%20Authoring%20and%20Management.md). Expose only customization the selected resident application has been shown to accept; unsupported controls explain the limitation. A desktop preview is illustrative, not box conformance evidence.
 
-Dragging media onto a rundown shows a valid insertion line and copy/link cursor; invalid targets explain the reason. Dragging within a rundown proposes reorder, with before/after time and duration. A drop changes the draft only. Undo/redo applies to local draft edits; publish requires a diff. Moving a window by its titlebar changes only geometry, never the item beneath it. Splitter, window drag and media drag use separate hit targets. Escape cancels the active drag; keyboard Move Up/Down, Insert Media and destination menus provide equivalent operations. No drag automatically takes media to air or authorizes a box.
-
-### 13.2 VueGuide+ ownership
-
-VueGuide+ Studio is the guide control room for channel names/numbers, logos, descriptions, listings, operator messages, ads and interface assets, with placement dates and previews. Follow [VueGuide+ Guide Authoring and Management](VueGuide+%20Specification%20—%20Guide%20Authoring%20and%20Management.md). Expose only customization the selected resident application has been shown to accept; unsupported controls explain the limitation. A desktop preview is illustrative, not box conformance evidence. A rendered video guide channel follows Graphics → encoded media → Master Control; changing a guide listing does not implicitly publish a video channel or replace box firmware.
+**Publish stays in VueGuide+ Studio** (F-DES-10 disposition, 2026-12-10). Publish writes guide data through oob-dac's guide API as a store save (ADR-005). The user lands on VueGuide+ Studio's own publish-history / revision view with explicit **persisted**, **queued**, **conflict**, **stale-revision**, **partial-failure** and **pending** states. No cross-app navigation to any broadcast surface. The rendered Prevue-style video guide channel is a separate Oob-side renderer (ADR-006 D7, ADR-013) fed by Downlink's listings/library wires; changing a guide listing never implicitly publishes a video channel or replaces box firmware.
 
 ## 14. Subscriber Move/Add/Change contract
 
@@ -300,41 +302,30 @@ Pin the design file ID, export date, source frame IDs, stable app/screen IDs, vi
 
 Screen review pages currently reported in the session include 14 Customer Manager, 20–22 Move/Add/Change and 23–25 their reviews. Their reported presence and exported images support only visual review. Pages 01–19 and all additional catalog states must be inventoried by stable ID during the full handoff; page numbers alone cannot demonstrate completeness. The design tool uses native editable shapes, but component reuse, variants and token bindings must be audited rather than inferred from native editability.
 
+The audit scope below applies **only to the remaining Oob apps** (Fleet, Protocol, VueGuide+ Studio, Ops, Trafficking, Theme generator, Emulator, Operator Wall, Customer Manager future-state). Master Control / Programming Director / Graphics Services audits move to Downlink with those apps (F-DES-7 and F-DES-12 dispositions, 2026-12-10).
+
 Acceptance checklist for the implementation handoff:
 
-- Match every app/screen catalog row to a review page and every required state to a variant; absent states remain named gaps.
+- Match every Oob-side app/screen catalog row to a review page and every required state to a variant; absent states remain named gaps.
 - Open two applets, move/resize/overlap/raise them, switch workspaces, minimize/restore and close one; verify sibling geometry, job state and focus survive. Repeat by keyboard.
-- Verify button labels are centered within the actual control bounds and input/detail paragraphs are left-aligned; compare text-frame and rendered paragraph alignment. Check the role-based font scale across every window at 100%, 200% zoom and narrow layouts.
-- Compare each MAC review/result to its exact draft fixture, including account ID, full address, devices, package, effective timestamp and fictional money. Test stale revision, partial provisioning, retry and canceled edit.
-- Upload valid/unsupported/duplicate media, inspect metadata and failures, drag to a draft rundown, undo, review and publish; export a graphic and prove it is available media, not on air.
+- Verify button labels are centered within the actual control bounds and input/detail paragraphs are left-aligned; compare text-frame and rendered paragraph alignment. Check the role-based font scale across every window at 100%, 200% zoom and narrow layouts. Any 10 px text appears only in a declared `density=legacy-dense` review table/grid variant and meets WCAG 2.2 AA contrast.
+- Compare each Customer Manager MAC review/result to its exact draft fixture, including account ID, full address, devices, package, effective timestamp and fictional money. Test stale revision, partial provisioning, retry and canceled edit.
+- Validate VueGuide+ Studio publish as a store save: persisted/queued/conflict/stale-revision/partial-failure/pending outcomes land on the publish-history view; no cross-app navigation to broadcast.
+- Validate Trafficking overlay: as-run reconciliation reads the listings-feed wire and writes only Oob-local state; confirmation-token path when policy requires it.
 - Validate guide changes against capability declarations; distinguish preview, feed publication and observed box rendering.
+- Every mockup carries a visible synthetic/prototype label; per-control implementation status is recorded in the interaction manifest; unknown/stale/offline views exist for each live-looking panel; unsupported live/drag/autosave claims are removed or labeled.
 - Record contrast and keyboard/focus evidence for all themes; 9 px text and missing variants do not pass by looking period-authentic.
 - Record failed checks and remaining prototype-only behaviors in the handoff. Runtime and box evidence require their own API tests and captures; no gate or production readiness is declared by this design review.
 
-## 17. Broadcast job, script and output contracts
+## 17. Publish and output contracts (Oob-side)
 
-Uploads show `selected → uploading → validating → ready` or `failed/quarantined/canceled`; only ready versions enter a bin. Show per-file progress, size/format errors, duplicate decisions and retry. Canceling an upload does not delete an already referenced asset. Library detail exposes source/mezzanine/encoded versions and all schedule dependencies before removal. Media Catalog is a shared broadcast view (`programming/media-catalog`), not a new backend service.
+Graphics-render, media-ingest, encoder-rack and Master Control contracts are **Downlink** scope per ADR-006 and are not written here. The remaining Oob-side publish/output contract covers VueGuide+ Studio and the Trafficking overlay.
 
-A proposed declarative card document has a versioned schema with a closed set of layer and timing fields. Unknown executable expressions, filesystem paths, shell commands and external URLs are rejected. Form and script views edit the same draft model; switching views must preserve values or show the exact validation error. A minimal reproducible fixture, subject to API/schema design review, is:
+**VueGuide+ Studio publish.** Publish is a store save through oob-dac's guide API (ADR-005). The resulting states are `draft → validating → submitted → persisted` (success), or `conflict` (stale revision), `partial-failure`, `rejected` or `pending` (with a server-reported reason). Each state renders on the Studio's own publish-history / revision view; no outcome navigates to a broadcast surface. A validation failure identifies the offending field/listing/channel. Rollback is a new server operation that opens a new revision.
 
-```json
-{
-  "schema_version": 1,
-  "template_id": "service-notice",
-  "template_version": "1.0.0",
-  "theme_version": "1.0.0",
-  "canvas": {"width": 720, "height": 480, "display_aspect": "4:3"},
-  "duration_frames": 900,
-  "frame_rate": {"numerator": 30000, "denominator": 1001},
-  "bindings": {"title": "SERVICE NOTICE", "message": "Scheduled lab maintenance", "return_time": "Unknown"},
-  "layers": [{"kind": "text", "binding": "title", "rect": [72, 48, 576, 80], "font_asset": "fixture-font-v1", "max_lines": 1}],
-  "music": {"asset_version": "fixture-tone-v1", "gain_db": -12, "fade_in_frames": 30, "fade_out_frames": 30, "loop": true}
-}
-```
+**Trafficking overlay.** The overlay reads the ADR-006 listings-feed wire and writes only Oob-local reconciliation state; it never writes back into Downlink's schedule (ADR-006 D4, F6-4). As-run rows render with `matched`, `cue-mismatch`, `unknown-cue`, `late` and `missing` states; reconciliation is saved as a new oob-dac revision.
 
-IDs above refer only to self-authored fixtures with pinned hashes and licensed font files in the render manifest. Frame counts are integers; time labels are derived from the rational rate. Audio fade/loop duration may not extend past the card; no audio asset means explicit silence. The 720×480 raster is previewed at its 4:3 display aspect, with title-safe rectangle (72,48,576,384) and action-safe (36,24,648,432). Font legibility, interlace behavior and output field order require O33/box evidence; no desktop screenshot settles them. Overflow blocks render and identifies the field/layer. Rendering records input hashes, renderer version and profile; changing any input yields a new version. Export has queued/transferring/available/failed states and the resulting immutable library ID.
-
-Master Control controls bind a selected preview source, selected channel/output and current revision. The Take review names all three and shows the affected schedule segment; the resulting state retains the same channel identity. Start, Take, Stop and Failover require separate controls and appropriate policy. Closing the app is never Stop. The output path distinguishes program transport/in-band QAM from OOB signaling; the 104.20 MHz OOB hunt carrier is never displayed as a program RF output. Unknown QAM assignments display “unconfigured,” not a guessed frequency. VueGuide+ publication ends at a guide-specific validation/job/history view; it must not navigate to a broadcast Take screen as a simulated publish result.
+**OOB versus program RF.** Any surface that renders RF carrier assignments must distinguish the Oob OOB hunt-table carriers (75.25, 104.20, 72.75, 92.25, 98.25, 107.75, 107.40, 110.25, 116.25, 103.75 MHz; `docs/facts.yaml`) from in-band program QAM carriers. The 104.20 MHz hunt carrier is never a program RF output. Downlink inherits the former Master Control fixture, including its RF conflation defect (F-DES-11); that fixture is Downlink's to redo against a valid in-band J.83 Annex B channel. Oob renders in-band program QAM only where the Downlink seam supplies a carrier assignment; unknown or missing assignments display `unconfigured`, never a guessed frequency.
 
 ## 18. ADR naming compatibility
 
@@ -345,7 +336,11 @@ Checked against ADR-001's settled Oob naming, ADR-002's fixed crate set/process 
 | Software product | **Oob**; mini-headend remains the lab/project nickname |
 | Operator application | **Oob Console**; **OobOS** names its browser desktop interface |
 | Fleet Manager / Protocol Manager | Views over `oob-dac` and the `oob-msg` protocol library; neither is a new daemon |
-| Programming Director / Master Control / Graphics Services | Operator views and proposed workflows; `oob-playout` remains the separate playout supervisor controlled through `oob-dac`; this design creates no graphics/programming service |
+| Programming Director / Master Control / Graphics Services | **Downlink-side per ADR-006**; not Oob app names. `oob-playout` remains the Oob modulator-adapter host (ADR-002, ADR-008) consuming Downlink's program-feed TS |
+| Trafficking overlay | Oob Console C6 overlay over `oob-dac`'s reconciliation state; reads the ADR-006 listings-feed wire |
+| Theme Pack Generator overlay | Oob Console overlay surface for ADR-013's generator; no new runtime component |
+| Virtual-box Emulator overlay | Oob Console browser surface for `oob-emu` (ADR-009); no new daemon |
+| Operator Wall | Oob Console journey + `/wall` pop-out (ADR-011); same code path, two framings |
 | VueGuide+ Studio | Operator view for **VueGuide+** (`oob-guide`), retaining the guide authoring contract and box-as-oracle boundary |
 | Customer Manager | Owner-authorized S5 design label; no new billing crate/service or runtime ownership decision implied |
 | Other accepted crates | `oob-mux`, `oob-cdl`, `oob-starfone` retain their accepted names and roles |

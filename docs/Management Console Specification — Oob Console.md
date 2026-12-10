@@ -44,7 +44,7 @@ Three rules shape it:
 
 ### Aesthetic
 
-The desktop interface is **OobOS**, with original SGI/Xwindows/Solaris-inspired gray chrome, restrained bevels and depth, movable overlapping applets, and visual broadcast editing tools. Terminal/phosphor styling is confined to logs and diagnostics. Master Control is the broadcast application; the desktop launcher remains separate. The detailed [Console Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) records names, typography, window behavior, media workflows and design-tool acceptance.
+The desktop interface is **OobOS**, with original SGI/Xwindows/Solaris-inspired gray chrome, restrained bevels and depth, movable overlapping applets, and visual data panels. Terminal/phosphor styling is confined to logs and diagnostics. Heavy broadcast-editing surfaces (Programming Director, Master Control, Graphics Services) are **Downlink**-side per ADR-006 and are not Oob apps; the Oob Console carries a narrow Trafficking overlay (C6) for as-run reconciliation only. The detailed [Console Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) records names, typography, window behavior and design-tool acceptance.
 
 Marshal has authorized Customer Manager and subscriber Move/Add/Change **mockups**. They are future S5 design surfaces, not an admission of a billing backend or a change to current C0–C5 gates. Runtime ownership remains unresolved as described in the Billing specification.
 

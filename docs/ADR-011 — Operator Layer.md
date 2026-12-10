@@ -27,6 +27,8 @@
 
 Marshal, orchestrator session 2026-12-09:
 
+- **D2 reopen amendment (Marshal, 2026-12-10, PR #168 design-conflict walk-through):** walk back "Subscribers as a first-class entity in `oob-dac`". Persistence owner is **Open — pending Billing spec**; see D2 below. The Customer Manager mockup scope under IDS §5 and §14 is unchanged (runtime ownership and backend decision remain open).
+
 - **Console budget amendment (Marshal, 2026-12-09, PR #168 review):** expand the budget to **5 primary journeys + 3 overlays + 1 poppable wall**; count the emulator applet as the third overlay (ADR-005/ADR-009).
 
 - **Scope:** hobbyist, closed-plant only. Max 10 physical boxes +
@@ -139,7 +141,13 @@ Forces:
         firmware campaigns. Stored in `oob-dac` as `history_event`
         rows; append-only; exportable.
 
-2. **Subscribers as a first-class entity in `oob-dac`.**
+2. **Subscriber-entity ownership — Open, pending Billing spec** *(reopened by Marshal, 2026-12-10, PR #168 design-conflict walk-through).*
+
+   The earlier draft of D2 ("Subscribers as a first-class entity in `oob-dac`") is **walked back**. Persistence owner for Customer Manager's state (subscriber records, box↔subscriber bindings, tickets, fictional ledger) is **unresolved**: whether the entity lives in `oob-dac`, in a separate billing crate/service, or elsewhere is a separate architecture decision tied to the Billing specification. The IDS §5 Customer Manager language ("runtime ownership and backend decision remain open") is the current contract.
+
+   The tables sketched below are retained as a **non-binding reference design**, not an accepted schema. They illustrate the shape Marshal asked for in 2026-12-09 (first-class subscribers, temporal mapping, F6-10 on reassign, scale past the box count). Nothing in this ADR authorizes implementing them in `oob-dac` before Billing-spec resolution; the Customer Manager mockups remain design-only (S5) under Marshal's prior authorization.
+
+   Reference sketch (non-binding until the Billing spec resolves persistence owner):
 
    - New tables alongside units, lineup, entitlements:
      - **`subscriber`** — fictional household. Fields: `subscriber_id`,
@@ -219,9 +227,12 @@ Forces:
 
 ## Consequences
 
-- `oob-dac` grows the new tables: `subscriber`, `subscriber_box_binding`,
-  `ticket`, `history_event`, `scenario_pack`, `scenario_event`,
-  `operator_identity`, `fictional_subscriber`. Validators cover each.
+- `oob-dac` grows the operator-identity, scenario-pack, scenario-event
+  and history-event tables (validators cover each). The **subscriber**,
+  **subscriber_box_binding**, **ticket** and **fictional_subscriber**
+  tables are deferred pending Billing-spec resolution of D2's persistence
+  owner (Marshal, 2026-12-10, PR #168); if they land in `oob-dac`, they
+  follow the reference sketch above.
 - Console grows three surfaces: Trafficking overlay (C6, from ADR-006),
   Emulator overlay (third slot, ADR-009 D5), and Operator Wall (journey +
   `/wall` pop-out). ADR-005 applet directory updated in this batch.
