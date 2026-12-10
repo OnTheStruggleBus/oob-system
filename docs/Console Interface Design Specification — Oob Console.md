@@ -53,10 +53,10 @@ Each workspace's default content maps to the ADR-006 Oob-side primary journeys a
 
 | Workspace | Default content | ADR-006 journeys and overlays |
 | --- | --- | --- |
-| Operations | Fleet Manager, Ops & Monitoring, Dashboard | Primary: factory-init & enroll; Firmware prefs. Poppable: Operator Wall (`/wall`). |
+| Operations | Fleet Manager, Ops & Monitoring, Firmware Prefs, Dashboard | Primary: factory-init & enroll; Firmware prefs. Poppable: Operator Wall (`/wall`). |
 | Programming | VueGuide+ Studio, Trafficking overlay, Code Download | Primary: VueGuide+ Studio; Code download campaign. Overlay: Trafficking (C6). |
 | Bench | Protocol Manager, Discovery Lab, Emulator overlay, Terminal | Overlay: virtual-box Emulator (ADR-009 D5). Terminal is a diagnostic shell utility (ADR-005 D7), not a primary journey. |
-| Monitoring | Dashboard, Ops & Monitoring, Operator Wall | Primary: lineup & VCM review surface. Poppable: Operator Wall. |
+| Monitoring | Dashboard, Ops & Monitoring, Lineup & Plant, Operator Wall | Primary: lineup & VCM review surface. Poppable: Operator Wall. |
 
 The Theme pack generator overlay (ADR-013) is launched as needed from any workspace and is not pinned to a default.
 

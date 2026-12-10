@@ -89,11 +89,15 @@ Prototype corrections, pinned handoff manifests and conformance evidence remain 
 
 ### F-DES-9 — High: the requested graphics-to-playout workflow stops before rendering
 
+**Dispositioned 2026-12-10; see §2.0. The IDS section numbers below are pre-rewrite and no longer resolve.**
+
 **Attack/evidence:** Generator has upload/title fields/preview/music, but no Render or Export-to-Master-Control control or result; Upload is unlinked. Media Catalog upload is also unlinked; Add to rundown navigates without a selected asset state.
 
 **Delta:** Interface §§6.1/13/17 specify upload validation, immutable bin media, script/form parity, title/action-safe preview, audio duration/fades, reproducible render records, export failure/retry and library identity. Add the full prototype flow and its failure states. Only an explicit later broadcast action puts media on air.
 
 ### F-DES-10 — High: guide publishing routes into broadcast control
+
+**Dispositioned 2026-12-10; see §2.0. The IDS section numbers below are pre-rewrite and no longer resolve.**
 
 **Attack/evidence:** VueGuide+ Publish guide rectangle navigates to Master Control Broadcast Center; its label is unlinked. This falsely equates publishing guide metadata with broadcast switching.
 
@@ -132,9 +136,9 @@ Reviewed 2026-12-04. Sources inform visual/workflow choices; exact OobOS pixel t
 | Browser OS with movable/overlapping applets | Interface §§3/12/15 | Drag/resize/z-order/workspace/focus demonstration |
 | OobOS and named apps, Master Control broadcast only | Interface §§1/5/13; parent Console aesthetic | Whole-file naming/control audit |
 | SGI/Xwindows/Solaris + broadcast workstation, no logos | Interface §12; this review §4 | Original asset/font provenance; screen-by-screen visual pass |
-| Media management, uploads, bins, drag/drop | Interface §§13.1/17 | Full valid/invalid ingest and draft rundown flow |
-| Scripted PPV/outage/info cards, music, export | Interface §§6.1/17 | Script/schema fixture, render/export success and failure |
-| VueGuide+ guide assets, ads, channel metadata | Interface §13.2; governing VueGuide+ spec | Guide-specific validation/publish job and capability evidence |
+| Media management, uploads, bins, drag/drop | Handed to Downlink per ADR-006 D2 (seam → Downlink); Oob no longer owns this surface. See Downlink's own design spec when it lands. | Full valid/invalid ingest and draft rundown flow (Downlink-side) |
+| Scripted PPV/outage/info cards, music, export | Handed to Downlink per ADR-006 D2 (Graphics Services); only the Theme pack generator overlay content stays in Oob per ADR-013 D3 and IDS §6.1. | Script/schema fixture, render/export success and failure (Downlink-side); Theme pack generator overlay evidence stays Oob-side |
+| VueGuide+ guide assets, ads, channel metadata | Interface §13.1; governing VueGuide+ spec | Guide-specific validation/publish job and capability evidence |
 | Customer Manager linked to boxes, MAC | Interface §14 | Consistent fixture reviews, stateful outcomes and cross-links |
 | Individual review pages and rich Penpot features | Interface §§4.1/16 | Component/variant library, manifest and versioned editable export |
 | All X controls work | Interface §15 | Every control/context/dirty variant in interaction manifest |
