@@ -116,8 +116,11 @@ Forces:
      refine in the designer.
    - Lives as a Console applet under ADR-005's contract. It is an
      **overlay** in the Console applet directory (ADR-006 Console
-     budget: 5 primary + 2 overlays + 1 poppable wall; the Theme
-     generator is one of the two overlays).
+     budget: **5 primary + 3 overlays + 1 poppable wall**, as amended
+     by Marshal on 2026-12-09 during PR #168 review; the Theme
+     generator is one of the three overlays alongside the Trafficking
+     overlay (C6, ADR-006) and the virtual-box Emulator applet
+     (ADR-009 D5)).
 
 4. **Designer (phase 2, Downlink Art Director applet).**
 
