@@ -181,7 +181,8 @@ you contribute. The short version:
 ## License
 
 - **Oob main repository:** GPL-3.0-only (see [`LICENSE`](LICENSE)).
-- **Firmware subtree (`firmware/dct2000/`):** GPL-2.0-only, a
+- **Firmware subtree (`firmware/dct2000/`, planned — not yet in-tree;
+  see Repository layout below):** GPL-2.0-only, a
   deliberate split documented in
   [ADR-010](docs/ADR-010%20—%20DCT2000%20Reference%20Firmware%20and%20Build%20Pipeline.md)
   D1 to match the kernel/m68k embedded era. The firmware is a

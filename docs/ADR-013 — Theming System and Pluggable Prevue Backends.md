@@ -127,7 +127,7 @@ Forces:
      palette, typography}`** (Marshal's ruling 20). Extensible via a
      version bump: future generator versions declare a new parameter
      set with their own frozen tuple; the manifest records which
-     generator version produced each pack so the designer can refuse
+     generator version produced each pack so the designer can flag
      a mismatch cleanly.
    - Click "generate" → produces a theme pack from parameterized
      templates. Generator output is a complete pack — labber may
@@ -178,7 +178,7 @@ Forces:
    - **Scope.** ADR-013 names the applet as the owning surface and
      fixes its content-type list; implementation details live in the
      Downlink repo (not created by this ADR; Marshal creates the
-     Downlink repo himself per ADR-006 D8).
+     Downlink repo himself per ADR-006 Action 4).
 
    ---
 
