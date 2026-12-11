@@ -18,7 +18,7 @@
   conformance instrument). This ADR proposes **how** such a receiver
   participates, not **which** receiver.
 - **Builds on:** AGENTS.md §2 (box-as-oracle; the DCT fleet is primary),
-  §5 (firmware and key-material custody), §1 rule 8 / §6 nightly canary (nightly canary),
+  §5 (firmware and key-material custody), §1 rule 8 / §6 nightly canary,
   §7 (closed-plant doctrine); ADR-001 §4 (discovery order); ADR-006 §1
   (program-feed wire); ADR-014 (SD/HD codec-pin amendment; pairs with
   this ADR for the HD portion of the 2001–2005 chain). F6-6 and F6-7
@@ -142,7 +142,7 @@ Forces:
    need its own ADR.)
 
 6. **Canary participation — off by default; informational only if
-   opted in.** The §1 rule 8 / §6 nightly canary nightly canary reboots a DCT, asserts
+   opted in.** The §1 rule 8 / §6 nightly canary reboots a DCT, asserts
    `AUTH`/`E 00`, scrapes d 02 / d 15. A secondary oracle has no
    equivalent state (no `AUTH`, no d-screens). A secondary oracle
    **does not participate in the canary** unless Marshal explicitly
