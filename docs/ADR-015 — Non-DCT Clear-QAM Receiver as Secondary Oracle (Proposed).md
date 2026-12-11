@@ -1,5 +1,9 @@
 # ADR-015 — Non-DCT Clear-QAM Receiver as Secondary Oracle
 
+> **Split of work:** ADR-014 covers HD ingest/codec scope; ADR-015
+> covers secondary-oracle policy. Issue #174 has one acceptance
+> criterion per ADR.
+
 - **Status:** Proposed — oob-architect, 2026-12-11 (for Marshal's
   acceptance; ADRs are owner-accepted, AGENTS.md §14 step 10). Draft
   only. This ADR does not promote any receiver model to current
@@ -90,16 +94,23 @@ Forces:
    DCT fleet. Secondary oracles never gate encrypted-tier claims
    (ADR-007 made that scope empty anyway).
 
-2. **Evidence rule, in full:**
-   - A claim seen on a DCT and a secondary oracle: `verified` on the
-     normal path (upstream PR + reviewed captures, F6-6, F6-7).
-   - A claim seen on a DCT only: `verified` as today (unchanged).
-   - A claim seen on a secondary oracle only: **`hypothesized`**,
-     never `verified`. The claim is logged with the receiver's model,
+2. **Evidence rule.** A DCT-fleet capture is both **necessary and
+   sufficient** for promoting a message-family or box-behavior status
+   to `verified`. A co-present secondary-oracle capture is **optional
+   corroboration** recorded in the PR body and the `hypothesized` →
+   `verified` promotion PR; it is never a substitute for the DCT
+   capture and never short-circuits the reviewed upstream PR +
+   F6-6/F6-7 process. Status map:
+   - DCT capture, with or without secondary-oracle corroboration:
+     `verified` on the normal path (upstream PR + reviewed captures,
+     F6-6, F6-7). Corroboration, when present, is linked in the PR
+     body; absence of corroboration is not a reviewer finding.
+   - Secondary-oracle capture only: **`hypothesized`**, never
+     `verified`. The claim is logged with the receiver's model,
      firmware revision, capture path, and the reason the DCT has not
      yet confirmed. Promotion requires a DCT capture.
-   - A claim seen on neither but constructed from a document:
-     `documented` (existing rule, §2).
+   - Neither, constructed from a document: `documented` (existing
+     rule, §2).
 
 3. **Receiver classes (categories; Marshal names the model).** Any
    one of:
@@ -130,15 +141,24 @@ Forces:
    tier only**. (A CableCARD-path claim is out of scope and would
    need its own ADR.)
 
-6. **Canary participation — proposed off by default.** The §6 rule 8
-   nightly canary reboots a DCT, asserts `AUTH`/`E 00`, scrapes d 02
-   / d 15. A secondary oracle has no equivalent state (no `AUTH`, no
-   d-screens). The proposal is that a secondary oracle **does not
-   participate in the canary** unless Marshal explicitly opts one in
-   as a second channel ("program TS present, PSI/SI parse clean, PCR
-   stable for N seconds"). If opted in, canary red on the secondary
-   alone is a `hypothesized` finding, not a milestone-reopening
-   event; canary red on the DCT remains the authoritative signal.
+6. **Canary participation — off by default; informational only if
+   opted in.** The §6 rule 8 nightly canary reboots a DCT, asserts
+   `AUTH`/`E 00`, scrapes d 02 / d 15. A secondary oracle has no
+   equivalent state (no `AUTH`, no d-screens). A secondary oracle
+   **does not participate in the canary** unless Marshal explicitly
+   opts one in as a second channel ("program TS present, PSI/SI
+   parse clean, PCR stable for N seconds"). If opted in, any
+   secondary-oracle canary output is tagged **`informational`**:
+   - It is **not** written to the §6 rule-8 canary dashboard
+     alongside DCT output.
+   - It is **not** counted in the >3-consecutive-red-nights
+     milestone-reopening rule.
+   - A `hypothesized` finding is never "canary red" at the §6 rule 8
+     level. A secondary-oracle-only miss is at most an informational
+     note for the next bench session.
+
+   This ADR does not amend AGENTS.md §6 rule 8. If Marshal later
+   wants a secondary-oracle rule-8 tier, that is a separate ADR.
 
 7. **Promotion wording for the policy layer.** The sentence that
    lives in `oob-msg` and the architecture chapter, proposed for
@@ -148,6 +168,15 @@ Forces:
    > secondary-oracle-only capture is `hypothesized` with the model,
    > firmware revision, and reason-the-DCT-has-not-yet-confirmed
    > recorded. Secondary oracles never speak to encrypted tiers."
+
+8. **Host-PC network isolation.** The secondary-oracle host sits on an
+   air-gapped bench subnet with **no outbound Internet**. No vendor
+   telemetry, no driver phone-home, no cloud update traffic. Any
+   driver or firmware update for the receiver, its tuner card, or the
+   host OS used solely to run the receiver lands through the same
+   private-storage channel firmware blobs use (AGENTS.md §5).
+   Air-gap posture (hard air-gap vs. firewalled outbound-deny) is
+   owed to Marshal — see "Decision owed to Marshal" below.
 
 ## Options considered
 
@@ -217,6 +246,12 @@ benefit.
    §2 edit is Marshal's.)
 6. **Intake-runbook owner.** Does oob-qa or oob-dev-rf write the
    receiver intake checklist against the model Marshal names?
+7. **Air-gap posture.** Is the secondary-oracle host subnet a hard
+   air-gap (no routed uplink at all) or a firewalled outbound-deny
+   subnet (routed but with egress blocked at the bench firewall)?
+   (default: hard air-gap; firewalled outbound-deny acceptable if
+   driver/firmware intake via private storage is operationally
+   impractical.)
 
 ## Addressed issues
 

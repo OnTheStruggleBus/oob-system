@@ -1,5 +1,9 @@
 # ADR-014 — SD/HD Chain Scope and §8 Codec-Pin Amendment
 
+> **Split of work:** ADR-014 covers HD ingest/codec scope; ADR-015
+> covers secondary-oracle policy. Issue #174 has one acceptance
+> criterion per ADR.
+
 - **Status:** Proposed — oob-architect, 2026-12-11 (for Marshal's
   acceptance; ADRs are owner-accepted, AGENTS.md §14 step 10). Draft
   only. Nothing in this ADR is self-passed, no gate is declared, no
@@ -58,12 +62,20 @@ AGENTS.md §8 today pins:
 
 That pin was correct when the committed fleet was DCT2000-class only.
 Marshal's 2026-12-11 scope widens the committed fleet to a
-**2001–2005 SD/HD chain**: early HD DCT boxes (DCT6208 generation and
-peers), standalone clear-QAM receivers, and optional retired hardware.
-Early HD boxes of that period decode **MPEG-2 MP@HL** (Main Profile,
-High Level) at 1920×1080i or 1280×720p at up to ~19.4 Mb/s (ATSC A/53
-inside cable), with AC-3 audio. No early-HD DCT of that era decodes
-H.264/AVC. Nothing in the 2001–2005 window asks for HEVC.
+**2001–2005 SD/HD chain**: early HD DCT boxes, standalone clear-QAM
+receivers, and optional retired hardware. The committed fleet is
+pinned at acceptance time (see "Decision owed to Marshal" question
+10); until Marshal enumerates the models, this ADR speaks in terms of
+*class* (early HD DCT) rather than model. Early HD boxes of that
+period decode **MPEG-2 MP@HL** (Main Profile, High Level) at
+1920×1080i or 1280×720p with AC-3 audio. SCTE 40 (digital cable
+service multiplex) / SCTE 142 (MPEG-2 HD service encoding guidance) /
+A/65 (PSIP) govern cable; operator practice in 2001–2005 capped
+per-service HD MPEG-2 at roughly 15–19 Mb/s. The ADR pins the
+per-service ceiling by operator practice, not by a standard document.
+The **multiplex ceiling** on an RF channel is the J.83 Annex B 256-QAM
+payload (≈38.8 Mb/s per RF channel). No early-HD DCT of that era
+decodes H.264/AVC. Nothing in the 2001–2005 window asks for HEVC.
 
 Three CI jobs today enforce the SD pin: the ffmpeg lint referenced in
 §8, `oob-playout`'s ingest validator (ADR-006 D5), and the pydantic
@@ -72,12 +84,9 @@ profile — not a replacement for SD — needs:
 
 1. An §8 amendment accepted by Marshal (rule 1/§1 authority).
 2. A second row in the codec-pin table at the ingest validator.
-3. A bandwidth recost against F6-3 (an HD service costs orders of
-   magnitude more than the ~1000 Kbps C0–C5 insertion budget covers;
-   F6-3 is about OOB DAC traffic, not in-band program TS, so this ADR
-   does not claim F6-3 numbers change — it names the recost as a
-   dependency because the HD program-feed bitrate and ride-along
-   SCTE-35 cue bandwidth do want a review alongside class budgets).
+3. A bandwidth review named as a dependency (see Forces below). HD
+   program TS is in-band on the QAM 256 carrier; F6-3 covers the
+   separate OOB QPSK DAC insertion budget. The two are distinct.
 4. A capture-first evidence plan (§2): no HD receiver behaviour claim
    lands without a capture from a DCT-class fleet box, same as the
    current SD discipline.
@@ -96,9 +105,12 @@ Forces:
 - **Ingest gates everything.** ADR-006 D5 puts pin enforcement at
   `oob-playout`. Admitting HD is a validator change, not a modulator
   change; ADR-008's modulator trait is codec-agnostic.
-- **Budget honesty.** The F6-3 insertion budget is about OOB DAC
-  traffic, not in-band program TS. Recost is a question for Marshal to
-  cost, not for this ADR to decide.
+- **Budget honesty — carrier distinction first.** HD program TS is
+  in-band on the QAM 256 carrier (≈19 Mb/s per service against a
+  ≈38.8 Mb/s QAM payload ceiling). F6-3 governs the OOB QPSK DAC
+  insertion budget (~1 Mb/s C0–C5), not in-band TS. The two are
+  separate budgets; neither replaces the other. The per-QAM payload
+  review (see Decision 7 below) is a question for Marshal to cost.
 
 ## Decision (proposed)
 
@@ -127,10 +139,13 @@ Forces:
    PAT-without-PMT reconciliation that #175 benches.
 
 4. **F6-3 recost named as a dependency.** This ADR does **not** propose
-   new class-budget numbers. It names the recost — "what does an HD
-   program-feed TS, with any ride-along SCTE-35 cue traffic the
-   Trafficking overlay inspects, imply for the C0–C5 budget split?" —
-   as a dependency owed to SUB-B before any HD bench work is scheduled.
+   new class-budget numbers. F6-3 is strictly the **OOB QPSK** DAC
+   insertion budget, not the in-band program-TS budget. It names the
+   recost — "what does any ride-along SCTE-35 cue traffic the
+   Trafficking overlay inspects imply for the C0–C5 budget split?" —
+   as a dependency owed to SUB-B before any HD bench work is
+   scheduled. HD program-TS bitrates sit on the QAM 256 carrier, not
+   on the OOB QPSK carrier, and are governed by Decision 7 below.
 
 5. **Clear tier only.** ADR-007 removed DCII crypto from committed
    scope. HD services under this ADR are clear-tier. No encrypted-tier
@@ -149,6 +164,16 @@ Forces:
 
    The amendment to §8 itself is Marshal's edit, after he accepts this
    ADR; agents do not touch §8 (per the task's constraint).
+
+7. **Per-QAM payload-sum validator.** `oob-dac` save-path and
+   `ops/lineup.yaml` schema CI sum the per-service bitrates sharing
+   one RF carrier and reject when the sum exceeds the J.83 Annex B
+   256-QAM payload ceiling (≈38.8 Mb/s) minus a PSI/SI reserve.
+   Service bitrate = the codec-pin ceiling for the service's profile
+   (SD or HD) until a fixed-CBR or statmux bitrate is pinned on the
+   lineup row. The PSI/SI reserve percentage of QAM payload, and
+   whether service bitrate is fixed CBR or statmux, are both owed to
+   Marshal under "Decision owed to Marshal" below.
 
 ## Options considered
 
@@ -214,8 +239,9 @@ default is the author's best-guess only; Marshal names the pin.
 2. **HD cadence.** 1080i @ 29.97 only, 720p @ 59.94 only, or both?
    (default: 1080i first; 720p deferred to a later ADR unless Marshal
    wants both admitted now)
-3. **HD video bitrate ceiling.** 15 Mb/s? 17 Mb/s? 19.4 Mb/s (ATSC
-   A/53 ceiling inside cable)? (default: 19.4 Mb/s)
+3. **HD per-service bitrate ceiling.** 15 Mb/s? 17 Mb/s? 19 Mb/s?
+   Pin by operator practice (SCTE 40 / SCTE 142 / A/65 govern the
+   service multiplex; no standard pins the ceiling). (default: 19 Mb/s)
 4. **HD audio profile.** AC-3 only at what bitrate range? (default:
    AC-3 192–448 kbps, matching cable practice; no MP2 for HD)
 5. **Caption carriage.** EIA-608 in the MPEG-2 video user-data only,
@@ -230,6 +256,18 @@ default is the author's best-guess only; Marshal names the pin.
    #174 leaves Backlog)
 9. **§8 amendment wording.** Marshal edits §8 himself; the amendment
    bullet above is a proposal, not a patch.
+10. **Committed fleet.** Which DCT HD box types enter the committed
+    fleet under this ADR? Enumerate by model + firmware image id.
+    Candidate models to pick from (architect does not pick): DCT6208,
+    DCT6412, DCT3416, DCT1700 HD. `ops/units.yaml` grows a row per
+    committed model, in the same commit as the §8 edit.
+11. **PSI/SI reserve percentage of QAM payload.** The payload-sum
+    validator in Decision 7 subtracts this reserve from the ≈38.8
+    Mb/s QAM payload ceiling. Candidate 5–10%. (default: 8%)
+12. **Statmux posture at ship.** Fixed-CBR per service on day one,
+    or statmux earlier? The payload-sum validator uses the codec-pin
+    ceiling until this is pinned. (default: fixed-CBR day one;
+    statmux as a follow-up ADR.)
 
 ## Addressed issues
 

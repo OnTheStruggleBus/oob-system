@@ -92,13 +92,26 @@ The exact bytes Downlink emits on the program-feed wire are:
   all SI downstream.
 
 - **PMT.** **Omitted.** The PAT's `program_map_PID` field is populated
-  with a **sentinel PID value** (default `0x1FFE`, reserved for the
+  with a **sentinel PID value** (default `0x1FFA`, reserved for the
   binding row to pin) that `oob-playout` **expects to carry no
   payload**. A non-sentinel `program_map_PID` with no PMT present is
   the *bad* shape, and the fail-fast decision tree (§4) rejects it.
 
 - **Null packets (PID `0x1FFF`).** Permitted for padding. `oob-playout`
   discards them.
+
+### Decision — sentinel PID is a globally reserved oob-mux value
+
+The sentinel PID is a globally reserved value in oob-mux's PID plan.
+`crates/oob-mux/src/pid_plan.rs` grows a `SENTINEL_NO_PMT_PID` constant
+(default `0x1FFA`), and both (a) the `pydantic` lineup-CI validator and
+(b) the `oob-dac` save-path validator forbid any binding-row
+`video_pid`, `audio_pids`, `pcr_pid`, or `scte35_pid` equal to the
+sentinel. A lineup row that attempts a sentinel collision is rejected
+at save time and at `ops/lineup.yaml` schema CI. The binding row may
+override the default sentinel, but the override is still subject to the
+same collision check. Implementation ships with #175 under
+oob-dev-core.
 
 ## 3. What `oob-playout` is responsible for
 
@@ -122,20 +135,38 @@ The exact bytes Downlink emits on the program-feed wire are:
 
 ## 4. Fail-fast decision tree
 
-For every TS packet window (1 second):
+Two time windows apply, both **binding-configurable** alongside
+`transport_shape` on the seam binding row:
 
-1. **PAT present? No** → audit `program_feed_pat_absent`; reject. Fast.
+- `startup_grace_ms` (default **5000**) — the **startup grace** window,
+  measured from the first TS packet observed. During this window the
+  PAT-absence check (step 1) is **suppressed** — a cold-start stream
+  that has not yet emitted its first PAT does not reject. Non-PAT
+  shape checks (entry count, program-number mismatch, sentinel vs
+  non-sentinel PMT) still run as soon as a PAT does arrive.
+- `steady_state_pat_window_ms` (default **1000**) — the **steady
+  state** window, used only after the first PAT has been seen. PAT
+  absent for this window = reject; the sentinel-vs-real PMT check
+  (step 5) runs **only** in steady state.
+
+For every TS packet window:
+
+1. **PAT present? No** → **startup grace:** continue, no reject.
+   **Steady state:** audit `program_feed_pat_absent`; reject. Fast.
 2. **PAT entry count ≠ 1?** → audit `program_feed_pat_entry_count`;
    reject. Fast.
 3. **PAT `program_number` ≠ `virtual_channel_id`?** → audit
    `program_feed_pat_mismatch`; reject. Fast.
 4. **PAT `program_map_PID` = binding sentinel?** → **the expected
    PAT-without-PMT shape**. Continue to (6).
-5. **PAT `program_map_PID` ≠ sentinel**, AND **no PMT seen on that
-   PID within 1 s?** → audit `program_feed_pmt_missing_nonsentinel`;
-   reject. **Fast** — this is the "bad" PAT-without-PMT that the PR #14
-   review flagged; the expected shape uses the sentinel, the bad shape
-   points at a PID that then has no PMT.
+5. **Steady state only.** **PAT `program_map_PID` ≠ sentinel**, AND
+   **no PMT seen on that PID within `steady_state_pat_window_ms`?** →
+   audit `program_feed_pmt_missing_nonsentinel`; reject. **Fast** —
+   this is the "bad" PAT-without-PMT that the PR #14 review flagged;
+   the expected shape uses the sentinel, the bad shape points at a PID
+   that then has no PMT. Suppressed during startup grace so that a
+   cold-start non-sentinel PAT whose PMT has not yet arrived does not
+   reject on the first packet.
 6. **Video PID absent / PES malformed?** → audit `program_feed_video_bad`;
    reject.
 7. **Audio PID absent / PES malformed?** → audit `program_feed_audio_bad`;
@@ -156,9 +187,14 @@ rejection is **audited** (an `oob-dac` `history_event` row with
 no third-party content, no key material — these are our own synthesized
 loops):
 
+**git-crypt status.** `lab/captures/downlink-seam/` is **plaintext**.
+The fixtures are self-authored synthetic loops with no box-identifying
+content and do not ride the §5 git-crypt tier. `.gitattributes` must
+not attach `filter=git-crypt diff=git-crypt` to this folder.
+
 - **Fixture A — `pat-sentinel-no-pmt.ts`**
   (the *expected* PAT-without-PMT shape).
-  - PAT: one entry, `program_number = 1`, `program_map_PID = 0x1FFE`
+  - PAT: one entry, `program_number = 1`, `program_map_PID = 0x1FFA`
     (sentinel).
   - Video PID `0x0100`: MPEG-2 MP@ML 480i, self-authored 10-second
     loop (SD; HD bench waits on ADR-014's §8 amendment).
@@ -194,7 +230,7 @@ tsduck tables -a --pid 0x0000 lab/captures/downlink-seam/pat-plus-pmt.ts
 
 The CI job `tsduck analyze` (AGENTS.md §6 required-check list) runs
 both invocations and asserts:
-- A reports **PMT count = 0** and **sentinel PID = `0x1FFE`** in the
+- A reports **PMT count = 0** and **sentinel PID = `0x1FFA`** in the
   PAT entry.
 - B reports **PMT count = 1** and **PMT PID = `0x0102`** in the PAT
   entry.
@@ -213,11 +249,24 @@ Before #175 may leave `Backlog`, the following must be true:
 4. **`oob-playout` parser skeleton** (in the authoring commit)
    implements the §4 fail-fast decision tree against both fixtures:
    A accepts at step 4, B rejects at step 5. No actual re-packetisation
-   to `oob-mux` yet; that is #175's follow-up.
+   to `oob-mux` yet; that is #175's follow-up. The parser exposes
+   `startup_grace_ms` and `steady_state_pat_window_ms` as
+   binding-row fields alongside `transport_shape`.
 5. **CI `tsduck analyze` check** covers both fixtures (same commit).
-6. **No behaviour claim against any receiver.** #175 is a wire-side
+6. **Fixtures exercise both windows.** The #175 harness runs a
+   **cold-start-ok** path (PAT absent for 2 s from first packet,
+   under the 5 s `startup_grace_ms` default, with no reject) and a
+   **steady-state-reject** path (PAT present then absent for more
+   than `steady_state_pat_window_ms`, reject).
+7. **lineup-CI and oob-dac save-path validators reject sentinel
+   collisions.** A lineup row whose `video_pid`, `audio_pids`,
+   `pcr_pid`, or `scte35_pid` equals `SENTINEL_NO_PMT_PID` (or any
+   binding-row sentinel override) is rejected at save time and at
+   `ops/lineup.yaml` schema CI; a test fixture in each validator
+   covers the collision.
+8. **No behaviour claim against any receiver.** #175 is a wire-side
    test; receiver-side verdicts live in ADR-015's scope.
-7. **PO acceptance** records which of the §4 audit codes #175 ships
+9. **PO acceptance** records which of the §4 audit codes #175 ships
    (full list vs. minimum viable).
 
 ## 7. Cross-references
@@ -243,8 +292,9 @@ Before #175 may leave `Backlog`, the following must be true:
 - Any ADR-006 amendment. If decision (6) changes shape — say, if
   Marshal rules that Downlink emits PMT after all — that is a new
   ADR, not an edit to this note.
-- The sentinel PID's exact value. `0x1FFE` is the proposal; Marshal
-  may pin a different reserved PID.
+- The sentinel PID's exact value. `0x1FFA` is the proposal default;
+  Marshal may pin a different reserved PID, and the binding row may
+  override it per install under the collision-check rule in §2.
 - The `tsduck analyze` required-check wiring. The CI job already
   exists per §6's required-check list; the invocation lines in §5
   are proposed for a follow-up PR that adds the fixture pair.
