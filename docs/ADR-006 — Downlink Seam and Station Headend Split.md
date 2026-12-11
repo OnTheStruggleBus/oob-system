@@ -1,9 +1,9 @@
 # ADR-006 — Downlink Seam and Station/Headend Split
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance; ADRs are owner-accepted, AGENTS.md §14 step 10). Authored
-  under Marshal's direction and the 20 rulings recorded in the "Owner
-  direction on record" subsection below.
+- **Status:** Accepted — Marshal, 2026-12-11 (orchestrator session
+  determination; ADRs are owner-accepted, AGENTS.md §14 step 10).
+  Authored under Marshal's direction and the 20 rulings recorded in
+  the "Owner direction on record" subsection below.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role)
 - **Addresses:** the graphics-engine / master-control split explored in

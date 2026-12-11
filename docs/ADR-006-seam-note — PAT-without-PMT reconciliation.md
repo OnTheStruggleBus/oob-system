@@ -1,9 +1,10 @@
 # ADR-006 seam note — PAT-without-PMT reconciliation
 
-- **Status:** Proposed — oob-architect, 2026-12-11. **Design note**,
-  filed next to ADR-006; **not an ADR** and **not a replacement** for
+- **Status:** Accepted — Marshal, 2026-12-11 (via session
+  determination; ADR-006 seam note design). **Design note**, filed
+  next to ADR-006; **not an ADR** and **not a replacement** for
   ADR-006. This note does not amend ADR-006. If ADR-006's decision (6)
-  needs revision, that is a separate ADR after Marshal accepts ADR-006.
+  needs revision, that is a separate ADR.
 - **Date:** 2026-12-11
 - **Author:** oob-architect
 - **Addresses:** the unresolved PAT-without-PMT shape the architect
@@ -92,7 +93,7 @@ The exact bytes Downlink emits on the program-feed wire are:
   all SI downstream.
 
 - **PMT.** **Omitted.** The PAT's `program_map_PID` field is populated
-  with a **sentinel PID value** (default `0x1FFA`, reserved for the
+  with a **sentinel PID value** (default `0x1FF9`, reserved for the
   binding row to pin) that `oob-playout` **expects to carry no
   payload**. A non-sentinel `program_map_PID` with no PMT present is
   the *bad* shape, and the fail-fast decision tree (§4) rejects it.
@@ -104,7 +105,7 @@ The exact bytes Downlink emits on the program-feed wire are:
 
 The sentinel PID is a globally reserved value in oob-mux's PID plan.
 `crates/oob-mux/src/pid_plan.rs` grows a `SENTINEL_NO_PMT_PID` constant
-(default `0x1FFA`), and both (a) the `pydantic` lineup-CI validator and
+(default `0x1FF9`), and both (a) the `pydantic` lineup-CI validator and
 (b) the `oob-dac` save-path validator forbid any binding-row
 `video_pid`, `audio_pids`, `pcr_pid`, or `scte35_pid` equal to the
 sentinel. A lineup row that attempts a sentinel collision is rejected
@@ -194,7 +195,7 @@ not attach `filter=git-crypt diff=git-crypt` to this folder.
 
 - **Fixture A — `pat-sentinel-no-pmt.ts`**
   (the *expected* PAT-without-PMT shape).
-  - PAT: one entry, `program_number = 1`, `program_map_PID = 0x1FFA`
+  - PAT: one entry, `program_number = 1`, `program_map_PID = 0x1FF9`
     (sentinel).
   - Video PID `0x0100`: MPEG-2 MP@ML 480i, self-authored 10-second
     loop (SD; HD bench waits on ADR-014's §8 amendment).
@@ -230,7 +231,7 @@ tsduck tables -a --pid 0x0000 lab/captures/downlink-seam/pat-plus-pmt.ts
 
 The CI job `tsduck analyze` (AGENTS.md §6 required-check list) runs
 both invocations and asserts:
-- A reports **PMT count = 0** and **sentinel PID = `0x1FFA`** in the
+- A reports **PMT count = 0** and **sentinel PID = `0x1FF9`** in the
   PAT entry.
 - B reports **PMT count = 1** and **PMT PID = `0x0102`** in the PAT
   entry.
@@ -292,9 +293,53 @@ Before #175 may leave `Backlog`, the following must be true:
 - Any ADR-006 amendment. If decision (6) changes shape — say, if
   Marshal rules that Downlink emits PMT after all — that is a new
   ADR, not an edit to this note.
-- The sentinel PID's exact value. `0x1FFA` is the proposal default;
+- The sentinel PID's exact value. `0x1FF9` is the proposal default;
   Marshal may pin a different reserved PID, and the binding row may
   override it per install under the collision-check rule in §2.
 - The `tsduck analyze` required-check wiring. The CI job already
   exists per §6's required-check list; the invocation lines in §5
   are proposed for a follow-up PR that adds the fixture pair.
+
+## 9. Acceptance pins — Marshal, 2026-12-11
+
+Marshal walked through the nine open determinations for this seam in an
+orchestrator session on 2026-12-11 and pinned each. These supersede the
+"Proposed" defaults wherever they differ; everything else in §§1–8 stands.
+
+- **(1) ADR-006 accepted.** Status flipped Proposed → Accepted on the
+  same date; the seam note sits under an accepted ADR, clearing
+  acceptance-criterion #175.2.
+- **(2) Seam shape path (b) confirmed.** Downlink emits PAT and the
+  elementary PIDs; `oob-mux` composes PMT, CAT and SI downstream. This
+  is the contract §2 already describes.
+- **(3) Sentinel PID pinned to `0x1FF9`.** One bit of headroom away from
+  the `0x1FFB` PSIP MGT neighborhood; supersedes the proposal default
+  the earlier draft carried, and the initial `0x1FFE` draft that
+  collided with `oob-mux` PID tests per r7 F7-1. Every reference in
+  §§1–8 now reads `0x1FF9`. The `SENTINEL_NO_PMT_PID` constant name is
+  unchanged; only its value moves.
+- **(4) Fail-fast windows pinned.** `startup_grace_ms = 5000` and
+  `steady_state_pat_window_ms = 1000` are the accepted defaults. Both
+  remain binding-row fields; §4 still governs their behaviour.
+- **(5) Fixture custody plaintext.** `lab/captures/downlink-seam/` is
+  **plaintext**, not on the §5 git-crypt tier. §5 already records this;
+  the acceptance confirms it.
+- **(6) Validator work bundled under #175.** The `SENTINEL_NO_PMT_PID`
+  constant in `crates/oob-mux/src/pid_plan.rs`, the pydantic lineup-CI
+  collision validator, the `oob-dac` save-path collision validator, the
+  `oob-playout` fail-fast parser, and both fixtures all ship in **one**
+  PR under issue #175. No precursor PR splits the validator from the
+  parser or the fixtures.
+- **(7) Seam note accepted.** This note's status is flipped Proposed →
+  Accepted by Marshal 2026-12-11 (orchestrator session determination;
+  ADR-006 seam note design).
+- **(8) ADR-014 stays Proposed.** No change to ADR-014's status. The
+  HD seam pass waits on ADR-014 acceptance; **this acceptance covers
+  SD only** (see scope note below).
+- **(9) ADR-015 stays Proposed.** No change to ADR-015's status.
+  Clear-QAM receiver scope waits on Marshal's model and policy call.
+
+**Scope at the seam, this acceptance: SD-only.** HD seam work — HD
+codec pin, HD PCR-jitter threshold, HD fixture pair — waits on ADR-014
+pinning §8. #175's fixture pair is the SD pair in §5; an HD pair is a
+later pass once ADR-014 lands.
