@@ -30,3 +30,9 @@ sub-chapter automatically.
 - `oob-dac-config.md`: the oob-dac configuration store (the five object
   kinds, revisions, rollback, the journal, the validation hook, units, the
   first-run seed).
+- `downlink-seam.md`: the on-the-wire shapes for the Downlink seam
+  (ADR-006) — the elementary-stream program feed, the three library and
+  listings transports (JSON/HTTPS, file-drop/rsync, FTP), the Oob-side
+  lineup/VCM/brand-skin read-only mirror, and the R12 local-file
+  snapshot cache that keeps VueGuide+ and the Prevue renderer running
+  when the feeds are unreachable.

@@ -189,12 +189,7 @@ recovery) and every experiment is logged as a commit so the protocol document
 (O4) grows from reproducible evidence. Detail: "Oob Reproduction Plan —
 mini-headend."
 
-**R1 strategy (unchanged from rev 4):** FPK encrypted tier as the parity
-milestone (M3); residual unknown is the universal FPK constant + scrambling
-flavor (R10), hunted via firmware analysis (DCT2500 Broadcom path),
-documentation, or opportunistic reference hardware. Full Encryption is out of
-scope (KLS/ECC chain defunct); MCSC/TvPC mating is a side quest if cards
-surface.
+**R1 strategy (historical; retired from committed scope by ADR-007, 2026-12-09):** the Rev 4 FPK encrypted-tier parity milestone (M3), its universal FPK constant and scrambling-flavor research (R10), and any SEM-ACP parity work are no longer active scope. The historical Full Encryption and MCSC/TvPC notes remain background only.
 
 **Level budget:** in-band QAM ≈ 0 dBmV at the tap; OOB ≈ −5 dBc relative.
 
@@ -229,7 +224,7 @@ surface.
 | M0.5 | Spec + PHY conformance | SCTE 55-1 (2009) acquired; flowgraph parameters from spec; real box shows d 02 data activity on our carrier |
 | M1 | OOB on air | Connect message discovered and emitted; ≥1 box leaves `E 01` → `E 00`; d 02 shows data activity + `PID 1 received`; DCT2500 d 15 logs our connect type |
 | M2 | Configure + tune | VCM + time accepted; `CONFI`/`ACQUI`; ≥1 clear 256-QAM channel with A/V |
-| M3 | Fixed_PK encrypted tier | FPK constant + flavor obtained; SEM ACP scrambles; fleet decrypts with zero EMM infrastructure |
+| M3 | Retired (ADR-007, 2026-12-09) | No committed encrypted-tier exit criteria |
 | M3b | ~~Full Encryption~~ | **Removed (rev 5)** — needs defunct ECC keylist chain; superseded by FPK |
 | M4 | Code download | DLS-equivalent carousel from .obj/.dat; sacrificial box completes a module download (d 10 `DOWNLD → ENABLED`); flash recovery verified first |
 | M5 | STARFONE modem bank (stretch) | Box dials provisioned number → mgetty NAS; poll req/ack advances on-box; purchases ingested |
@@ -244,15 +239,13 @@ Two sub-problems: app residency (O12: d 10 census; donor object re-served via
 CDL) and listings format (O13: box-as-oracle discovery + Gemstar/StarSight
 patent trove + DAC Source-ID semantics). Detail: Reproduction Plan §4.1.
 
-M2 = visibly working fleet. M3 + M4 = full parity per the agreed definition.
+M2 is the clear-tier service gate. The former M3 encrypted-tier exit is retired by ADR-007; M4 remains the code-download milestone.
 
 ---
 
 ## 7. Risks and unknowns
 
-- **R10 — FPK constant + scrambling flavor (pivotal unknown).** Single,
-  universal, firmware-resident target; three acquisition routes. Failure costs
-  only the encrypted aesthetic (see §11).
+- **R10 — FPK constant + scrambling flavor (retired from committed scope per ADR-007, 2026-12-09).** Any future custom-CA investigation requires a new owner-authorized ADR.
 - **R11 — NEW: wire-format discovery stalls.** If the box-as-oracle loop can't
   converge on the connect message, the whole plan idles at M1. Mitigations in
   order: SCTE 55-1 transport framing; the §11 semantic payloads as field
@@ -287,9 +280,7 @@ M2 = visibly working fleet. M3 + M4 = full parity per the agreed definition.
 - **Electrical:** R9 cord inspection in the runbook.
 - **Content:** self-generated or rights-free programming only.
 - **EAS:** emulated alerts unmistakably labeled test traffic.
-- **Secrets and firmware custody:** Keep FPK and other key material in
-  approved encrypted storage. Keep firmware and box dumps outside the public
-  repository under Plan §3.3. gitleaks runs in CI.
+- **Secrets and firmware custody:** Keep box-identifying captures in approved encrypted storage. Keep factory firmware and box dumps outside the public repository under Plan §3.3. gitleaks runs in CI. The project-authored homebrew firmware is covered by ADR-010.
 - **Scope:** self-owned hardware and self-generated signals only.
 
 ---
@@ -320,7 +311,7 @@ M2 = visibly working fleet. M3 + M4 = full parity per the agreed definition.
   escalates only per R11.
 - **O2:** Box census (variants, OOB frequencies, E 09/E 11, return modules,
   firmware revs, IDs, cord dates); designate instrumented DCT2500.
-- **O3:** FPK constant + scrambling-flavor plan (order the three routes).
+- **O3:** FPK constant + scrambling-flavor plan — retired from committed scope per ADR-007; research is optional only.
 - **O4:** Protocol document — seeded from manuals; grows via discovery-lab
   commits; tracks wire-format status per message.
 - **O5:** STARFONE bootstrap — simulated-line sniff + box poll counters.
@@ -328,7 +319,7 @@ M2 = visibly working fleet. M3 + M4 = full parity per the agreed definition.
 - **O9:** Probe DCT2500 RS-232 console.
 - **O10:** Patent pass (General Instrument, ~1993–1999) on OOB messaging and
   download formats.
-- **O11:** DCII scrambling flavor for Fixed modes (DES vs CSA) — folds into O3.
+- **O11:** DCII scrambling flavor (DES vs CSA) — retired from committed scope with O3 per ADR-007.
 - **O12:** Guide app residency census — read each box's d 10 module list at O2;
   identify the i-Guide application module and a donor unit.
 - **O13:** i-Guide listings format discovery — box-as-oracle loop seeded by the
@@ -341,15 +332,7 @@ M2 = visibly working fleet. M3 + M4 = full parity per the agreed definition.
 
 ## 11. Kill criteria
 
-FPK-tier failure is declared only when **both** conditions hold (Milestones &
-Stage Gates doc, rule 5, post-r4 formulation): the estate SEM V8's ACP cannot
-be made to scramble in a mode the fleet decrypts, **and** the FPK constant
-(O3) cannot be obtained after a bounded effort (bound set by Marshal at M3
-planning). If FPK-tier failure is declared, definition of done falls back to
-**M2 + M4 + M5**: a fleet that locks, configures, tunes clear channels,
-downloads code, and phones home — losing only the "encrypted tier" aesthetic.
-If wire-format discovery stalls past the M1 timebox (R11), re-evaluate
-opportunistic surplus before extending the box-as-oracle budget.
+The former FPK kill criterion is retired by ADR-007 (2026-12-09). The committed definition of done is the clear-tier path (M2 + M4 + M5); no encrypted-tier failure condition remains active. Wire-format discovery stall handling under R11 remains unchanged.
 
 ---
 
@@ -375,3 +358,8 @@ opportunistic surplus before extending the box-as-oracle budget.
   firmware notes); classic-look reference: TV Guide Interactive genre
   color-coding; DCT2000 install manual ("interactive program application
   resident on the DCT 2000"; d 10 module display).
+
+
+## Addendum — 2026-12-09 (scope correction, ADR-007)
+
+Marshal's 2026-12-09 direction retires M3/G3 (the DCII FPK tier) from committed scope. This addendum supersedes Rev 8's M3 milestone, R10 encrypted-tier risk, O3/O11 discovery routes, and §11 FPK kill criterion. M2 + M4 + M5 is the committed definition of done. CA crypto, FPK extraction, encrypted-tier captures, and SEM ACP parity are not required; clear-tier PSI/SI structural validation remains in scope per ADR-007 D5. Historical revision notes above remain as historical records.

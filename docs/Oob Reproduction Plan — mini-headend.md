@@ -22,7 +22,7 @@ Formerly "rust-dac Reproduction Plan".*
 | PHY (QPSK 1.024 Msym/s @ 75.25/72.75/104.2 MHz + 7 more hunt carriers documented in the DCT2000 manual d 02; 1.5 MHz BW, −10…+5 dBmV at box input; coding/framing details) | **Acquirable** | ANSI/SCTE 55-1 (2009) — O7; carrier table + levels already in hand from the DCT2000 manual |
 | **GI OOB message wire formats** (connect, VCM, region, inband-processor, general, phone, EMM, download control) | **TO DISCOVER** | Box-as-oracle loop (§3) + SCTE 55-1 + patents (O10) |
 | DLS carousel segment framing | **TO DISCOVER** | Box-as-oracle + §12 object model |
-| FPK constant + scrambling flavor (DES vs CSA) | **RESOLVED IN HARDWARE** (SEM route only; the software path's constant is open, W5 backlog note) | SEM V8 in hand (2026-11-22): ACP module does FPK mode — no EMMS needed — with DES **or** CSA as a config choice; O3 extraction demoted to optional knowledge |
+| FPK constant + scrambling flavor (DES vs CSA) | **Retired from committed scope** (ADR-007) | Optional research only; no FPK implementation, key extraction, or gate criterion is planned |
 | i-Guide app residency per box | **CENSUS** | d 10 module list at O2 (O12) |
 | i-Guide listings data format | **TO DISCOVER** | Box-as-oracle + Gemstar/StarSight patent trove (O13); no public spec or hobbyist RE found |
 | STARFONE poll protocol | **TO DISCOVER** (stretch) | Simulated-line sniff + box counters (O5) |
@@ -220,7 +220,7 @@ Marshal) converts several §1 unknowns into engineering inputs:
   plus per-flow multicast-16 groups, and POLL being its own group confirms
   the poll family rides the same addressing scheme. d 05 also shows
   **Seed Health (0xFF = healthy)** — a security-seed diagnostic to scrape
-  during W5. d 12 (Interactive Info) exposes the two-way sign-on state
+  during connect experiments. d 12 (Interactive Info) exposes the two-way sign-on state
   machine (`MAC CONNECT / UNCONFIG / INIT_WAIT… / WAIT_LM_ACK /
   WAIT_SO_ACK / WAIT_LA_OR_SO / RUNNING / …`) plus IP/upstream/downstream
   IDs — the box-side observable for the W7 STARVUE/STARFONE stretch.
@@ -336,10 +336,10 @@ hypotheses only. RF captures from real silicon confirm them.
 | # | Workstream | Milestone | Key tasks | Depends on |
 | --- | --- | --- | --- | --- |
 | W1 | PHY + carrier | M0.5–M1 | Acquire SCTE 55-1 (timeboxed 2 weeks, F3-1); GNU Radio QPSK flowgraph per spec; loopback BER test; box d 02 data-activity test | O7 preferred; oracle fallback defined (F3-1) |
-| W2 | oob-dac core + mux | M1 | TS writer (188B packets, async/null-stuffed), PID plan, **DCII-flavored** section assemblers (PAT/PMT/CAT/NIT + CA descriptors, F4-6 — O4 gains a DCII SI conformance row, documented/hypothesized/verified like the message layer; W2 exit: box d 15/d 16 shows our PMT with the expected CA descriptors), `lineup.yaml`, unit DB (DAC Define Terminal schema, §3.2), WireLink-verb admin API | — |
+| W2 | oob-dac core + mux | M1 | TS writer (188B packets, async/null-stuffed), PID plan, clear-tier DCII-flavored PSI/SI assemblers (PAT/PMT/CAT/NIT without CA descriptors; structural PSI/SI conformance per ADR-007 D5, validated via d 15/d 16), `lineup.yaml`, unit DB (DAC Define Terminal schema, §3.2), WireLink-verb admin API | — |
 | W3 | Message discovery lab | M1 | **Capture rig first (E1, F3-2):** camera OCR + capture card + RS-232 scrape, zero human interaction per experiment iteration, *before* connect experiments begin. Harness: message templates → SDR → box feedback capture; enrollment order per the E-code remedies: **factory-init → unit-creation → connect** (r4 F4-4, now manual-confirmed), then VCM/region/inband-processor/general, then the poll family + disconnect (§2). **System time/date is hunted from day one** as a hypothesized oob-msg message class (F5-8, absorbing F3-9); the capture rig notes any box-clock behavior during connect experiments | W1, W2 |
 | W4 | Clear-tier playout | M2 | ffmpeg/tsp playout → UDP/GigE → **SEM V8** (Annex B QAM, in hand); codec pin MPEG-2 MP@ML + MP2/AC-3 per census (F3-6/F5-7, §8); lineup consistency CI (kept; a G2 exit item) plus a schedule-DB drift alarm (W4 amendment below); time service | W3 (connect+VCM); SEM fallback = HackRF software QAM (F4-2) |
-| W5 | FPK tier via SEM | M3 | SEM ACP module in **FPK mode** (no EMMS required — manual §2); flavor = DES or CSA per box support; verify d 01 auth reason on encrypted tier; software DES/CSA scrambling path in oob-mux is backlog work (see the W5 backlog note below); its kill-criterion status is not decided here | W4 |
+| W5 | — | — | **Retired from committed scope** per ADR-007 (2026-12-09). No FPK tier milestone or software DES/CSA scrambling work is scheduled. | — |
 | W6 | CDL / DLS | M4 | .obj/.dat loader, carousel builder, download control in EMM stream; sacrificial-box protocol with verified flash recovery. **First download enable is gated on D0 validation** (F3-3) | W3, **D0** |
 | W7 | Return + polish | M5–M6 | STARFONE modem-bank bridge (mgetty NAS), STARVUE upstream demod, per-terminal **Configure Transmission Parameters** (RPD channel/freq, interactive IDs, impulse credit limits, **power-leveling** attempt tracking), d 12 sign-on state machine + d 13 MAC table as observables, EAS (**post-connect message-family work, reuses the W3 harness** — no separate discovery mechanism, F3-11; zero-weight M6 backlog entry: EAS message class + crawl on the guide channel, F5-9), NC stubs | W4 |
 | W8 | **Guide — classic i-Guide** | M6 | See §4.1. App residency census → data-feed discovery → listings synthesizer; fidelity target is the TV Guide Interactive grid | W3, W4; donor path also D0 (F3-3/F4-3) |
@@ -437,43 +437,9 @@ Whether G2's exit needs this W4 deliverable is for Marshal to confirm. This
 amendment does not change the G2 exit criteria, which stay in the Milestones
 document.
 
-### W5 backlog note — software DES/CSA scrambling path
+### Former W5 backlog note — retired
 
-*Recorded from the strategy session 2026-11-24 (Marshal). This is a backlog
-entry. It does not change the W5 row's gate placement, the M3 exit criteria,
-or any gate disposition.*
-
-W5 currently leans on the surplus SEM V8 ACP module as load-bearing for the
-whole FPK tier. That is backwards: a whole tier that depends on one surplus unit inherits
-that unit's availability. The backlog entry reverses the dependency.
-
-- **Implement the DES/CSA scrambling path in oob-mux** against the SEM V8
-  manual, which is in hand, as its design basis. This is backlog work. It is not
-  scheduled and does not start until the FPK-constant question below is
-  answered and Marshal schedules it. It does not depend on SEM availability.
-- **The box adjudicates parity.** The box's `d 01` auth state is the referee.
-  A parity claim is made only with a capture (AGENTS.md §2).
-- **The SEM is the preferred reference and capture source.** The software
-  path does not depend on it. The M3 gate still requires SEM ACP scrambling
-  under its exit criteria, so the SEM stays in W5.
-
-**Key material (AGENTS.md §5).** Any FPK constant the software path needs is
-secrets-tier material. It lives in git-crypt or outside git, never in
-plaintext and never in chat. Where that constant comes from is an open
-question for Marshal, and the software path cannot be built until it is
-answered.
-
-**Placement.** The path is written here as oob-mux work. ADR-002 does not
-list a scrambler under oob-mux or oob-playout. Placing it there is an ADR-002
-amendment for the owner to decide. Until then the tree and the DAC-6000
-Operations Reference both name oob-mux.
-
-**Gap.** The F4-2 HackRF fallback (W4) covers modulation only. It gives no
-scrambling path, so it does not close this gap.
-
-**Kill criterion.** Whether the software path counts as a route under the kill
-criterion (AGENTS.md §1, rule 5) is Marshal's call at the next gate review.
-This note does not classify it, and it is not counted here.
+The 2026-11-24 software DES/CSA backlog and its FPK key-material work are retired from committed scope by ADR-007 (2026-12-09). They carry no implementation, schedule, gate, or evidence requirement. A future cleanroom custom-CA profile requires a new owner-authorized ADR.
 
 ## 4.1 W8 — Guide, classic i-Guide (Marshal's requirement)
 
@@ -891,7 +857,7 @@ the matrix than the DCH70:
 | --- | --- | --- |
 | OOB control channel (G0.5/G1) | **Compatible** | Same DCT-platform SCTE 55-1 agile OOB family (2.048 Mbps); ITU 64/256 QAM front end to 860 MHz per the install-manual features list. Provider-ID hunt behavior bench-verified like any box. |
 | Clear-tier playout (G2) | **Compatible** | MPEG-2 decode with HD output — our SD MP@ML tier decodes fine. |
-| Encrypted tier (G3) | **In scope** | **Integrated-security generation:** embedded MediaCipher DCII/DES, no CableCARD slot — the same architecture as DCT2000/2500 (the DCT2500's own spec line: "DES-based encryption/DCII access control"). The DCH card-host line replaced this architecture in 2007 under the separable-security mandate. The SEM-ACP/FPK tier story applies. |
+| Encrypted tier (G3) | **Retired from committed scope** | Integrated-security hardware is recorded for census context only. ADR-007 retires M3/G3 and removes CA crypto from committed Oob scope; no FPK tier is planned. |
 | HD upside (stretch) | **Noted, zero weight** | MPEG-2 **MP@HL** decode; 1080i/720p/480p/480i output over YPbPr / DVI-D / IEEE 1394. A period-plausible (~2003+) MPEG-2 HD tier is physically reachable with the existing stack (SEM QAM + ffmpeg MPEG-2 HD) — but no H.264 (DCX-era). Not in scope; estate trivia until one joins. |
 | Code download / donor objects (G4) | **Does not cross** | Broadcom/MIPS generation, own Platform/Family/Model IDs — census-keyed (F4-5). |
 | Diagnostics (E1) | **Same family** | Front-panel 4-digit display + the classic d-screen taxonomy (persisted across the generation — see the DCT700-line TOC lead above). DVR variants (6208 single-tuner, 6412/6416 dual-tuner) add Record-action surfaces for W8. |
@@ -1027,7 +993,7 @@ shows the same system on the bench.
 mini-headend/            # the Oob workspace
 ├── crates/
 │   ├── oob-dac/         # DAEMON: unit DB, entitlements, scheduler, schedule DB (W4 amendment), admin API (WireLink verbs)
-│   ├── oob-mux/         # library in oob-dac: TS writer, PSI/SI assemblers, PID plan, insertion-bandwidth shaper, pull-seam endpoint, software DES/CSA path (proposed placement; backlog, W5 note)
+│   ├── oob-mux/         # library in oob-dac: TS writer, PSI/SI assemblers, PID plan, insertion-bandwidth shaper, pull-seam endpoint
 │   ├── oob-msg/         # library in oob-dac: GI message layer: templates + discovered wire formats (the O4 protocol doc, as code)
 │   ├── oob-cdl/         # library in oob-dac: DLS .obj/.dat loader, carousel builder, EMM download-control
 │   ├── oob-starfone/    # modem-bank bridge to mgetty NAS (stretch)
@@ -1061,16 +1027,7 @@ d 14 is fleet-wide per the install manual, so this tier is no longer
 DCT2500-gated — plus the RS-232 console *if* the census yields an
 instrumentable unit (census designates the instrument or records its
 absence).
-- M3 routed through the physical SEM V8's ACP module in FPK mode (see §8),
-  as the preferred reference. The software DES/CSA path stays on the backlog
-  (W5 backlog note) rather than being dropped.
-  **M3 exit amended (F5-4):** EMM authorship gets an R11-style timebox + escalation ladder —
-  (1) SEM manual re-read for EMM/ACP interfaces, (2) box-as-oracle against
-  SEM-generated streams with the entitlement matrix varied, (3) surplus
-  escalation (OM/RADD — one purchase covers both this and R11). Who authors
-  addressed EMMs (provider ID 0x0000/0x0001), over which interface, and in
-  what format is the discovery question; "the ACP encrypts" alone does not
-  pass the gate.
+- **M3/G3 retired (ADR-007, 2026-12-09):** the FPK tier, software DES/CSA path, and crypto EMM authorship work are outside committed scope. The structural EMM provider-ID requirement remains for clear-tier operation; no encrypted-tier gate or capture is required.
 - **M4 exit amended (F5-5):** add a **modified-object round trip** — patch
   one behavior-visible element of a donor object (a string resource), run
   it through oob-cdl, download to the sacrificial box, capture the changed
@@ -1082,9 +1039,7 @@ per platform family the census found** (F4-5) **and populates from our
 synthesized listings feed** (color-coded cells, day-skip working), per W8;
 plus **cold-box repopulation** (F3-10): a post-init box repopulates the
 grid within N minutes of connect, unassisted — N measured during W8.
-- Kill criteria revised (2026-11-22): FPK failure now requires *both* the
-  SEM to lack a working ACP module *and* the O3 extraction routes to fail —
-  then done = M2 + M4 + M5.
+- FPK kill criterion retired per ADR-007 (2026-12-09); committed definition of done is clear-tier (M2 + M4 + M5).
 - **Guide feed is an always-on service (F3-10):** the listings carousel runs
   continuously under watchdog with Zabbix alerting (estate pattern); the
   nightly canary asserts grid population, not just AUTH. An M6 demo that
@@ -1107,9 +1062,7 @@ grid within N minutes of connect, unassisted — N measured during W8.
    verify via "Show ACP Unit Addresses"); **first-contact archive (F4-2):
    download and commit everything the SEM's HTTP server exposes — SEM-EM
    jar, MIBs, help pages — into git/git-crypt, and record the default-IP /
-   factory-reset procedure in the runbook; verify FPK mode and internal
-   UDP-port routing are *selectable*, not merely present in menus, and log
-   firmware rev + license state**; provision via **SEM-EM** (Java app
+   factory-reset procedure in the runbook; verify clear-tier QAM routing and log the firmware revision; ACP/FPK mode and license-state checks are retired with G3 per ADR-007**; provision via **SEM-EM** (Java app
    served by the unit itself — JRE 1.2.2–1.5 era, so stage an XP-era VM);
    set Annex B (DCII) QAM mode + HRC/STD plan; loop a tsp-generated MPTS
    in via GigE and verify RF out on the meter.
@@ -1197,8 +1150,8 @@ fails the check (F6-9; ADR-002 action 6; tracked in #37).
                 ┌──────────────┐   UDP/GigE   ┌─────────────┐
 playout host ──►│ ffmpeg/tsp   │─────────────►│ SEM V8      │── QAM (Annex B,
 (Podman)        └──────────────┘              │ 8×mod, 4×up │   STD/HRC plan)
-                                              │ ACP: FPK    │──┐
-                ┌──────────────┐  104.2-class │ DES or CSA  │  │
+                                              │ clear tier  │──┐
+                ┌──────────────┐  104.2-class │ no CA path  │  │
 OOB flowgraph ─►│ OOB SDR      │── filter ────┴─────────────┘  ▼
                 └──────────────┘                    combiner ──► tap ──► plant
   (supported set; primary at G0.5)                            (dummy load
@@ -1221,10 +1174,7 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
   software QAM at reduced channel count (one Annex B 256-QAM carries the
   whole clear tier at ~38 Mbps). Deep fallback: DAC-as-controller / SNMP
   provisioning of the SEM if Motorola SEM MIBs are obtainable.
-- **Crypto tier (M3):** SEM ACP module in **FPK mode** — the manual states
-  FPK "without the need for any other external devices"; DES vs CSA is a
-  config parameter. R10 (constant extraction) demoted to optional knowledge;
-  kill criteria revised in §6.
+- **Crypto tier (M3): retired** per ADR-007 (2026-12-09). The SEM's ACP and FPK support remain estate context only; they are outside committed scope.
 - **Frequency housekeeping (F4-8):** the SEM tunes to 861 MHz but the box
   tuner passes 54–860 MHz — keep the lineup ≤860 MHz. STD vs HRC/IRC is our
   free choice via the VCM; the SEM's plan setting, the lineup store row, and the
