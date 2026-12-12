@@ -263,7 +263,7 @@ API, collapses the Console journey budget.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR; the downstream ADRs in this batch
+1. [x] Marshal accepted this ADR on 2026-12-11; the downstream ADRs in this batch
    (ADR-007 through ADR-013) and the addenda to ADR-002, ADR-003 and
    ADR-005 land in the same commit.
 2. [ ] oob-architect: `docs/architecture/downlink-seam.md` design note

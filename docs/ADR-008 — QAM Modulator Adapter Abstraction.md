@@ -200,7 +200,7 @@ plant. Keeping it first-class is part of the reproduction.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-architect: add the `modulator_backend_config` row kind to
    ADR-003's Layer-1 object list (addendum in this batch).
 3. [ ] oob-po: shape the `oob-mod` trait issue plus the

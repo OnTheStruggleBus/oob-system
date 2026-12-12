@@ -324,7 +324,7 @@ Rejected: contradicts Marshal's phasing; closes the zero-barrier
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-architect: ADR-005 addendum names the Theme generator
    overlay in the Console applet directory (same batch).
 3. [ ] oob-po: shape the theme-pack format issue; the generator v0

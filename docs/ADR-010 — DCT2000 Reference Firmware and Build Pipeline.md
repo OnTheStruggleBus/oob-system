@@ -273,7 +273,7 @@ discipline.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-architect: ADR-003 addendum names the `firmware_prefs` and
    `firmware_revision` Layer-1 rows; the §4 directory grows
    `firmware/dct2000/`; AGENTS.md §10 grows the m68k cross-toolchain
