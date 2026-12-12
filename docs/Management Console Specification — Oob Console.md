@@ -19,11 +19,12 @@ SEM has SEM-EM. Oob Console is ours — the single front-end
 through which every setting, message template, lineup, object, campaign,
 and hub is viewed and changed.
 
-Three rules shape it:
+The shell is **OobOS** (ADR-005). Three rules shape it:
 
 1. **API-first, always.** The Console is a *client* of oob-dac's
    WireLink-verb admin API (tokio+axum, plan §8). It has no privileged
-   back door and no state of its own. Anything the UI can do, `curl`, a
+   back door and holds no state of the system (browser-side UI drafts and
+   preferences are not system state; ADR-005 D6). Anything the UI can do, `curl`, a
    script, or the nightly canary can do through the same verbs — the API
    is the product; the Console is its best showcase.
 2. **Fully configurable in-system (ADR-003).** Every setting an operator
@@ -44,7 +45,7 @@ Three rules shape it:
 
 ### Aesthetic
 
-The desktop interface is **OobOS**, with original SGI/Xwindows/Solaris-inspired gray chrome, restrained bevels and depth, movable overlapping applets, and visual data panels. Terminal/phosphor styling is confined to logs and diagnostics. Heavy broadcast-editing surfaces (Programming Director, Master Control, Graphics Services) are **Downlink**-side per ADR-006 and are not Oob apps; the Oob Console carries a narrow Trafficking overlay (C6) for as-run reconciliation only. The detailed [Console Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) records names, typography, window behavior and design-tool acceptance.
+The desktop interface is **OobOS**, with original SGI/Xwindows/Solaris-inspired gray chrome, restrained bevels and depth, movable overlapping applets, and visual data panels. Terminal/phosphor styling is confined to logs and diagnostics. The heavy broadcast-editing surfaces (the Downlink Programming Director and Master Control editors and Graphics Services) are **Downlink**-side per ADR-006 and are not Oob apps; the Oob applets that share two of those names are the narrow lineup & VCM and code-download-campaign journeys (ADR-005, accepted 2026-12-11); the Oob Console carries a narrow Trafficking overlay (C6) for as-run reconciliation only. The detailed [Console Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) records names, typography, window behavior and design-tool acceptance.
 
 Marshal has authorized Customer Manager and subscriber Move/Add/Change **mockups**. They are future S5 design surfaces, not an admission of a billing backend or a change to current C0–C5 gates. Runtime ownership remains unresolved as described in the Billing specification.
 
@@ -53,7 +54,7 @@ Marshal has authorized Customer Manager and subscriber Move/Add/Change **mockups
 ```text
 ┌────────────────────────────────────────────────────────────┐
 │ Browser (bench laptop / tablet / wallboard)                │
-│   SPA — Vite + React + TypeScript, OobOS desktop        │
+│   SPA — Vite + Vue 3 + TypeScript, OobOS desktop         │
 └──────────────┬───────────────────────────────┬─────────────┘
      REST/JSON │                     WebSocket │ (live telemetry)
                ▼                               ▼
@@ -99,8 +100,10 @@ Marshal has authorized Customer Manager and subscriber Move/Add/Change **mockups
   closed-plant doctrine.
 - **Deployment:** one more container. The SPA is static, served by axum
   (or nginx); build in CI, version with the workspace.
-- **Stack rationale:** React+TS for ecosystem and component depth; all
-  real logic stays in Rust. The SPA is deliberately thin so it can be
+- **Stack rationale:** Vue 3 + TypeScript + Vite (ADR-005 D2, accepted
+  2026-12-11): single-file components and Pinia keep the shell and applet
+  contract small, and types come generated from `openapi.json`; all real
+  logic stays in Rust. The SPA is deliberately thin so it can be
   rewritten someday without touching the system of record.
 
 ## 3. The DAC menu, mapped
@@ -385,6 +388,14 @@ guide renders, are set out in the
 | **C3** | M4 | Code Download |
 | **C4** | M6 | Guide, Ops & Monitoring polish, wallboard |
 | **C5** | S1/S2 | Return Path, Interconnect |
+
+**Applet names (ADR-005, accepted 2026-12-11)** map onto the phase rows
+above: **Fleet** (factory-init and enrol; C0 read + unit ops, grows with
+M2), **Programming Director** (lineup and VCM; C1), **Master Control**
+(code-download campaigns; C3), **VueGuide+ Studio** (guide and listings;
+C4), **Firmware Prefs** (ADR-010; §4.7), overlays **Trafficking** (C6,
+ADR-006), **Art Director** (ADR-013) and **Emulator** (ADR-009 D5), and
+the poppable **Operator Wall** at `/wall` (ADR-011).
 
 C0 is deliberately thin everywhere except the Lab: the worst outcome
 would be building a beautiful fleet manager before the first box

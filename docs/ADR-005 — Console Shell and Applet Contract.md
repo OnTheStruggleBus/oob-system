@@ -1,7 +1,6 @@
 # ADR-005 — Console Shell and Applet Contract (OobOS)
 
-- **Status:** Proposed — oob-architect, 2026-12-05 (for Marshal's
-  acceptance; ADRs are owner-accepted, AGENTS.md §14 step 10)
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-12-05
 - **Deciders:** Marshal (decision); oob-architect (author role)
 - **Addresses:** two directions given in the oob-architect session of
@@ -209,14 +208,40 @@ Forces:
     mdBook page keeps a dependency register: name, version policy, licence,
     tier and reason. A dependency not in the register is not added. The
     register includes the pinned toolchain (decision 2) and the shell's
-    runtime packages (Vue, Pinia). ADR-004 is still Proposed and defines
-    its tiers for the Rust binary and external processes; the register
-    applies them to npm and browser bundles as an assumption until ADR-004
-    is accepted and says so. Where the SPA is served from (axum, or nginx as
+    runtime packages (Vue, Pinia). ADR-004 (accepted Marshal 2026-12-11)
+    defines dependency tiers for the Rust binary and external processes; the
+    register applies them to npm and browser bundles. Where the SPA is served from (axum, or nginx as
     the Console spec §2 allows) is decided in #50's design note; a separate
     web-server container needs its own decision. An npm licence check is
     proposed in the same PR that adds it to the required checks (AGENTS.md
     §6 rule 6), not before.
+
+### Dispositioned open questions (Marshal, 2026-12-11)
+
+1. **D7 browser terminal** — kept as written: shell-exec ruled out; a
+   command-line front end in which each line maps to one API call is
+   allowed under the same roles and confirmation tokens. Reconsidering
+   remains an ADR-gated change.
+2. **Applet and component naming** — the TV-production-metaphor set is
+   approved:
+   - Primary journey 1 (factory-init & enrol): **Fleet**
+   - Primary journey 2 (lineup & VCM): **Programming Director**
+   - Primary journey 3 (guide/listings): **VueGuide+ Studio**
+   - Primary journey 4 (code-download campaign): **Master Control**
+   - Primary journey 5 (firmware, ADR-010): **Firmware Prefs**
+   - Overlay 1 (C6, ADR-006): **Trafficking**
+   - Overlay 2 (ADR-013): **Art Director**
+   - Overlay 3 (ADR-009 D5): **Emulator**
+   - Poppable wall (ADR-011): **Operator Wall** at `/wall`
+3. **Draft unified "Oob Console & On-Air Graphics" spec** — rejected.
+   Oob-side content folds into Console spec; cross-project surface already
+   documented in `docs/architecture/downlink-seam.md`.
+4. **Console spec §1 daylight theme + wallboard mode** — kept; both remain
+   Console spec §1 guarantees.
+5. **Server-side drafts in the store** — rejected; D6 publish-only model
+   stands. UI-side autosave of Pinia drafts to browser storage may address
+   long-edit loss.
+6. **Vue 3 framework (O48)** — stands; D2 confirmed.
 
 ## Options considered
 
@@ -269,10 +294,10 @@ register.
 
 ## Changes that must land with acceptance (same-commit rule, AGENTS.md §3)
 
-The proposing PR carries this ADR, its Overview §8 map row and the
-regenerated `SUMMARY.md`. The normative text below changes in the commit
-that records acceptance, because it would otherwise state a decision
-Marshal has not yet made.
+The proposing PR carried this ADR, its Overview §8 map row and the
+regenerated `SUMMARY.md`. The Console spec edits below land in the
+acceptance PR (Marshal, 2026-12-11); the Marshal-owned and issue-side items
+remain follow-ups.
 
 - Console spec §1 (name the shell; read rule 1 as "no state of the
   system"), §2 (diagram, deployment and stack rationale: Vue, not React),
@@ -285,6 +310,13 @@ Marshal has not yet made.
   Marshal's authorization is recorded).
 - The Console mdBook page that #50 adds: dependency register, contrast and
   keyboard criteria.
+- **MCP/applet shared origin (ADR-012 addendum, accepted 2026-12-11).**
+  The MCP server and Console applet surface share origin (localhost-only
+  by default per ADR-012 D1); the Console applet directory grows MCP tool
+  views as applets evolve.
+- **Overlay 2 name (ADR-013 addendum, accepted 2026-12-11).** The theme
+  pack generator overlay is named **Art Director** per the TV-production
+  set recorded in the dispositioned questions above.
 - Follow-ups outside this ADR: pack sanitising in the importer (ADR-003 §4
   scope) and the content-security policy in #50's serving design note.
 
@@ -292,6 +324,8 @@ The role files name no framework; the only React text in the repository is
 Console spec §2.
 
 ## Open questions for Marshal
+
+*All six dispositioned 2026-12-11; see the dispositioned open questions under Decision. Text below is retained as the historical record.*
 
 1. Decision 7: is a browser terminal ruled out, or allowed as the
    API-call front end described?
@@ -315,9 +349,9 @@ Console spec §2.
 
 
 Batched with ADR-006 through ADR-013 and the amendments to ADR-002 and
-ADR-003. ADR-005 remains **proposed** for Marshal's acceptance; this
-addendum records the Console-applet-directory deltas that the batch
-introduces and should land with ADR-005's acceptance.
+ADR-003. ADR-005 was **proposed** when this addendum was written and is now
+accepted (Marshal, 2026-12-11); this addendum records the
+Console-applet-directory deltas that the batch introduced.
 
 - **Applet directory (Oob Console).** The Console budget from ADR-006
   D2 and ADR-011 D3 resolve to **5 primary journeys + 3 overlays + 1
