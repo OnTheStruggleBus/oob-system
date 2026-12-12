@@ -265,10 +265,10 @@ Forces:
   documentation; a written corresponding-source offer alongside the
   image. The carve-out does not open ADR-004's general bundled-image
   question; it is scoped to this backend only.
-- `crates/oob-theme/` is a new crate: Oob theme-pack validator and
-  generator templates. A shared designer schema awaits joint review.
-- Oob Console gains the generator overlay. A Downlink designer is a
-  later Downlink-owned proposal, not an implementation disposition.
+- `crates/oob-theme/` is a new crate: theme-pack validator,
+  generator templates, designer schema shared with Downlink.
+- Console gains the generator applet (overlay); Downlink Console
+  gains the designer applet.
 - Theme packs are a community-pack sibling format alongside scenario
   packs and brand-skin assets. ADR-003 community-pack machinery is
   reused.
