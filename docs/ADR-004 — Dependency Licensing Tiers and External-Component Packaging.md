@@ -224,13 +224,12 @@ GPL-3.0-or-later, ISC, MIT, MPL-2.0, Unicode-3.0, Zlib`.
   The allow-list already bars third-party copyleft by omission of LGPL/
   GPL-2/AGPL. A later cargo-deny PR (oob-dev-core / ops) should **(a)**
   record the A/B/C → `deny.toml` mapping as a commented policy block, and
-  **(b)** optionally add a `[licenses.exceptions]`-style guard so that only
-  Oob's **own** crates may carry the GPL-3.0 licenses while any *external*
-  crate is held to permissive-only — closing the theoretical gap where a
-  third-party `GPL-3.0-or-later` crate would currently pass. Whether to add
-  that tightening is the open question in Consequences; the policy
-  (third-party = permissive only; own crates = GPL-3.0-only) is decided
-  here regardless.
+  **(b)** add the `[licenses.exceptions]`-style guard Marshal selected as
+  **Shape A** (dispositioned question 1 in Consequences, 2026-12-11):
+  `GPL-3.0-only` is admitted only for Oob workspace crates, third-party
+  crates must be permissive, and `GPL-3.0-or-later` stays in the plain
+  allow-list as that question records. The policy (third-party =
+  permissive only; own crates = GPL-3.0-only) is decided here.
 - **CI-check rule.** If that cargo-deny PR introduces a **new** CI check
   (e.g. a dedicated license-policy job distinct from the existing
   `cargo-deny`), it is added to the AGENTS.md §6 rule-6 required-checks
