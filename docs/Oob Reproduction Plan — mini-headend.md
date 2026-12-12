@@ -19,7 +19,7 @@ Formerly "rust-dac Reproduction Plan".*
 | Headend semantics (ops, lifecycle, download, encryption modes, provisioning) | **Known** | DAC-6000 + SEM V8 manuals (see Operations Reference) |
 | Box-side observable contract (error codes, state machine, diagnostics, download LEDs) | **Known** | DCT2000 Installation Manual (Dec 2001, 86 pp — **in hand** as `7370782.pdf`, archive.org item manualzilla-id-7370782) + DCT2500 install manual |
 | MPEG framing (PAT/PMT/CAT/NIT, PID concepts; CAT carries EMM PIDs) | **Known** | Standards + DAC manual §2 |
-| PHY (QPSK 1.024 Msym/s @ 75.25/72.75/104.2 MHz + 7 more hunt carriers documented in the DCT2000 manual d 02; 1.5 MHz BW, −10…+5 dBmV at box input; coding/framing details) | **Acquirable** | ANSI/SCTE 55-1 (2009) — O7; carrier table + levels already in hand from the DCT2000 manual |
+| PHY (QPSK 1.024 Msym/s @ 75.25/72.75/104.2 MHz + 7 more hunt carriers documented in the DCT2000 manual d 02; 1.5 MHz BW, −10…+5 dBmV at box input; coding/framing details) | **Documented (carrier table); coding/framing by discovery** | ANSI/SCTE 55-1 (2009) — O7, a non-gating cross-check acquired opportunistically (ADR-001 §4); carrier table + levels already in hand from the DCT2000 manual |
 | **GI OOB message wire formats** (connect, VCM, region, inband-processor, general, phone, EMM, download control) | **TO DISCOVER** | Box-as-oracle loop (§3) + SCTE 55-1 + patents (O10) |
 | DLS carousel segment framing | **TO DISCOVER** | Box-as-oracle + §12 object model |
 | FPK constant + scrambling flavor (DES vs CSA) | **Retired from committed scope** (ADR-007) | Optional research only; no FPK implementation, key extraction, or gate criterion is planned |
@@ -136,23 +136,25 @@ report exactly how far it got:
 
 Discovery tactics, in order of preference:
 
-1. **SCTE 55-1 spec (O7)** — it's the *transport* spec; may define FDC framing
-directly. **Timeboxed to 2 weeks (F3-1).** If it lapses, PHY discovery
-proceeds via the box-as-oracle loop one layer down: carrier set, symbol
-rate, and constellation are already documented (§3.1), so the unknowns are
-FEC, interleaving, and framing — a small, enumerable candidate space of
-period DCII-era coding schemes that the d 02 data-activity indicator
-oracles just as well as it oracles messages.
-2. **Structure-guided construction** — GI messages of this era are typically
+1. **Structure-guided construction (primary, ADR-001 §4, Marshal
+   2026-12-11)** — GI messages of this era are typically
 header (address/type/length) + body + checksum. The manual gives us the
 semantic fields per message (§2 table); the box's `PID 1 received` and
 data-activity indicators tell us when framing is right even before content
 is. Multicast-40/24/16 addressing hints at the address-field taxonomy.
-3. **Patent pass (O10)** — GI's own patents may document message layouts;
+2. **Patent pass (O10)** — GI's own patents may document message layouts;
    the Gemstar/StarSight pass targets **decompression tables** specifically
    (F4-3).
-4. **Firmware-assisted (DCT2500 serial console, bcm2-style dump)** — read the
+3. **Firmware-assisted (DCT2500 serial console, bcm2-style dump)** — read the
 receiver's parser if the above stall.
+4. **SCTE 55-1 spec (O7) — non-gating cross-check** — it's the *transport*
+   spec and may define FDC framing directly; acquired opportunistically, with no
+   timebox and no gate depending on it. Without it, PHY discovery proceeds via
+   the box-as-oracle loop one layer down: carrier set, symbol
+   rate, and constellation are already documented (§3.1), so the unknowns are
+   FEC, interleaving, and framing — a small, enumerable candidate space of
+   period DCII-era coding schemes that the d 02 data-activity indicator
+   oracles just as well as it oracles messages.
 5. **Community** — period captures, retro-cable forums; opportunistic.
 
 Risk control: the loop is safe by construction — malformed messages leave the
@@ -237,9 +239,9 @@ Marshal) converts several §1 unknowns into engineering inputs:
   Hamlin compatibility). Interesting period-authentic stretch, but out of
   the current digital-first scope.
 
-O7 is unchanged but better timeboxed (F3-1): the carrier/hunt/acquisition
-layer is now fully documented; SCTE 55-1 is needed only for coding + framing
-of the 1.024 Msym/s stream itself.
+O7 is non-gating (ADR-001 §4, Marshal 2026-12-11): the carrier/hunt/acquisition
+layer is now fully documented; SCTE 55-1 would only cross-check coding + framing
+of the 1.024 Msym/s stream itself, which structure-guided discovery targets first.
 
 ## 3.2 What the DAC manual pins down — enrollment, targeting, and the terminal database (in hand 2026-11-22)
 
@@ -335,7 +337,7 @@ hypotheses only. RF captures from real silicon confirm them.
 
 | # | Workstream | Milestone | Key tasks | Depends on |
 | --- | --- | --- | --- | --- |
-| W1 | PHY + carrier | M0.5–M1 | Acquire SCTE 55-1 (timeboxed 2 weeks, F3-1); GNU Radio QPSK flowgraph per spec; loopback BER test; box d 02 data-activity test | O7 preferred; oracle fallback defined (F3-1) |
+| W1 | PHY + carrier | M0.5–M1 | GNU Radio QPSK flowgraph from the manual carrier/level tables and box evidence (structure-guided per ADR-001 §4, Marshal 2026-12-11; SCTE 55-1 is a non-gating reference, acquired opportunistically); loopback BER test; box d 02 data-activity test | O7 non-gating (ADR-001 §4); oracle fallback defined (F3-1) |
 | W2 | oob-dac core + mux | M1 | TS writer (188B packets, async/null-stuffed), PID plan, clear-tier DCII-flavored PSI/SI assemblers (PAT/PMT/CAT/NIT without CA descriptors; structural PSI/SI conformance per ADR-007 D5, validated via d 15/d 16), `lineup.yaml`, unit DB (DAC Define Terminal schema, §3.2), WireLink-verb admin API | — |
 | W3 | Message discovery lab | M1 | **Capture rig first (E1, F3-2):** camera OCR + capture card + RS-232 scrape, zero human interaction per experiment iteration, *before* connect experiments begin. Harness: message templates → SDR → box feedback capture; enrollment order per the E-code remedies: **factory-init → unit-creation → connect** (r4 F4-4, now manual-confirmed), then VCM/region/inband-processor/general, then the poll family + disconnect (§2). **System time/date is hunted from day one** as a hypothesized oob-msg message class (F5-8, absorbing F3-9); the capture rig notes any box-clock behavior during connect experiments | W1, W2 |
 | W4 | Clear-tier playout | M2 | ffmpeg/tsp playout → UDP/GigE → **SEM V8** (Annex B QAM, in hand); codec pin MPEG-2 MP@ML + MP2/AC-3 per census (F3-6/F5-7, §8); lineup consistency CI (kept; a G2 exit item) plus a schedule-DB drift alarm (W4 amendment below); time service | W3 (connect+VCM); SEM fallback = HackRF software QAM (F4-2) |
@@ -343,9 +345,17 @@ hypotheses only. RF captures from real silicon confirm them.
 | W6 | CDL / DLS | M4 | .obj/.dat loader, carousel builder, download control in EMM stream; sacrificial-box protocol with verified flash recovery. **First download enable is gated on D0 validation** (F3-3) | W3, **D0** |
 | W7 | Return + polish | M5–M6 | STARFONE modem-bank bridge (mgetty NAS), STARVUE upstream demod, per-terminal **Configure Transmission Parameters** (RPD channel/freq, interactive IDs, impulse credit limits, **power-leveling** attempt tracking), d 12 sign-on state machine + d 13 MAC table as observables, EAS (**post-connect message-family work, reuses the W3 harness** — no separate discovery mechanism, F3-11; zero-weight M6 backlog entry: EAS message class + crawl on the guide channel, F5-9), NC stubs | W4 |
 | W8 | **Guide — classic i-Guide** | M6 | See §4.1. App residency census → data-feed discovery → listings synthesizer; fidelity target is the TV Guide Interactive grid | W3, W4; donor path also D0 (F3-3/F4-3) |
+| W9 | **oob-emu virtual box subsystem** | M3-ish (parallel) | Two tiers (`oob-emu-proto` state machine, `oob-emu-m68k` firmware harness) + USB subsystem + on-screen remote + Console applet. 7-issue sequence under WIP cap=1 (ADR-009) | — |
+| W10 | **Operator layer** | M6 (ADR-011) | Identity bundle, scenario packs (envelope sibling of theme packs), gameplay loops reusing §8 degradation, operator wall + history ledger. WIP cap=1. Subscriber chain deferred pending Billing spec (D2 reopen, 2026-12-10) | ADR-009; ADR-011; W-billing for subscriber chain |
+| W-ops | **Operations / scenario** | ongoing (ADR-011) | Scenario-event authoring + gameplay-loop driver injectors (NVRAM-death, VCM-update-failure, hunt-carrier-degradation). WIP cap=1 | W10 |
+| W11 | **DCT2000 reference firmware** | M4+ (ADR-010) | Homebrew cleanroom DCT2000 firmware (GPL-2.0-only), `oob-fwbuild` toolchain, firmware_prefs/firmware_revision tables, CDL-primary + TL866/BDM-bootstrap | ADR-007; ADR-009 (same binary on virtual m68k); D0 |
+| W-mcp | **MCP host integration** | ongoing (ADR-012) | `oob-mcp` crate + shared manifest schema (Oob-side authored, Downlink picks up) + per-side tool surfaces | ADR-011; ADR-013; F6-10 |
+| W-theme | **Theming + pluggable Prevue backends** | M5-ish (ADR-013) | Theme-pack JSON format, generator v0 applet (Oob Console Art Director), three sample packs, four Prevue backends (external/chromium/uae/ffmpeg); Amiga-aesthetic end-goal | ADR-003; ADR-006; ADR-011 |
+| W-billing | **Billing architecture spec (ADR)** | TBD (pre-W10 subscriber chain) | Draft ADR resolving ADR-011 D2 persistence owner for Customer Manager state (subscriber/binding/ticket/fictional_subscriber). Unblocks the deferred W10 subscriber chain | — |
 
-Sequencing note: W2/W3 are the critical path; W1 runs in parallel (spec
-acquisition is the only external dependency). Nothing waits on eBay.
+Sequencing note: W2/W3 are the critical path; W1 runs in parallel from
+manuals and box evidence. O7 spec acquisition is useful but non-gating.
+Nothing waits on eBay.
 
 **D0 — flash extraction capability (named pre-M1 task, F3-3, strengthened
 F4-3).** Two validated extraction routes — TL866 II Plus + TSOP adapters
@@ -1052,7 +1062,8 @@ grid within N minutes of connect, unassisted — N measured during W8.
 
 ## 7. First two weeks (suggested)
 
-1. O7: acquire SCTE 55-1; record PHY parameters into `docs/protocol/phy.md`.
+1. O7 (non-gating): record PHY parameters into `docs/protocol/phy.md` from the
+   manual and box evidence; cross-check against SCTE 55-1 if it is acquired.
 2. O2: box census (variants, OOB frequencies, firmware revs, cord dates,
    **NVRAM battery state (F4-4)**, Platform/Family/Model ID + d 10 module
    list per box (F4-5) — d-screen set per install manual Appendix B); pick

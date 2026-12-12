@@ -84,8 +84,11 @@ gate rules (§5).
 
 - **Entry:** buy list items 1–2 in hand (OOB SDR, F3-7 RF chain).
 - **Exit:**
-  - O7 resolved: SCTE 55-1 acquired, *or* the fallback PHY-oracle decision
-    documented with its consequences (r3 F3-1 timebox).
+  - O7 is **non-gating** (ADR-001 §4, Marshal's 2026-12-11 pivot to
+    structure-guided construction): SCTE 55-1 acquisition is a later
+    cross-check, no longer an M0.5 exit criterion. The PHY-oracle
+    decision still gets documented with its consequences (r3 F3-1
+    timebox).
   - GNU Radio flowgraph passes a loopback BER test at 1.024 Msym/s.
   - Chosen hunt-table carrier (104.2/110.25 class) measured through the
     F3-7 chain into a dummy load; level log committed (r4 F4-1 metering).
@@ -103,7 +106,7 @@ gate rules (§5).
     broken-link check fails the build, and the utoipa drift-check job stub
     is wired. Gate rule 9 is unenforceable until this exists, so it is a
     pre-G0.5-exit task.
-- **Evidence:** flowgraph commit + BER log; level log; O7 record in
+- **Evidence:** flowgraph commit + BER log; level log; O7 record (non-gating) in
   `docs/protocol/phy.md`; 24 h loopback log (underrun count, null ratio);
   green doc-site CI run (jobs `mdbook (link check)`, `docs facts`,
   `openapi drift` (a stub until Slice D); scaffold: `book.toml`,
