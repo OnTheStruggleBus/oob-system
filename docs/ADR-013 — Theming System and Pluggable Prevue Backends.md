@@ -212,11 +212,10 @@ Forces:
 
    **Placement.** All four Prevue backends (`external`, `chromium`,
    `uae`, `ffmpeg`) run on the Oob side as the Prevue renderer per
-   ADR-006 D7 ("Prevue is Oob-rendered, Downlink-fed"). Downlink
-   supplies authoritative library and listings records through their
-   existing bindings; bumper and Prevue-strip asset delivery needs a
-   separately reviewed transport/binding before implementation.
-   Downlink hosts no Prevue backend.
+   ADR-006 D7 ("Prevue is Oob-rendered, Downlink-fed"). Downlink feeds
+   library, art and promo/bumper (including Prevue-strip) content over
+   the existing library/metadata and listings-feed wires (ADR-006 D1,
+   D2, D7); Downlink hosts no Prevue backend.
 
    Labber picks per-install default; may override per-channel (one
    channel's Prevue uses UAE, another uses Chromium). The per-channel
