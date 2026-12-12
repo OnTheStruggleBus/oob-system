@@ -20,6 +20,32 @@ clear and encrypted tiers, firmware/application download, and the resident
 interactive program guide, all behaving the way they did when these systems
 were in service.
 
+**MVP Console scope — Marshal, 2026-12-12.** Scope reference, not a
+decision update: this restates the operator-facing MVP Marshal named in
+the 2026-12-12 orchestrator session.
+
+- QAM stream distribution; SEM management (not the streams fed to it —
+  those come from Downlink).
+- Local ad injection; PPV purchasing (streams from Downlink;
+  purchasing/CRM on Oob).
+- Billing; CRM / backoffice.
+- Technical work: box issues, repair tickets, trouble calls.
+- Station management: adding/removing fed-in stations (Downlink IP
+  feeds, "pretend sat receivers"); viewer stats; applying station
+  graphics; package management (pricing, per-user channel breakdown).
+- Guide mapping. Guide **data** and feed come from Downlink; guide
+  **graphics** are Oob-owned **except Prevue**, where station logos and
+  package graphics flow through.
+- Cable box interfaces and firmware with emulation and testing
+  (ADR-009 / ADR-010); VueGuide+ output can feed firmware customization
+  via `firmware_prefs`.
+- A game-like frame: manage a fictitious cable company on real
+  hardware.
+
+This MVP statement is a scope reference and does not change any accepted
+ADR. Anything it implies that is not already in an ADR gets shaped as an
+upstream issue by oob-po.
+
 The boxes this project serves are real, unmodified consumer hardware —
 e-waste feedstock to the rest of the world, historically significant
 artifacts here. They were designed to be helpless without a headend: no
