@@ -163,7 +163,7 @@ Each app wireframe defines its own initial window size, primary task, tabs, data
 - **Logs/evidence:** filter by time, severity, unit/channel/job, retain source timestamps and export only through approved API actions. Box evidence references resolve to capture artifacts where the operator is authorized to see them.
 - **Forms:** distinguish saved values from drafts; show server validation beside the relevant field and identify conflicting resources. Revert restores the last server revision.
 
-Trafficking (C6, ADR-006) and VueGuide+ Studio are Oob-side surfaces. Trafficking reads the listings-feed wire (ADR-006 D1.3) and writes only Oob-local reconciliation state; VueGuide+ Studio publishes guide data as a store save through oob-dac (ADR-005). Station scheduling, encoder control and graphics editing belong to Downlink; any Downlink Console design remains separate.
+Trafficking (C6, ADR-006) and VueGuide+ Studio are Oob-side surfaces. Trafficking reads the listings-feed wire (ADR-006 D1.3) and writes only Oob-local reconciliation state; VueGuide+ Studio publishes guide data as a store save through oob-dac (ADR-005). Station scheduling, encoder control and graphics editing belong to Downlink's Console (ADR-006 D2); Oob embeds a **read-only** view of it for PPV purchase-on-behalf and a graphics-package grab per ADR-005 (Marshal, 2026-12-12), with full Downlink work staying in Downlink.
 
 ### 6.1 Theme pack generator overlay (ADR-013 handoff)
 
