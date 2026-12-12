@@ -54,7 +54,7 @@ Each workspace's default content maps to the ADR-006 Oob-side primary journeys a
 | Workspace | Default content | ADR-006 journeys and overlays |
 | --- | --- | --- |
 | Operations | Fleet, Ops & Monitoring, Firmware Prefs, Dashboard | Primary: factory-init & enroll; Firmware prefs. Poppable: Operator Wall (`/wall`). |
-| Programming | VueGuide+ Studio, Trafficking overlay, Code Download | Primary: VueGuide+ Studio; Code download campaign. Overlay: Trafficking (C6). |
+| Programming | VueGuide+ Studio, Trafficking overlay, Master Control | Primary: VueGuide+ Studio; Master Control (code-download campaign). Overlay: Trafficking (C6). |
 | Bench | Protocol Manager, Discovery Lab, Emulator overlay, Terminal | Overlay: virtual-box Emulator (ADR-009 D5). Terminal is a diagnostic shell utility (ADR-005 D7), not a primary journey. |
 | Monitoring | Dashboard, Ops & Monitoring, Programming Director, Operator Wall | Primary: lineup & VCM review surface. Poppable: Operator Wall. |
 
@@ -86,7 +86,7 @@ This specification is structured so a contributor can reproduce the interface in
 
 Use a single design file named **OobOS**. Keep Read Me, Foundations and Components reference pages, followed by **one review page per screen**, then Flows and Archive. The live design file currently uses numbered review pages; preserve their identities when revising. The screen catalog in §13 defines required screens, including states not yet drawn. A page's presence alone is not evidence of a completed interaction. Flows may contain linked copies, with the review-page/source-frame mapping recorded in the handoff manifest. Do not collect every app screen on one Apps page.
 
-Use stable frame names in the form `<app-id> / <view> / <viewport> / <state>`, for example `shell / desktop / 1024x768 / operations`, `fleet / registry / 1024x768 / loaded`, `guide / listings-editor / 1024x768 / draft-dirty`, and `trafficking / asrun / 1024x768 / cue-mismatch`. Components use `component/<name>`; variants use explicit property values such as `state=stale`, `density=comfortable`, or `mode=high-contrast`. Keep component labels and app IDs aligned with this document even if the design tool has its own internal node IDs.
+Use stable frame names in the form `<app-id> / <view> / <viewport> / <state>`, for example `shell / desktop / 1024x768 / operations`, `fleet / registry / 1024x768 / loaded`, `vueguide-studio / listings-editor / 1024x768 / draft-dirty`, and `trafficking / asrun / 1024x768 / cue-mismatch`. Components use `component/<name>`; variants use explicit property values such as `state=stale`, `density=comfortable`, or `mode=high-contrast`. Keep component labels and app IDs aligned with this document even if the design tool has its own internal node IDs.
 
 ### Required frames and reusable components
 
@@ -136,7 +136,7 @@ The registry below reflects the ADR-006 budget of **5 primary journeys + 3 overl
 | `programming-director` | Programming Director | primary (lineup & VCM) | VCM, lineup, spectrum and consistency validation | C1/M2 as existing phasing allows. Hosts the lineup-and-VCM primary journey. |
 | `encryption` | Encryption | shell utility (SEM summary) | Tier summary and SEM collector state/deep links | C2/M2 per ADR-007 clear-tier scope. Never synthesize SEM values or replace SEM-EM. |
 | `master-control` | Master Control | primary (code-download campaign) | Object registry, campaigns, progress and rollback | C3/M4; gated by D0 verified restore. Hosts the code-download-campaign primary journey. |
-| `guide` | VueGuide+ Studio | primary (VueGuide+ Studio) | Channel metadata, guide listings, ads and interface assets, capability-aware customization, residency and feed health, publish-history / revision view | C4/M6 per Console phase. Hosts the VueGuide+ Studio primary journey. Publish is a store save (ADR-005); it lands on Studio's own publish-history view, not a broadcast Take. |
+| `vueguide-studio` | VueGuide+ Studio | primary (VueGuide+ Studio) | Channel metadata, guide listings, ads and interface assets, capability-aware customization, residency and feed health, publish-history / revision view | C4/M6 per Console phase. Hosts the VueGuide+ Studio primary journey. Publish is a store save (ADR-005); it lands on Studio's own publish-history view, not a broadcast Take. |
 | `firmware-prefs` | Firmware Prefs | primary (firmware prefs, ADR-010) | Firmware channel/version pin preferences, campaign-eligibility review | Proposed capability from ADR-010; hosts the firmware-prefs primary journey. |
 | `phy` | PHY / OOB | shell utility (OOB telemetry) | Carrier, SDR/flowgraph, loopback and bandwidth status | C1/M2 per Console phase; controls remain safety-policy checked. |
 | `return-path` | Return Path | shell utility (STARVUE/STARFONE) | STARVUE/STARFONE, polls and purchases | C5/S1; dormant until admitted. |
@@ -251,9 +251,10 @@ The inventory below is the **Oob-side** screen catalog after ADR-006. The statio
 | --- | --- | --- |
 | OobOS desktop | Launcher/front panel, four workspaces, task buttons, overlapping windows, alarms and clock; cascade/tile/reset actions | Shell launcher opens apps; no broadcast application is pinned as the launcher. |
 | Fleet | Searchable census; unit detail; visual front-panel/device card; diagnostics; account link; poll and operation review | Distinguish inventory, sent command, acknowledgement and observed box state. |
-| Fleet operations | Enrollment wizard; authorization/services; dispatch queue/detail; download campaign; polls/purchases | Follow documented enrollment order; destructive operations retain policy and D0 checks. |
+| Fleet operations | Enrollment wizard; authorization/services; dispatch queue/detail; polls/purchases | Follow documented enrollment order; destructive operations retain policy and D0 checks. |
 | Protocol Manager | Message family/status catalog, template editor, validation/preview, evidence detail | Documented/hypothesized/verified/user-defined labels retained; templates are data. |
 | Programming Director | Channel-map table, region/VCM editor, consistency report, spectrum/transport budget | Frequency/plan/provider/class-budget validation remains server-owned. |
+| Master Control | Code-download object registry; download campaign setup/detail; progress and rollback; CDL lock state and D0 recovery link | Oob's code-download-campaign journey only (not station Master Control); destructive operations retain policy and D0 checks. |
 | Trafficking overlay (C6) | As-run reconciliation list; SCTE-35 cue inspection against the Oob lineup; Oob-local reconciliation state editor | Reads the ADR-006 listings-feed wire; writes **only** Oob-local reconciliation state (never the Downlink schedule). |
 | Art Director overlay | Era/region/palette/typography parameter sliders (ADR-013 D3 frozen tuple); generator output (complete pack); pack metadata; preview | ADR-013 D3 owns Oob's generator UX. No fine-grained designer applet (that is Downlink's Art Director per ADR-013 D4). |
 | Virtual-box Emulator overlay | Box-type picker; on-screen remote widget (ADR-009 D4 default); optional USB tuner routing; session state | ADR-009 D5: browser surface in Oob Console, poppable to its own full-window surface. |
