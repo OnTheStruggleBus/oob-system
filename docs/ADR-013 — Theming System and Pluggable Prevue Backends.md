@@ -212,7 +212,7 @@ Forces:
 
    **Placement.** All four Prevue backends (`external`, `chromium`,
    `uae`, `ffmpeg`) run on the Oob side as the Prevue renderer per
-   ADR-006 D6 ("Prevue is Oob-rendered, Downlink-fed"). Downlink
+   ADR-006 D7 ("Prevue is Oob-rendered, Downlink-fed"). Downlink
    supplies authoritative library and listings records through their
    existing bindings; bumper and Prevue-strip asset delivery needs a
    separately reviewed transport/binding before implementation.
