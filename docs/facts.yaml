@@ -48,6 +48,7 @@ naming:
   guide_stack: VueGuide+
   operator_ui: Oob Console
   brand_skin: per-deployment config slot   # no preset operator identity ships
+  shell: OobOS                             # ADR-005; the Console desktop shell
   superseded_brand: ArchaiTel              # former placeholder skin; never the current brand
 
 configuration:                     # ADR-003 + Marshal's QA-6/QA-7 rulings
@@ -58,19 +59,23 @@ configuration:                     # ADR-003 + Marshal's QA-6/QA-7 rulings
   sacrificial_only_cdl_lock: per-install owner setting, default on, unlock = F6-10 confirmation token   # QA-7
 
 decisions:
-  ADR-001: proposed (rev 8)
+  ADR-001: accepted 2026-12-11 (rev 8)
   ADR-002: accepted 2026-11-22
   ADR-003: accepted 2026-11-22     # the amended r6 F6-4
-  ADR-004: proposed
-  ADR-005: proposed
+  ADR-004: accepted 2026-12-11
+  ADR-005: accepted 2026-12-11
+  ADR-005_detail:                  # Console shell and applet contract
+    shell_name: OobOS
+    console_framework: vue3+ts+vite
+    applet_naming: tv_production_metaphor
   ADR-006: proposed                # Downlink seam
-  ADR-007: proposed                # DCII scope correction
-  ADR-008: proposed                # QAM modulator adapter abstraction
-  ADR-009: proposed                # Virtual box subsystem (oob-emu)
-  ADR-010: proposed                # DCT2000 reference firmware
-  ADR-011: proposed                # Operator layer
-  ADR-012: proposed                # MCP host integration
-  ADR-013: proposed                # Theming system + Prevue backends
+  ADR-007: accepted 2026-12-11                # DCII scope correction
+  ADR-008: accepted 2026-12-11                # QAM modulator adapter abstraction
+  ADR-009: accepted 2026-12-11                # Virtual box subsystem (oob-emu)
+  ADR-010: accepted 2026-12-11                # DCT2000 reference firmware
+  ADR-011: accepted 2026-12-11                # Operator layer
+  ADR-012: accepted 2026-12-11                # MCP host integration
+  ADR-013: accepted 2026-12-11                # Theming system + Prevue backends
 
 sister_project:
   name: Downlink                   # ADR-006, Marshal 2026-12-09
@@ -99,6 +104,9 @@ workstreams_new:                   # Marshal ruling 1, 2026-12-09
   W9: oob-emu
   W10: operator-layer
   W11: firmware-subtree
+  W-mcp: mcp-host-integration      # ADR-012
+  W-theme: theming-and-prevue-backends   # ADR-013
+  W-billing: billing-architecture-spec   # ADR-011 D2 persistence owner
   W-ops: operations/scenario
   wip_caps:                        # Marshal ruling 7
     W9: 1
@@ -108,7 +116,7 @@ workstreams_new:                   # Marshal ruling 1, 2026-12-09
 console_slots:                     # ADR-005 addendum; Marshal ruling 3
   budget: 5 primary + 3 overlays + 1 poppable wall
   primary: [factory-init-and-enrol, lineup-and-vcm, vueguide-studio, code-download-campaign, firmware-prefs]
-  overlays: [trafficking-C6, theme-pack-generator, virtual-box-emulator] # emulator per Marshal, 2026-12-09
+  overlays: [trafficking-C6, art-director, virtual-box-emulator] # emulator per Marshal, 2026-12-09
   poppable_wall:
     name: operator-wall
     url: /wall                     # Marshal ruling 11
@@ -184,10 +192,10 @@ review_dispositions:               # all by Marshal
 subscriber_persistence_owner: open_pending_billing_spec   # ADR-011 D2 reopened by Marshal, 2026-12-10, PR #168
 
 console_apps:                      # IDS §5 after ADR-006; this is the Oob-side only
-  primary: [fleet, lineup, downloads, guide, firmware-prefs]
-  overlays: [trafficking, theme-pack-generator, emulator]
+  primary: [fleet, programming-director, vueguide-studio, master-control, firmware-prefs]   # ADR-005 names, accepted 2026-12-11
+  overlays: [trafficking, art-director, emulator]
   poppable_wall: wall
   shell_utilities: [dashboard, discovery, protocol, encryption, phy, return-path, interconnect, ops, terminal, settings]
   future_state_s5: [customer]      # persistence owner unresolved (ADR-011 D2)
-  downlink_side_not_oob: [programming-director, master-control, graphics-services]   # per ADR-006
+  downlink_side_not_oob: [programming-director-editor, master-control-editor, graphics-services]   # per ADR-006; the Oob applets of the same names are the narrow journeys
 
