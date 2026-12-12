@@ -320,8 +320,9 @@ remain follow-ups.
 - Follow-ups outside this ADR: pack sanitising in the importer (ADR-003 §4
   scope) and the content-security policy in #50's serving design note.
 
-The role files name no framework; the only React text in the repository is
-Console spec §2.
+The role files name no framework. The Console specification and the
+Console Interface Design Specification are aligned to accepted Vue 3 +
+TypeScript + Vite; historical React alternatives remain in this ADR.
 
 ## Open questions for Marshal
 
@@ -356,14 +357,16 @@ Console-applet-directory deltas that the batch introduced.
 - **Applet directory (Oob Console).** The Console budget from ADR-006
   D2 and ADR-011 D3 resolve to **5 primary journeys + 3 overlays + 1
   poppable wall** (Marshal's ruling 3, 2026-12-09):
-  - **Primary journeys (5).** Factory-init & enrol; Lineup & VCM;
-    VueGuide+ Studio (narrowed board item #114; stays Oob per ADR-006);
-    Code download campaign; Firmware prefs (ADR-010).
-  - **Overlays (3).** Trafficking overlay (new Console slot **C6**,
+  - **Primary journeys (5).** Fleet (factory-init & enrol);
+    Programming Director (lineup & VCM); VueGuide+ Studio (narrowed
+    board item #114; stays Oob per ADR-006); Master Control
+    (code-download campaign); Firmware Prefs (ADR-010).
+  - **Overlays (3).** Trafficking (new Console slot **C6**,
     ADR-006; read schedule + write Oob-local reconciliation state
-    only; never writes Downlink schedule); Theme pack generator
-    (ADR-013 D3; parameters frozen at `{era, region, palette,
-    typography}` in v0, Marshal's ruling 20).
+    only; never writes Downlink schedule); Art Director (theme-pack
+    generator, ADR-013 D3; parameters frozen at `{era, region,
+    palette, typography}` in v0, Marshal's ruling 20); Emulator
+    (ADR-009 D5).
   - **Poppable wall (1).** Operator Wall at URL **`/wall`** (ADR-011
     D3; Marshal's ruling 11; one UI code path, two framings — embedded
     journey and standalone window).
@@ -372,10 +375,12 @@ Console-applet-directory deltas that the batch introduced.
     Console browser surface over a local socket; it is poppable using
     the same pattern as the Operator Wall. Marshal's budget amendment
     above explicitly includes it as the third overlay slot for virtual-box views.
-- **Applet directory (Downlink Console, informational).** Art
-  Director, Programming Director, Master Control, brand-skin publisher.
-  **VueGuide+ Studio-equivalent is NOT in Downlink** — it stays Oob per
-  ADR-006 D2.
+- **Downlink station responsibilities (informational).** Station
+  programming, Master Control, graphics authoring and brand-asset
+  supply remain Downlink-owned. Downlink's current role briefs use
+  Art Director, Programming Director and Master Control as provisional
+  journey names. This Oob ADR does not rename or authorize a Downlink
+  Console. **VueGuide+ Studio remains Oob-owned** per ADR-006 D2.
 - **Pop-out pattern.** ADR-005's applet shell supports a pop-out
   framing (one UI code path, two framings) for the Operator Wall and
   the Emulator applet. Not a separate implementation.
@@ -387,7 +392,8 @@ Console-applet-directory deltas that the batch introduced.
   drafted by oob-po on the Oob side; Downlink picks it up (Marshal's
   ruling 15).
 - **Scheduler Applet open question (ADR-005 open question 2)** —
-  resolved: **withdrawn** from Oob per ADR-006 D3; reappears in
-  Downlink Console as Programming Director. Art Director and Master
-  Control also resolve to Downlink; the Oob Console's applet names
-  are the ones in the "Applet directory" bullet above.
+  resolved: **withdrawn** from Oob per ADR-006 D3. Downlink owns
+  station scheduling and Master Control, but its Console names and
+  implementation timing remain Downlink decisions. Oob's narrow
+  lineup/VCM and code-download journeys use the accepted Oob applet
+  names above; identical words do not transfer station authority.

@@ -216,7 +216,7 @@ remedies; and — best of all — a built-in fleet-wide protocol sniffer
 (d 14 Message Types) that counts PIDs and message IDs on both the OOB and
 in-band sides.
 
-Milestones: **M0** documentation base (done) → **M0.5** PHY + SCTE 55-1 →
+Milestones: **M0** documentation base (done) → **M0.5** PHY from manuals and box evidence →
 **M1** connect (box reaches `E 00`) → **M2** clear tier → **G3/M3 retired** (ADR-007) → **M4** code download → **M5** return-path stretch → **M6** polish, including the resident guide grid populating from our own listings feed.
 
 ## 6. The guide question (a fidelity chapter of its own)

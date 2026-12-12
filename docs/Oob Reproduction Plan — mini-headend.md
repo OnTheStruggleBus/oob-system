@@ -353,8 +353,9 @@ hypotheses only. RF captures from real silicon confirm them.
 | W-theme | **Theming + pluggable Prevue backends** | M5-ish (ADR-013) | Theme-pack JSON format, generator v0 applet (Oob Console Art Director), three sample packs, four Prevue backends (external/chromium/uae/ffmpeg); Amiga-aesthetic end-goal | ADR-003; ADR-006; ADR-011 |
 | W-billing | **Billing architecture spec (ADR)** | TBD (pre-W10 subscriber chain) | Draft ADR resolving ADR-011 D2 persistence owner for Customer Manager state (subscriber/binding/ticket/fictional_subscriber). Unblocks the deferred W10 subscriber chain | — |
 
-Sequencing note: W2/W3 are the critical path; W1 runs in parallel (spec
-acquisition is the only external dependency). Nothing waits on eBay.
+Sequencing note: W2/W3 are the critical path; W1 runs in parallel from
+manuals and box evidence. O7 spec acquisition is useful but non-gating.
+Nothing waits on eBay.
 
 **D0 — flash extraction capability (named pre-M1 task, F3-3, strengthened
 F4-3).** Two validated extraction routes — TL866 II Plus + TSOP adapters

@@ -68,7 +68,7 @@ decisions:
     shell_name: OobOS
     console_framework: vue3+ts+vite
     applet_naming: tv_production_metaphor
-  ADR-006: proposed                # Downlink seam
+  ADR-006: accepted 2026-12-11     # SD-only Downlink seam; captures pending
   ADR-007: accepted 2026-12-11                # DCII scope correction
   ADR-008: accepted 2026-12-11                # QAM modulator adapter abstraction
   ADR-009: accepted 2026-12-11                # Virtual box subsystem (oob-emu)
@@ -115,8 +115,8 @@ workstreams_new:                   # Marshal ruling 1, 2026-12-09
 
 console_slots:                     # ADR-005 addendum; Marshal ruling 3
   budget: 5 primary + 3 overlays + 1 poppable wall
-  primary: [factory-init-and-enrol, lineup-and-vcm, vueguide-studio, code-download-campaign, firmware-prefs]
-  overlays: [trafficking-C6, art-director, virtual-box-emulator] # emulator per Marshal, 2026-12-09
+  primary: [fleet, programming-director, vueguide-studio, master-control, firmware-prefs]
+  overlays: [trafficking, art-director, emulator] # emulator per Marshal, 2026-12-09
   poppable_wall:
     name: operator-wall
     url: /wall                     # Marshal ruling 11
@@ -197,5 +197,5 @@ console_apps:                      # IDS §5 after ADR-006; this is the Oob-side
   poppable_wall: wall
   shell_utilities: [dashboard, discovery, protocol, encryption, phy, return-path, interconnect, ops, terminal, settings]
   future_state_s5: [customer]      # persistence owner unresolved (ADR-011 D2)
-  downlink_side_not_oob: [programming-director-editor, master-control-editor, graphics-services]   # per ADR-006; the Oob applets of the same names are the narrow journeys
+  downlink_side_not_oob: [station-programming, station-master-control, graphics-authoring]   # per ADR-006; Downlink Console names remain its own decision
 

@@ -288,8 +288,9 @@ reproduction. Rejected.
 - Release engineering must maintain the license-text/NOTICE capture and the
   pinned-source references for each shipped/deployed external tool, and keep
   them current with each digest bump.
-- The optional cargo-deny tightening (own-crates-only GPL-3.0) needs design
-  so it does not break workspace-member resolution.
+- The selected Shape A cargo-deny tightening (own-crates-only
+  GPL-3.0-only) needs implementation that preserves workspace-member
+  resolution.
 
 **Dispositioned open questions (Marshal, 2026-12-11):**
 
@@ -312,13 +313,12 @@ GPL-3.0 text + workspace `Cargo.toml` — so no license-text gap blocks the
 
 ## Action Items
 
-1. [ ] Marshal: accept, amend, or reject this ADR (gates the cargo-deny
-   policy PR and the deploy-manifest license-capture work).
-2. [ ] oob-dev-core / ops: cargo-deny policy PR — the A/B/C → `deny.toml`
-   mapping as a commented policy block, confirm the allow-list matches the
-   Tier-A set plus Oob's GPL-3.0 family, and (open question 1) the optional
-   own-crates-only GPL-3.0 guard. Any new CI check joins the AGENTS.md §6
-   rule-6 required list in the same PR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
+2. [ ] oob-dev-core / ops: cargo-deny policy PR — record the A/B/C →
+   `deny.toml` mapping and implement Shape A from dispositioned question 1:
+   admit `GPL-3.0-only` only for Oob workspace crates while retaining the
+   stated `GPL-3.0-or-later` policy. Any new CI check joins AGENTS.md §6
+   rule 6's required list in the same PR.
 3. [ ] ops: for each shipped/deployed Tier-B tool, the deploy manifest
    captures license text + NOTICE and the pinned upstream source reference
    (URL + version/digest), per §2, when that tool is first wired in.
