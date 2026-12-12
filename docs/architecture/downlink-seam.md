@@ -161,7 +161,7 @@ aspect, interlace/raster profile, alpha, audio if present, and stable
 asset identity and digest.
 
 No Downlink editor writes Oob's `firmware_prefs`, lineup, VCM, or plant
-state (ADR-006 D4). The Art Director designer exports a pack; an
+state (ADR-006 D4). Downlink's Art Director designer exports a pack; an
 Oob-authorized import and validation path applies any Oob-owned fields
 (ADR-013 D8).
 
