@@ -16,10 +16,6 @@
   Downlink-fed; callsign slot empty-and-optional), ADR-010 (firmware
   theming compile-time baked), ADR-011 (scenario packs + theme packs
   siblings), ADR-012 (MCP asset-gen tools).
-- **Cross-repo limit:** The Downlink designer and roundtrip in the
-  owner direction are product targets. Their interface and timing
-  remain subject to Downlink PO/architect decisions and the proposed
-  seam extension; this Oob ADR accepts Oob's format and backends.
 - **Does not decide:** which specific FOSS PrevueGuide project the
   external backend connects to (research; oob-expert follow-up); the
   specific visual language of the three sample packs; the Amiga-era
