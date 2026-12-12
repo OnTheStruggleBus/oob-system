@@ -109,11 +109,8 @@ Forces:
      - `backend_hints` — per-Prevue-backend overrides (CSS for
        Chromium, workbench-skin for UAE, filter-graph string for
        FFmpeg, connection shim for external).
-   - **Validate-by-construction** on Oob import and generation (same
-     validators as the ADR-012 D5 path and the Console upload path).
-     Downlink validator reuse and roundtrip are pending the joint
-     versioned-schema review in the seam note; this Oob decision does
-     not bind Downlink's internal asset model.
+   - **Validate-by-construction** (same validators as the ADR-012 D5
+     path and the Console upload path).
 
 2. **Sample packs shipped.** Three: *small-town* (friendly, late-90s
    palette), *regional* (corporate, slick), *upstart* (DIY, early-90s
