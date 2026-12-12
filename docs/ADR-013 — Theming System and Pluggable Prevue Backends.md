@@ -1,7 +1,6 @@
 # ADR-013 — Theming System and Pluggable Prevue-channel Backends
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance)
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role);
   oob-dev-console (consulted; AGENTS.md §14 step 3)
@@ -211,6 +210,12 @@ Forces:
      labbers who want the Prevue strip without a heavy backend;
      renders listings in a plain filter graph.
 
+   **Placement.** All four Prevue backends (`external`, `chromium`,
+   `uae`, `ffmpeg`) run on the Oob side as the Prevue renderer per
+   ADR-006 D6 ("Prevue is Oob-rendered, Downlink-fed"). Downlink feeds
+   library/bumper/prevue-strip content across the seam; Downlink hosts no
+   Prevue backend.
+
    Labber picks per-install default; may override per-channel (one
    channel's Prevue uses UAE, another uses Chromium). The per-channel
    choice lives in `oob-dac`'s lineup rows (not a new table; a
@@ -247,6 +252,17 @@ Forces:
   `backend::ffmpeg` come later but have reserved trait slots. The
   Podman image for Chromium is published alongside Oob release tags
   (same pin cadence as the firmware builder image, ADR-010 D2).
+- **ADR-004 §2 compliance for the bundled Chromium image
+  (Marshal-aligned, 2026-12-11).** The Chromium bundled Podman image is a
+  specific Prevue-backend component carve-out from ADR-004's
+  operator-sourced default. The image carries the full ADR-004 §2
+  release-engineering checklist: pinned digest (not a floating tag);
+  license text + upstream NOTICE captured in the deploy artifact
+  (`licenses/` or `third-party/`); pinned upstream source reference
+  (repository URL + exact build commit/digest) in the deploy
+  documentation; a written corresponding-source offer alongside the
+  image. The carve-out does not open ADR-004's general bundled-image
+  question; it is scoped to this backend only.
 - `crates/oob-theme/` is a new crate: theme-pack validator,
   generator templates, designer schema shared with Downlink.
 - Console gains the generator applet (overlay); Downlink Console
