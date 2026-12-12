@@ -1,7 +1,6 @@
 # ADR-004 — Dependency Licensing Tiers and External-Component Packaging
 
-- **Status:** Proposed — oob-architect, 2026-11-27 (for Marshal's
-  acceptance; ADRs are owner-accepted, AGENTS.md §14 step 10)
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-11-27
 - **Deciders:** Marshal (decision); oob-architect (author role)
 - **Addresses:** issue #83 (the registered "Oob open-source component
@@ -225,13 +224,12 @@ GPL-3.0-or-later, ISC, MIT, MPL-2.0, Unicode-3.0, Zlib`.
   The allow-list already bars third-party copyleft by omission of LGPL/
   GPL-2/AGPL. A later cargo-deny PR (oob-dev-core / ops) should **(a)**
   record the A/B/C → `deny.toml` mapping as a commented policy block, and
-  **(b)** optionally add a `[licenses.exceptions]`-style guard so that only
-  Oob's **own** crates may carry the GPL-3.0 licenses while any *external*
-  crate is held to permissive-only — closing the theoretical gap where a
-  third-party `GPL-3.0-or-later` crate would currently pass. Whether to add
-  that tightening is the open question in Consequences; the policy
-  (third-party = permissive only; own crates = GPL-3.0-only) is decided
-  here regardless.
+  **(b)** add the `[licenses.exceptions]`-style guard Marshal selected as
+  **Shape A** (dispositioned question 1 in Consequences, 2026-12-11):
+  `GPL-3.0-only` is admitted only for Oob workspace crates, third-party
+  crates must be permissive, and `GPL-3.0-or-later` stays in the plain
+  allow-list as that question records. The policy (third-party =
+  permissive only; own crates = GPL-3.0-only) is decided here.
 - **CI-check rule.** If that cargo-deny PR introduces a **new** CI check
   (e.g. a dedicated license-policy job distinct from the existing
   `cargo-deny`), it is added to the AGENTS.md §6 rule-6 required-checks
@@ -289,20 +287,24 @@ reproduction. Rejected.
 - Release engineering must maintain the license-text/NOTICE capture and the
   pinned-source references for each shipped/deployed external tool, and keep
   them current with each digest bump.
-- The optional cargo-deny tightening (own-crates-only GPL-3.0) needs design
-  so it does not break workspace-member resolution.
+- The selected Shape A cargo-deny tightening (own-crates-only
+  GPL-3.0-only) needs implementation that preserves workspace-member
+  resolution.
 
-**To revisit / open questions for Marshal (ADR acceptance is Marshal's):**
+**Dispositioned open questions (Marshal, 2026-12-11):**
 
-1. **cargo-deny tightening.** Keep today's allow-list (GPL-3.0 admitted for
-   any crate, third-party copyleft barred by omission), or add the
-   own-crates-only guard so external crates are held to permissive-only?
-   Recommended: add the guard in the follow-up PR; deciding here is
-   optional.
-2. **Optional bundled convenience image.** Does Marshal want an opt-in,
-   fully-compliant image that bundles Tier-B tools (with the written
-   corresponding-source offer attached), or stay with operator-sourced
-   installs only? Default stays operator-sourced.
+1. **cargo-deny tightening — Shape A selected.** Add a
+   `[licenses.exceptions]`-style guard in `deny.toml` admitting
+   `GPL-3.0-only` only for Oob workspace crates; third-party crates must be
+   permissive. `GPL-3.0-or-later` stays in the plain allow-list for any
+   crate (upward-compatible to GPL-3-compatible successors). oob-po shapes
+   the follow-up cargo-deny policy PR issue.
+2. **Optional bundled convenience image — stay operator-sourced.** Oob
+   continues to ship no bundled Tier-B convenience images by default. The §2
+   release-engineering gate for any future bundled artifact stays as
+   written. (Note: the Chromium-bundled-Podman image in ADR-013 ruling 20 is
+   a specific Prevue-backend component carve-out; see ADR-013's Chromium
+   compliance section.)
 
 (Oob's own outbound license is already settled in-tree — root `LICENSE`
 GPL-3.0 text + workspace `Cargo.toml` — so no license-text gap blocks the
@@ -310,13 +312,12 @@ GPL-3.0 text + workspace `Cargo.toml` — so no license-text gap blocks the
 
 ## Action Items
 
-1. [ ] Marshal: accept, amend, or reject this ADR (gates the cargo-deny
-   policy PR and the deploy-manifest license-capture work).
-2. [ ] oob-dev-core / ops: cargo-deny policy PR — the A/B/C → `deny.toml`
-   mapping as a commented policy block, confirm the allow-list matches the
-   Tier-A set plus Oob's GPL-3.0 family, and (open question 1) the optional
-   own-crates-only GPL-3.0 guard. Any new CI check joins the AGENTS.md §6
-   rule-6 required list in the same PR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
+2. [ ] oob-dev-core / ops: cargo-deny policy PR — record the A/B/C →
+   `deny.toml` mapping and implement Shape A from dispositioned question 1:
+   admit `GPL-3.0-only` only for Oob workspace crates while retaining the
+   stated `GPL-3.0-or-later` policy. Any new CI check joins AGENTS.md §6
+   rule 6's required list in the same PR.
 3. [ ] ops: for each shipped/deployed Tier-B tool, the deploy manifest
    captures license text + NOTICE and the pinned upstream source reference
    (URL + version/digest), per §2, when that tool is first wired in.

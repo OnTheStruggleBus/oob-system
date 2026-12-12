@@ -141,6 +141,30 @@ first Downlink stand-up will produce:
 These captures become the acceptance evidence for the three-transport
 consumer abstraction in `oob-guide`. No capture = not evidence (§2).
 
+## Theme-pack format (shared Oob↔Downlink contract)
+
+Per ADR-013 (accepted Marshal 2026-12-11), the theme-pack JSON manifest
+format is a shared contract across the Oob/Downlink seam: Oob consumes
+theme packs for OSD palette, Console shell, firmware prefs (ADR-010) and
+the Prevue renderer; Downlink consumes the same format for asset generation
+(Art Director applet). Both projects use the same validators, the same
+`pack_kind` discriminator (`scenario`, `theme`, `brand_skin`,
+`box_type_profile`, `message_template`), and the same import/export path
+(ADR-003 §4 community packs). Oob is the format's authoritative source;
+Downlink picks it up unchanged. The shared format is a file format, not a
+fifth seam wire: Downlink's station content still reaches Oob over the four
+flows above (ADR-006 D1, D7).
+
+The shared format must pin, in its versioned schema, the media-readiness
+fields station graphics need: dimensions, frame or still duration, pixel
+aspect, interlace/raster profile, alpha, audio if present, and stable
+asset identity and digest.
+
+No Downlink editor writes Oob's `firmware_prefs`, lineup, VCM, or plant
+state (ADR-006 D4). Downlink's Art Director designer exports a pack; an
+Oob-authorized import and validation path applies any Oob-owned fields
+(ADR-013 D8).
+
 ## What this note does not decide
 
 - The specific FTP file naming beyond "Tribune TMS-shaped" (fixed when

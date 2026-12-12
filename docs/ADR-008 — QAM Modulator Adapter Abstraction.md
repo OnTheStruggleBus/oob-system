@@ -1,7 +1,6 @@
 # ADR-008 — QAM Modulator Adapter Abstraction
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance)
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role);
   oob-dev-rf (consulted, per AGENTS.md §14 step 3 — PR review is oob-qa
@@ -201,7 +200,7 @@ plant. Keeping it first-class is part of the reproduction.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-architect: add the `modulator_backend_config` row kind to
    ADR-003's Layer-1 object list (addendum in this batch).
 3. [ ] oob-po: shape the `oob-mod` trait issue plus the

@@ -1,7 +1,6 @@
 # ADR-011 — Operator Layer (identity, scenarios, gameplay loops, operator wall, subscribers)
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance)
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role);
   oob-dev-console and oob-dev-core (consulted; AGENTS.md §14 step 3)
@@ -281,7 +280,7 @@ cleaner validator option.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-architect: ADR-003 addendum names the new Layer-1 rows
    (same batch).
 3. [ ] oob-po: shape the W10 issue series under the WIP cap: identity
