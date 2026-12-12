@@ -185,12 +185,11 @@ Forces:
    (Video Toaster / ToasterPaint / Deluxe Paint IV); the Amiga-era
    aesthetic is period-authentic fidelity, not stylistic affectation.
 
-5. **Proposed cross-repo roundtrip.** Oob generator output →
-   Downlink designer input → Oob-authorized import is a design target,
-   not a verified or adopted Downlink contract. Joint schema/version,
-   validator, and import/export rules must be agreed before claiming
-   that a generated pack can be edited and re-imported. Within Oob,
-   `metadata.version` carries the pack's declared version.
+5. **Roundtrip.** Generator output → designer input → shareable
+   pack. The theme-pack format is single-source; the authoring
+   surface does not matter. A pack produced by the generator may be
+   loaded in the designer, refined, and re-exported; the manifest's
+   `metadata.version` carries the history.
 
 6. **Prevue-channel renderer: pluggable backend.** Trait in
    `crates/oob-guide-prevue/` with four backends:
