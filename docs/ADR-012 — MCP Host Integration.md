@@ -1,7 +1,6 @@
 # ADR-012 — MCP Host Integration
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance)
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role);
   oob-dev-core (consulted; AGENTS.md §14 step 3)

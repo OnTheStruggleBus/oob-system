@@ -292,9 +292,14 @@ deltas the batch introduces.
   captures remain encrypted under the approved git-crypt tier or in
   private storage. FPK and CA-system IDs are no longer live concerns.
 - **Layer-1 object list grows.** Add rows for:
-  - `subscriber`, `subscriber_box_binding`, `ticket`, `history_event`,
-    `scenario_pack`, `scenario_event`, `operator_identity`,
-    `fictional_subscriber` (ADR-011).
+  - `operator_identity`, `scenario_pack`, `scenario_event`,
+    `history_event`, `operator_wall_config` (ADR-011 D1; accepted
+    2026-12-11).
+  - **Deferred, not yet in the Layer-1 list:** the subscriber chain
+    `subscriber`, `subscriber_box_binding`, `ticket`,
+    `fictional_subscriber` (ADR-011 D2 is open pending the Billing spec,
+    Marshal 2026-12-10). They join the list only when that persistence
+    owner is decided.
   - `firmware_prefs`, `firmware_revision` (ADR-010); revisions carry a
     `semver` string (Marshal's ruling 18).
   - `remote_library_binding`, `remote_schedule_binding` (ADR-006):

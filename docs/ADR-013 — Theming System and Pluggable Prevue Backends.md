@@ -1,7 +1,6 @@
 # ADR-013 — Theming System and Pluggable Prevue-channel Backends
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance)
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role);
   oob-dev-console (consulted; AGENTS.md §14 step 3)
@@ -17,6 +16,10 @@
   Downlink-fed; callsign slot empty-and-optional), ADR-010 (firmware
   theming compile-time baked), ADR-011 (scenario packs + theme packs
   siblings), ADR-012 (MCP asset-gen tools).
+- **Cross-repo limit:** The Downlink designer and roundtrip in the
+  owner direction are product targets. Their interface and timing
+  remain subject to Downlink PO/architect decisions and the proposed
+  seam extension; this Oob ADR accepts Oob's format and backends.
 - **Does not decide:** which specific FOSS PrevueGuide project the
   external backend connects to (research; oob-expert follow-up); the
   specific visual language of the three sample packs; the Amiga-era
@@ -110,8 +113,11 @@ Forces:
      - `backend_hints` — per-Prevue-backend overrides (CSS for
        Chromium, workbench-skin for UAE, filter-graph string for
        FFmpeg, connection shim for external).
-   - **Validate-by-construction** (same validators as the ADR-012 D5
-     path and the Console upload path).
+   - **Validate-by-construction** on Oob import and generation (same
+     validators as the ADR-012 D5 path and the Console upload path).
+     Downlink validator reuse and roundtrip are pending the joint
+     versioned-schema review in the seam note; this Oob decision does
+     not bind Downlink's internal asset model.
 
 2. **Sample packs shipped.** Three: *small-town* (friendly, late-90s
    palette), *regional* (corporate, slick), *upstart* (DIY, early-90s
@@ -153,10 +159,10 @@ Forces:
      generator (the manifest records which generator version produced
      each pack, so the designer can flag a mismatch cleanly).
 
-4. **Designer (phase 2, Downlink Art Director applet).**
+4. **Proposed designer (phase 2, Downlink-owned scope).**
 
-   - The phase-2 designer in Downlink's Art Director applet is
-     specified as a **DPaint-like chunky-palette bitmap editor**
+   - The candidate Downlink designer is a **DPaint-like chunky-palette
+     bitmap editor**
      targeting the Amiga-era aesthetic (decision 3's end-goal). It
      authors channel graphics, bumpers, and program-interruption
      screens; outputs land in the theme pack's `slides/` subdirectory
@@ -174,11 +180,13 @@ Forces:
    - Live preview: Prevue mock, OSD mock, boot-splash mock, Console
      shell mock; the designer honours the aesthetic constraints the
      pack's `slides/aesthetic.json` declares.
-   - Export produces the same theme-pack format as the generator.
-   - **Scope.** ADR-013 names the applet as the owning surface and
-     fixes its content-type list; implementation details live in the
-     Downlink repo (not created by this ADR; Marshal creates the
-     Downlink repo himself per ADR-006 Action 4).
+   - Proposed export targets the Oob theme-pack format; cross-repo
+     compatibility awaits the joint schema and import review.
+   - **Scope.** The content-type list is an Oob-side proposal for
+     Downlink PO and architect review. Downlink's existing role brief
+     mentions an Art Director journey, but its Console, applet name,
+     exact editor scope, and build timing require Downlink decisions.
+     No Downlink implementation follows from this Oob ADR.
 
    ---
 
@@ -186,11 +194,12 @@ Forces:
    (Video Toaster / ToasterPaint / Deluxe Paint IV); the Amiga-era
    aesthetic is period-authentic fidelity, not stylistic affectation.
 
-5. **Roundtrip.** Generator output → designer input → shareable
-   pack. The theme-pack format is single-source; the authoring
-   surface does not matter. A pack produced by the generator may be
-   loaded in the designer, refined, and re-exported; the manifest's
-   `metadata.version` carries the history.
+5. **Proposed cross-repo roundtrip.** Oob generator output →
+   Downlink designer input → Oob-authorized import is a design target,
+   not a verified or adopted Downlink contract. Joint schema/version,
+   validator, and import/export rules must be agreed before claiming
+   that a generated pack can be edited and re-imported. Within Oob,
+   `metadata.version` carries the pack's declared version.
 
 6. **Prevue-channel renderer: pluggable backend.** Trait in
    `crates/oob-guide-prevue/` with four backends:
@@ -211,6 +220,14 @@ Forces:
      labbers who want the Prevue strip without a heavy backend;
      renders listings in a plain filter graph.
 
+   **Placement.** All four Prevue backends (`external`, `chromium`,
+   `uae`, `ffmpeg`) run on the Oob side as the Prevue renderer per
+   ADR-006 D6 ("Prevue is Oob-rendered, Downlink-fed"). Downlink
+   supplies authoritative library and listings records through their
+   existing bindings; bumper and Prevue-strip asset delivery needs a
+   separately reviewed transport/binding before implementation.
+   Downlink hosts no Prevue backend.
+
    Labber picks per-install default; may override per-channel (one
    channel's Prevue uses UAE, another uses Chromium). The per-channel
    choice lives in `oob-dac`'s lineup rows (not a new table; a
@@ -228,10 +245,11 @@ Forces:
    pack's firmware-affecting fields (boot splash bitmap, OSD tones,
    operator-name string, help text, palette constraint, optional
    callsign-slot binding) are surfaced in the generator/designer as
-   the **firmware prefs projection** — editing them updates the
-   bound `firmware_prefs` row (ADR-010 D3); the labber then
-   regenerates the firmware revision explicitly. **No implicit
-   rebuild.**
+   the **firmware prefs projection**. Oob's own generator or
+   authorized import may update the bound `firmware_prefs` row
+   (ADR-010 D3); a Downlink designer only exports a candidate pack
+   and never writes Oob state directly. The labber then regenerates
+   the firmware revision explicitly. **No implicit rebuild.**
 
 9. **Community-pack sibling tag.** `theme.json`'s `metadata.pack_kind`
    is `"theme"`. Scenario packs use `"scenario"`. Brand-skin assets,
@@ -247,10 +265,21 @@ Forces:
   `backend::ffmpeg` come later but have reserved trait slots. The
   Podman image for Chromium is published alongside Oob release tags
   (same pin cadence as the firmware builder image, ADR-010 D2).
-- `crates/oob-theme/` is a new crate: theme-pack validator,
-  generator templates, designer schema shared with Downlink.
-- Console gains the generator applet (overlay); Downlink Console
-  gains the designer applet.
+- **ADR-004 §2 compliance for the bundled Chromium image
+  (Marshal-aligned, 2026-12-11).** The Chromium bundled Podman image is a
+  specific Prevue-backend component carve-out from ADR-004's
+  operator-sourced default. The image carries the full ADR-004 §2
+  release-engineering checklist: pinned digest (not a floating tag);
+  license text + upstream NOTICE captured in the deploy artifact
+  (`licenses/` or `third-party/`); pinned upstream source reference
+  (repository URL + exact build commit/digest) in the deploy
+  documentation; a written corresponding-source offer alongside the
+  image. The carve-out does not open ADR-004's general bundled-image
+  question; it is scoped to this backend only.
+- `crates/oob-theme/` is a new crate: Oob theme-pack validator and
+  generator templates. A shared designer schema awaits joint review.
+- Oob Console gains the generator overlay. A Downlink designer is a
+  later Downlink-owned proposal, not an implementation disposition.
 - Theme packs are a community-pack sibling format alongside scenario
   packs and brand-skin assets. ADR-003 community-pack machinery is
   reused.

@@ -141,6 +141,33 @@ first Downlink stand-up will produce:
 These captures become the acceptance evidence for the three-transport
 consumer abstraction in `oob-guide`. No capture = not evidence (§2).
 
+## Theme-pack interchange (proposed Oob↔Downlink extension)
+
+ADR-013 (accepted by Marshal on 2026-12-11) defines Oob's own `theme.json`
+manifest and `assets/` and `slides/` layout. Its proposed Downlink Art
+Director workflow does **not** make that Oob format a binding Downlink
+contract. Downlink's current accepted seam remains the four flows above;
+theme-pack import/export is a candidate extension requiring a joint,
+versioned schema review before either project claims cross-repo compatibility.
+
+The candidate common layer identifies the pack kind and schema version,
+metadata/provenance, named asset roles, and asset references. The joint
+review must pin media-readiness fields for station graphics (dimensions,
+frame or still duration, pixel aspect, interlace/raster profile, alpha,
+audio if present), stable asset identity and digest, validator behavior,
+and how an Oob-generated pack roundtrips through a Downlink editor. Oob
+firmware prefs, box OSD, Console-shell settings, and Prevue backend hints
+are Oob-specific optional sections, not Downlink station requirements.
+`pack_kind` values for scenario, brand-skin, box-type and message-template
+packs are Oob community-pack types; they are not all Downlink inputs.
+
+No Downlink editor writes Oob's `firmware_prefs`, lineup, VCM, or plant
+state. A proposed designer exports a pack; an Oob-authorized import and
+validation path applies any Oob-owned fields. The transport, atomic
+import/export sequence, pack versioning, and authorization policy need a
+separate cross-repo decision. This section creates no new wire verdict or
+Console implementation authorization.
+
 ## What this note does not decide
 
 - The specific FTP file naming beyond "Tribune TMS-shaped" (fixed when
