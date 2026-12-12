@@ -152,10 +152,10 @@ Forces:
      generator (the manifest records which generator version produced
      each pack, so the designer can flag a mismatch cleanly).
 
-4. **Proposed designer (phase 2, Downlink-owned scope).**
+4. **Designer (phase 2, Downlink Art Director applet).**
 
-   - The candidate Downlink designer is a **DPaint-like chunky-palette
-     bitmap editor**
+   - The phase-2 designer in Downlink's Art Director applet is
+     specified as a **DPaint-like chunky-palette bitmap editor**
      targeting the Amiga-era aesthetic (decision 3's end-goal). It
      authors channel graphics, bumpers, and program-interruption
      screens; outputs land in the theme pack's `slides/` subdirectory
@@ -173,13 +173,11 @@ Forces:
    - Live preview: Prevue mock, OSD mock, boot-splash mock, Console
      shell mock; the designer honours the aesthetic constraints the
      pack's `slides/aesthetic.json` declares.
-   - Proposed export targets the Oob theme-pack format; cross-repo
-     compatibility awaits the joint schema and import review.
-   - **Scope.** The content-type list is an Oob-side proposal for
-     Downlink PO and architect review. Downlink's existing role brief
-     mentions an Art Director journey, but its Console, applet name,
-     exact editor scope, and build timing require Downlink decisions.
-     No Downlink implementation follows from this Oob ADR.
+   - Export produces the same theme-pack format as the generator.
+   - **Scope.** ADR-013 names the applet as the owning surface and
+     fixes its content-type list; implementation details live in the
+     Downlink repo (not created by this ADR; Marshal creates the
+     Downlink repo himself per ADR-006 Action 4).
 
    ---
 
