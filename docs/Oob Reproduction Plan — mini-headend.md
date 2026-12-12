@@ -19,7 +19,7 @@ Formerly "rust-dac Reproduction Plan".*
 | Headend semantics (ops, lifecycle, download, encryption modes, provisioning) | **Known** | DAC-6000 + SEM V8 manuals (see Operations Reference) |
 | Box-side observable contract (error codes, state machine, diagnostics, download LEDs) | **Known** | DCT2000 Installation Manual (Dec 2001, 86 pp — **in hand** as `7370782.pdf`, archive.org item manualzilla-id-7370782) + DCT2500 install manual |
 | MPEG framing (PAT/PMT/CAT/NIT, PID concepts; CAT carries EMM PIDs) | **Known** | Standards + DAC manual §2 |
-| PHY (QPSK 1.024 Msym/s @ 75.25/72.75/104.2 MHz + 7 more hunt carriers documented in the DCT2000 manual d 02; 1.5 MHz BW, −10…+5 dBmV at box input; coding/framing details) | **Acquirable** | ANSI/SCTE 55-1 (2009) — O7; carrier table + levels already in hand from the DCT2000 manual |
+| PHY (QPSK 1.024 Msym/s @ 75.25/72.75/104.2 MHz + 7 more hunt carriers documented in the DCT2000 manual d 02; 1.5 MHz BW, −10…+5 dBmV at box input; coding/framing details) | **Documented (carrier table); coding/framing by discovery** | ANSI/SCTE 55-1 (2009) — O7, a non-gating cross-check acquired opportunistically (ADR-001 §4); carrier table + levels already in hand from the DCT2000 manual |
 | **GI OOB message wire formats** (connect, VCM, region, inband-processor, general, phone, EMM, download control) | **TO DISCOVER** | Box-as-oracle loop (§3) + SCTE 55-1 + patents (O10) |
 | DLS carousel segment framing | **TO DISCOVER** | Box-as-oracle + §12 object model |
 | FPK constant + scrambling flavor (DES vs CSA) | **Retired from committed scope** (ADR-007) | Optional research only; no FPK implementation, key extraction, or gate criterion is planned |
@@ -136,23 +136,25 @@ report exactly how far it got:
 
 Discovery tactics, in order of preference:
 
-1. **SCTE 55-1 spec (O7)** — it's the *transport* spec; may define FDC framing
-directly. **Timeboxed to 2 weeks (F3-1).** If it lapses, PHY discovery
-proceeds via the box-as-oracle loop one layer down: carrier set, symbol
-rate, and constellation are already documented (§3.1), so the unknowns are
-FEC, interleaving, and framing — a small, enumerable candidate space of
-period DCII-era coding schemes that the d 02 data-activity indicator
-oracles just as well as it oracles messages.
-2. **Structure-guided construction** — GI messages of this era are typically
+1. **Structure-guided construction (primary, ADR-001 §4, Marshal
+   2026-12-11)** — GI messages of this era are typically
 header (address/type/length) + body + checksum. The manual gives us the
 semantic fields per message (§2 table); the box's `PID 1 received` and
 data-activity indicators tell us when framing is right even before content
 is. Multicast-40/24/16 addressing hints at the address-field taxonomy.
-3. **Patent pass (O10)** — GI's own patents may document message layouts;
+2. **Patent pass (O10)** — GI's own patents may document message layouts;
    the Gemstar/StarSight pass targets **decompression tables** specifically
    (F4-3).
-4. **Firmware-assisted (DCT2500 serial console, bcm2-style dump)** — read the
+3. **Firmware-assisted (DCT2500 serial console, bcm2-style dump)** — read the
 receiver's parser if the above stall.
+4. **SCTE 55-1 spec (O7) — non-gating cross-check** — it's the *transport*
+   spec and may define FDC framing directly; acquired opportunistically, with no
+   timebox and no gate depending on it. Without it, PHY discovery proceeds via
+   the box-as-oracle loop one layer down: carrier set, symbol
+   rate, and constellation are already documented (§3.1), so the unknowns are
+   FEC, interleaving, and framing — a small, enumerable candidate space of
+   period DCII-era coding schemes that the d 02 data-activity indicator
+   oracles just as well as it oracles messages.
 5. **Community** — period captures, retro-cable forums; opportunistic.
 
 Risk control: the loop is safe by construction — malformed messages leave the
@@ -237,9 +239,9 @@ Marshal) converts several §1 unknowns into engineering inputs:
   Hamlin compatibility). Interesting period-authentic stretch, but out of
   the current digital-first scope.
 
-O7 is unchanged but better timeboxed (F3-1): the carrier/hunt/acquisition
-layer is now fully documented; SCTE 55-1 is needed only for coding + framing
-of the 1.024 Msym/s stream itself.
+O7 is non-gating (ADR-001 §4, Marshal 2026-12-11): the carrier/hunt/acquisition
+layer is now fully documented; SCTE 55-1 would only cross-check coding + framing
+of the 1.024 Msym/s stream itself, which structure-guided discovery targets first.
 
 ## 3.2 What the DAC manual pins down — enrollment, targeting, and the terminal database (in hand 2026-11-22)
 
@@ -1059,7 +1061,8 @@ grid within N minutes of connect, unassisted — N measured during W8.
 
 ## 7. First two weeks (suggested)
 
-1. O7: acquire SCTE 55-1; record PHY parameters into `docs/protocol/phy.md`.
+1. O7 (non-gating): record PHY parameters into `docs/protocol/phy.md` from the
+   manual and box evidence; cross-check against SCTE 55-1 if it is acquired.
 2. O2: box census (variants, OOB frequencies, firmware revs, cord dates,
    **NVRAM battery state (F4-4)**, Platform/Family/Model ID + d 10 module
    list per box (F4-5) — d-screen set per install manual Appendix B); pick
