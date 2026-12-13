@@ -55,6 +55,8 @@
   - [donor-image-facts](corpus/donor-image-facts.md)
   - [tvgos-feed](corpus/tvgos-feed.md)
   - [tvgos-ui-facts](corpus/tvgos-ui-facts.md)
+- [Research](research/README.md)
+  - [local-ad-insertion-period-authenticity](research/local-ad-insertion-period-authenticity.md)
 - [Runbook](runbook/README.md)
   - [2026-11-22-docs-build-scaffold](runbook/2026-11-22-docs-build-scaffold.md)
   - [2026-11-28-oob-tx-pull-source](runbook/2026-11-28-oob-tx-pull-source.md)
