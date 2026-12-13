@@ -292,3 +292,88 @@ cleaner validator option.
    VCM-update-failure, hunt-carrier-degradation injectors).
 5. [ ] oob-scrum: update the board README to name the W9/W10/W11/W-ops
    workstreams and the three WIP caps (ruling 7).
+
+## Amendment — 2026-12-12 (Marshal, orchestrator session 2026-12-12)
+
+This amendment closes the **D2 "Open — pending Billing spec"** state
+recorded 2026-12-10 and places the full billing/CRM entity set inside
+`oob-dac`, consistent with F6-5 ("the database is the installation";
+ADR-003 §2). The ADR-005 2026-12-12 addendum (same batch) promotes
+Customer Manager to a primary journey; this amendment names its
+entities, write paths and billing cycle.
+
+### D2 persistence owner — resolved
+
+- **Persistence owner:** `oob-dac` sqlite — the **same database file**
+  every other `oob-dac` table lives in (F6-5; ADR-003 §2). A sibling
+  crate is not chosen; a separate billing service is not chosen.
+  Customer Manager reads and writes through the `oob-dac` admin API.
+- **Durability class:** `critical` for every entity below (ADR-003 §2
+  durability classes).
+- **Journal:** every write is journalled per ADR-003 §2 (full
+  before/after + actor + timestamp); the journal is the audit trail.
+
+The reference sketch in D2 (`subscriber`, `subscriber_box_binding`,
+`ticket`, `fictional_subscriber`) is **retired as a non-binding
+reference** and replaced by the entity set below. The underlying needs
+D2 captured — temporal box ↔ subscriber mapping, F6-10 on reassign,
+scale past the box count — are preserved by the entity set and its
+sole-writer rules.
+
+### Entity set and sole writers (F6-4 table)
+
+| Entity | Sole writer | Notes |
+| --- | --- | --- |
+| `subscriber` | `oob-dac` | The entity ADR-011 D2 originally proposed; Marshal's prior subscriber-table shaping on issue #150 maps here directly. Carries a `simulated` boolean for the fictional-subscriber generator (below). |
+| `package` | `oob-dac` | Pricing + per-user channel breakdown (Customer Manager fold, ADR-005 2026-12-12 addendum). |
+| `subscription` | `oob-dac` | Temporal subscriber ↔ package binding. |
+| `invoice` | `oob-dac` | Monthly, printed-style artefact (see billing cycle below). |
+| `invoice_line` | `oob-dac` | Kinds: `service`, `ppv`, `adjustment`, `upstream-fee`. The `ppv` kind carries a Downlink PPV event ID via the ADR-005 D2 2026-12-12 embed; the `upstream-fee` kind feeds the ADR-006 fifth seam wire (same batch). |
+| `payment` | `oob-dac` | **Append-only.** Corrections are new `adjustment` `invoice_line` rows, never edits. |
+| `dispatch` | `oob-dac` | Trouble-ticket dispatch records (Fleet Operations fold, ADR-005 2026-12-12 addendum). |
+| `upstream-report` | `oob-dac` | Monthly rollup; written **outbound-only** through the ADR-006 fifth seam wire (see the ADR-006 2026-12-12 amendment). Receipt metadata from Downlink is append-only; there is no write-back path. |
+
+`oob-dac` is the **sole writer** for every entity above. Every Console
+edit routes through the F6-10 policy layer (issue #23): owner role,
+short-lived confirmation token for destructive operations, dry-run
+default, audit log. Direct writes from any other crate or process are
+a drift finding.
+
+### Billing cycle
+
+- **Monthly**, period-authentic. Invoices render one per account per
+  cycle.
+- **Invoice artefact:** rendered **printed-style** for viewing. The
+  template honours the brand-skin slot (ADR-003) and the
+  fictitious-statement labelling rule from the Billing specification
+  §3.5 (the visible "FICTITIOUS STATEMENT" band is default-on and can
+  be styled but not silently removed).
+
+### Fictional-subscriber generator (issue #151)
+
+- Writes **directly to `subscriber`**, tagged `simulated = true`
+  (new boolean column on `subscriber`).
+- **Cannot overwrite a real subscriber row.** `oob-dac` refuses an
+  `UPDATE` that would flip a `simulated = false` row to `true` or that
+  would target a `simulated = false` row through the generator's write
+  path. Enforcement is server-side, consistent with ADR-003's
+  server-side guardrail rule.
+
+### Workstream
+
+- **Workstream:** C0 (Marshal's 2026-12-12 ruling, "Workstream C0,
+  no W-billing"). The `W-billing` entry in `docs/facts.yaml`
+  (`workstreams_new`) is retired in the same commit.
+
+### Status of the Billing specification
+
+The existing `docs/Billing & Subscriber Management Specification`
+remains the reference design for API shape and ledger semantics
+(§3–§5 of that document). This amendment **accepts its persistence
+placement in `oob-dac`** and names the entity set and sole writers
+for F6-4 compliance. Where that specification uses the superseded
+"ArchaiTel" or "Oob Console's business-system role" wording, prose
+alignment follows the superseded-brand rule and the ADR-005
+2026-12-12 addendum (Customer Manager primary applet) — a follow-up
+sweep lands with the first `oob-dac` entity-skeleton PR under W10, not
+in this ADR.

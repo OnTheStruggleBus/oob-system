@@ -280,3 +280,66 @@ API, collapses the Console journey budget.
    signaling and in-band program QAM (F-DES-11, Oob r1); Downlink's
    design redoes it against a valid in-band J.83 Annex B channel
    (Marshal, 2026-12-10, PR #168 design-conflict walk-through).
+
+## Amendment — 2026-12-12 (Marshal, orchestrator session 2026-12-12)
+
+This amendment extends Decision 1 by adding a **fifth seam wire** —
+the only extension this batch makes to ADR-006. The seam is now at
+the modulator adapter with three sideband wires (library/metadata,
+listings-feed, lineup/VCM mirror), a fixed program-feed wire, **and**
+one outbound-only monthly report wire from Oob to Downlink. F6-4
+holds: `upstream-report` is the only Oob → Downlink *write*
+direction in the seam; it carries no operational state, and Downlink
+cannot mutate Oob state through it.
+
+### Fifth seam wire: `upstream-report`
+
+- **Name:** `upstream-report`.
+- **Direction:** Oob → Downlink, **outbound-only**.
+- **Shape:** one-way **monthly rollup** delivered as a **file drop**
+  with two companion artefacts — **CSV** (one row per report line,
+  for spreadsheet handling) and **XML** (NCTA-style per-event detail
+  attachment). Exact field set lands with the first capture under
+  `lab/captures/downlink-upstream-report/` on the first Downlink
+  stand-up (same oracle rule the other four wires follow per
+  AGENTS.md §2).
+- **Cadence:** **monthly rollup default**. Out-of-cycle emission
+  requires **owner-role + a short-lived confirmation token** (F6-10)
+  — a destructive-class operation because it names the plant's rate
+  and churn posture outward.
+- **Coverage:** PPV license fees, per-package carriage counts,
+  subscriber churn totals (all computed off the ADR-011 2026-12-12
+  amendment's entity set — `invoice_line kind=ppv`, `subscription`,
+  `subscriber` churn transitions).
+- **F6-4 (one write path per repo).** Oob writes outbound; Downlink
+  stores **receipt metadata append-only**. There is **no write-back
+  path from Downlink**: Downlink cannot update, reject or acknowledge
+  an Oob-written report in a way that mutates Oob state. This is the
+  **only** Oob → Downlink *write* direction in the seam, and it
+  carries **no operational state** — lineup, library, listings,
+  theme-pack editorial and station authority remain
+  Downlink → Oob read-only or Downlink-internal. One-way carriage
+  counts out to Downlink are a reporting artefact, not a shared
+  schedule.
+- **Transport.** **File drop or rsync** baseline, mirroring the
+  default/offline-friendly transport ADR-006 D1.2 and D1.3 use for
+  the library/metadata and listings-feed wires. JSON/HTTPS is not
+  required for this wire; adding another transport later is a
+  separate ADR.
+
+The seam contract in
+[`docs/architecture/downlink-seam.md`](architecture/downlink-seam.md)
+is extended in the same commit with a new section documenting this
+wire's on-the-wire shape. `docs/facts.yaml`'s `sister_project.seam_wires`
+list grows one entry (`upstream_report_outbound`) in the same commit.
+
+### Table update (Decision 2, "Clean split with the interactive-guide
+carve-out")
+
+A new row is read into Decision 2's owner table by this amendment
+(the table itself is not rewritten here; the fifth wire's owners are
+listed below for traceability):
+
+| Concern | Owner |
+| --- | --- |
+| Upstream-report monthly rollup (PPV fees, carriage counts, churn) | Oob (`oob-dac` writes outbound; Downlink receives append-only) |
