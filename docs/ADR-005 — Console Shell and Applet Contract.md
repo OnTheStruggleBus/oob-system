@@ -397,3 +397,60 @@ Console-applet-directory deltas that the batch introduced.
   implementation timing remain Downlink decisions. Oob's narrow
   lineup/VCM and code-download journeys use the accepted Oob applet
   names above; identical words do not transfer station authority.
+
+## Addendum — 2026-12-12 (Marshal, orchestrator session 2026-12-12)
+
+The 5 + 3 + 1 Console budget from the 2026-12-09 addendum is unchanged.
+This addendum reshapes the **primary** set to Oob's cable-operator MVP
+scope (Marshal's orchestrator-session directive, 2026-12-12: "Oob
+Console houses cable-headend / cable-operator concerns only"). Station
+programming leaves the Oob primary set (ADR-006). The names recorded
+here supersede the 2026-12-09 addendum's primary names. The overlays
+and poppable wall are unchanged.
+
+### MVP applet-budget reshape
+
+- **Primary (5), new set.** Fleet Operations, VueGuide+ Studio, Master
+  Control, **Customer Manager (backoffice)**, Firmware Prefs.
+  **Programming Director is dropped from the primary set**: station
+  programming is Downlink-owned per ADR-006, so a dedicated primary
+  journey slot for it on the Oob side no longer earns its keep. Its
+  surfaces fold into VueGuide+ Studio (guide mapping) and Master
+  Control (QAM/SEM management); see the fold assignments below.
+- **Fold assignments.** Each primary absorbs the related MVP surfaces
+  Marshal listed in the 2026-12-12 directive:
+  - **Fleet Operations** — box inspector, enrollment, trouble-ticket
+    queue, trouble-call schedule, box transfer.
+  - **VueGuide+ Studio** — guide authoring, listings, guide mapping,
+    fed-in-stations manager, station-graphics apply.
+  - **Master Control** — QAM/SEM management, code-download campaigns,
+    local-ad scheduling, plant health.
+  - **Customer Manager** — subscribers, packages/pricing/channel
+    breakdown, PPV purchase-on-behalf, invoices, upstream-report queue,
+    viewer stats.
+  - **Firmware Prefs** — unchanged (ADR-010 projection; the
+    VueGuide+ → `firmware_prefs` hand-off lands as an ADR-010
+    addendum in this same batch).
+- **Overlays (3), unchanged.** Trafficking (C6, ADR-006), Art Director
+  (ADR-013), Emulator (ADR-009 D5).
+- **Poppable wall (1), unchanged.** Operator Wall at `/wall`
+  (ADR-011).
+
+The 2026-12-11 disposition 2 ("applet and component naming") recorded
+Programming Director as primary journey 2 and Fleet as primary
+journey 1; those names are retained for history but superseded by the
+set above. Stable applet IDs (ADR-005 D4's typed manifest, IDS §5) do
+not change for the surviving primaries — `fleet`, `master-control`,
+`vueguide-studio`, `firmware-prefs`. **`customer`** moves from
+future-state S5 to a primary-journey host. The `programming-director`
+ID is retired from the primary set; its concerns now live under
+`master-control` (QAM/SEM management, VCM) and `vueguide-studio`
+(guide mapping, fed-in stations). A future surface named "Programming
+Director" is not reinstated by this addendum.
+
+Customer Manager's promotion from future-state (ADR-011 D2 was reopened
+2026-12-10 over the persistence-owner question) is unblocked by the
+ADR-011 amendment landing in this same batch: `oob-dac` sqlite,
+same file, durability `critical`. That amendment names the Customer
+Manager entity set and sole writers; this ADR records only the
+applet-directory seat.

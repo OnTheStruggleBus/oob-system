@@ -113,9 +113,9 @@ workstreams_new:                   # Marshal ruling 1, 2026-12-09
     W10: 1
     W11: 1
 
-console_slots:                     # ADR-005 addendum; Marshal ruling 3
+console_slots:                     # ADR-005 addendum; Marshal ruling 3; MVP reshape 2026-12-12
   budget: 5 primary + 3 overlays + 1 poppable wall
-  primary: [fleet, programming-director, vueguide-studio, master-control, firmware-prefs]
+  primary: [fleet, vueguide-studio, master-control, customer, firmware-prefs]   # 2026-12-12 reshape: programming-director dropped, customer promoted
   overlays: [trafficking, art-director, emulator] # emulator per Marshal, 2026-12-09
   poppable_wall:
     name: operator-wall
@@ -191,11 +191,12 @@ review_dispositions:               # all by Marshal
 
 subscriber_persistence_owner: open_pending_billing_spec   # ADR-011 D2 reopened by Marshal, 2026-12-10, PR #168
 
-console_apps:                      # IDS §5 after ADR-006; this is the Oob-side only
-  primary: [fleet, programming-director, vueguide-studio, master-control, firmware-prefs]   # ADR-005 names, accepted 2026-12-11
+console_apps:                      # IDS §5 after ADR-006; this is the Oob-side only; MVP reshape 2026-12-12
+  primary: [fleet, vueguide-studio, master-control, customer, firmware-prefs]   # ADR-005 2026-12-12 addendum: programming-director dropped from primary; customer promoted (persistence resolved via ADR-011 2026-12-12 amendment)
   overlays: [trafficking, art-director, emulator]
   poppable_wall: wall
   shell_utilities: [dashboard, discovery, protocol, encryption, phy, return-path, interconnect, ops, terminal, settings]
-  future_state_s5: [customer]      # persistence owner unresolved (ADR-011 D2)
+  future_state_s5: []              # customer promoted to primary per 2026-12-12 reshape
+  retired_primary: [programming-director]   # ADR-005 2026-12-12 addendum; folded into master-control (QAM/SEM, VCM) and vueguide-studio (guide mapping, fed-in stations)
   downlink_side_not_oob: [station-programming, station-master-control, graphics-authoring]   # per ADR-006; Downlink Console names remain its own decision
 
