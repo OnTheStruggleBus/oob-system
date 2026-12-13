@@ -36,3 +36,6 @@ sub-chapter automatically.
   lineup/VCM/brand-skin read-only mirror, and the R12 local-file
   snapshot cache that keeps VueGuide+ and the Prevue renderer running
   when the feeds are unreachable.
+- `console-communication-needs.md`: proposed information, credential,
+  freshness and failure-state needs for Oob Console and Downlink Console
+  across the accepted seam; field-level wire reconciliation remains open.
