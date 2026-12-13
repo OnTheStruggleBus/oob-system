@@ -454,3 +454,57 @@ ADR-011 amendment landing in this same batch: `oob-dac` sqlite,
 same file, durability `critical`. That amendment names the Customer
 Manager entity set and sole writers; this ADR records only the
 applet-directory seat.
+
+### Downlink read-only embed (in-context widget)
+
+Marshal's 2026-12-12 directive allows a **read-only Downlink Console
+view** inside Oob (orchestrator-session answer 7, 2026-12-12). This
+addendum places that view as an **in-context widget inside Customer
+Manager and VueGuide+ Studio** — **not** a top-level applet, overlay
+or poppable wall. The 5 + 3 + 1 budget is unchanged (the widget
+consumes no slot). The widget surfaces Downlink's existing read-only
+seam surfaces inside the hosting applet's chrome.
+
+**Credentials (per-binding).** Each Downlink binding in `oob-dac`
+carries a **read-only Downlink API token** stored in configuration
+under the secrets tier (ADR-003 §5). The operator enters the token
+**once in Settings per binding**. Its scope is read-only on the
+Downlink side; it never carries merge or admin rights, and it is
+never surfaced in a Console export (ADR-003 §4 export redaction).
+
+**Read-only surfaces (what the embed shows).** Station list, library
+records, schedule, graphics packages, Prevue assets.
+
+**What the embed cannot trigger.** Station add/remove/edit, schedule
+edits, library mutations, theme edits. Those are Downlink-side only,
+consistent with ADR-006 D4 (one write path per repo).
+
+**Write affordances (land in `oob-dac` only, F6-4 preserved).**
+
+1. **PPV purchase-on-behalf.** Operator picks a PPV event in the
+   Downlink embed **and** a subscriber in Customer Manager. Oob writes
+   an `invoice_line` row with `kind=ppv` and the Downlink PPV event ID
+   as its reference (the entity lives in `oob-dac` per the ADR-011
+   2026-12-12 amendment; Marshal's `invoice_line` kind set is
+   `service`, `ppv`, `adjustment`, `upstream-fee`). **Nothing writes
+   back to Downlink.** The Downlink event ID is a foreign reference,
+   not a write-back channel.
+2. **Graphics-package grab.** Operator picks a graphics package in the
+   embed. Oob pulls the package over the ADR-006 D1/D2/D7 wires
+   (library/metadata and listings-feed transports, plus the Prevue
+   data flow) into Oob's **theme-pack store** (ADR-013 `theme.json`
+   format). **No upload back to Downlink.**
+
+**Failure modes.** When Downlink is unreachable, the widget shows a
+**"Downlink unreachable"** banner with a **retry** control, and falls
+back to the **last-known station list cached for read-only display**
+(mirroring the R12 local-file cache pattern from ADR-006 D3 and
+`docs/architecture/downlink-seam.md` §2 TTL rule).
+
+**Placement, not a slot (recorded per D1).** Per the D1 reshape above,
+the widget is a feature of **Customer Manager** (PPV purchase-on-behalf,
+upstream references) and **VueGuide+ Studio** (graphics-package grab,
+read-only station alignment for guide mapping). It is not a separate
+applet, overlay or poppable wall — the 5 + 3 + 1 budget is not touched,
+and the ADR-005 D4 typed-manifest contract does not grow a new
+`downlink-view` applet ID.
