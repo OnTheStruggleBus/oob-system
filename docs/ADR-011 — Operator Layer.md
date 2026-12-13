@@ -325,8 +325,10 @@ sole-writer rules.
 | Entity | Sole writer | Notes |
 | --- | --- | --- |
 | `subscriber` | `oob-dac` | The entity ADR-011 D2 originally proposed; Marshal's prior subscriber-table shaping on issue #150 maps here directly. Carries a `simulated` boolean for the fictional-subscriber generator (below). |
+| `subscriber_box_binding` | `oob-dac` | Temporal subscriber ↔ box assignment, retaining start/end history across reassignments. Reassignment follows F6-10. |
 | `package` | `oob-dac` | Pricing + per-user channel breakdown (Customer Manager fold, ADR-005 2026-12-12 addendum). |
 | `subscription` | `oob-dac` | Temporal subscriber ↔ package binding. |
+| `ticket` | `oob-dac` | Trouble-ticket queue, including fictional-subscriber tickets from scenario packs; `dispatch` records the associated field work. |
 | `invoice` | `oob-dac` | Monthly, printed-style artefact (see billing cycle below). |
 | `invoice_line` | `oob-dac` | Kinds: `service`, `ppv`, `adjustment`, `upstream-fee`. The `ppv` kind carries a Downlink PPV event ID via the ADR-005 D2 2026-12-12 embed; the `upstream-fee` kind feeds the ADR-006 fifth seam wire (same batch). |
 | `payment` | `oob-dac` | **Append-only.** Corrections are new `adjustment` `invoice_line` rows, never edits. |

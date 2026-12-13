@@ -90,7 +90,9 @@ Forces at play:
 
 1. **The seam is at the modulator adapter, with three sideband wires and
    a fixed program-feed wire.** Downlink delivers content to Oob through
-   exactly these four contracts and nothing else:
+   exactly these four inbound contracts and nothing else. The
+   2026-12-12 amendment adds one outbound-only Oob → Downlink report
+   wire; it does not add a fifth Downlink → Oob content contract:
 
    1. **Program-feed wire (primary).** Downlink emits a **MPEG-2
       Transport Stream (188-byte TS packets)** carrying **PAT and the
