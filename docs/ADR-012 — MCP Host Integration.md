@@ -217,7 +217,7 @@ client vendor.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-po: draft the shared MCP manifest schema on the Oob side
    (ruling 15); Downlink picks it up when it stands up.
 3. [ ] oob-architect: ADR-005 addendum names the MCP/applet shared-

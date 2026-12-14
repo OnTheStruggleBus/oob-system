@@ -379,8 +379,22 @@ Console-applet-directory deltas that the batch introduced.
   programming, Master Control, graphics authoring and brand-asset
   supply remain Downlink-owned. Downlink's current role briefs use
   Art Director, Programming Director and Master Control as provisional
-  journey names. This Oob ADR does not rename or authorize a Downlink
-  Console. **VueGuide+ Studio remains Oob-owned** per ADR-006 D2.
+  journey names. A Downlink Console exists (ADR-006 D2 places the Art
+  Director, Programming Director and Master Control applets there;
+  ADR-013 D4 specifies the Art Director designer). **This Oob ADR does
+  not itself create or rename the Downlink Console.** Marshal's
+  2026-12-12 answer, verbatim: *"Allow a downlink console but make it
+  read only, still need to go to donwlink to do most things. Users
+  should be able to view and 'purchase' ppv for their customers etc as
+  well as grab the graphics packages for guide graphics like station
+  logo."* Oob accordingly embeds a **read-only** view of the Downlink
+  Console that surfaces, at minimum, PPV purchase-on-behalf (a
+  customer-support affordance that writes the Oob-side purchase; Oob
+  does not write Downlink state, F6-4 / ADR-006 D4) and a
+  graphics-package grab for guide graphics (station logos, Prevue
+  assets flowing through the ADR-006 D1/D2/D7 library and listings
+  wires and the ADR-013 theme-pack format). Full Downlink work stays
+  in Downlink. **VueGuide+ Studio remains Oob-owned** per ADR-006 D2.
 - **Pop-out pattern.** ADR-005's applet shell supports a pop-out
   framing (one UI code path, two framings) for the Operator Wall and
   the Emulator applet. Not a separate implementation.
