@@ -280,7 +280,7 @@ cleaner validator option.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-architect: ADR-003 addendum names the new Layer-1 rows
    (same batch).
 3. [ ] oob-po: shape the W10 issue series under the WIP cap: identity
