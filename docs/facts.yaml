@@ -84,12 +84,19 @@ sister_project:
     - library_metadata             # Downlink -> Oob, three transports
     - listings_feed                # Downlink -> Oob, three transports
     - lineup_vcm_mirror            # Oob -> Downlink, read-only
+    - upstream_report_outbound     # Oob -> Downlink, outbound-only monthly rollup (CSV + XML NCTA-style); ADR-006 2026-12-12 amendment. The only Oob->Downlink write direction; carries no operational state; Downlink receipt metadata append-only (F6-4).
   transports: [json_https_pull, file_drop_rsync, ftp]   # Marshal rulings 16, 17
   ftp:
     mode_default: passive          # active opt-in per binding
     anonymous: allowed per binding
   r12_cache: local_file_snapshot_with_ttl                # Marshal ruling 16
-  one_write_path_per_repo: F6-4 reaffirmed               # ADR-006 D4
+  one_write_path_per_repo: F6-4 reaffirmed               # ADR-006 D4; upstream_report_outbound preserves it (outbound-only, no write-back)
+  upstream_report:
+    cadence: monthly_rollup_default
+    off_cycle: F6-10               # owner-role + confirmation token
+    transport: [file_drop, rsync]
+    artefacts: [csv, xml_ncta_style]
+    coverage: [ppv_license_fees, per_package_carriage_counts, subscriber_churn]
 
 scope_correction:                  # ADR-007
   dcii_crypto: removed from committed scope
@@ -106,16 +113,18 @@ workstreams_new:                   # Marshal ruling 1, 2026-12-09
   W11: firmware-subtree
   W-mcp: mcp-host-integration      # ADR-012
   W-theme: theming-and-prevue-backends   # ADR-013
-  W-billing: billing-architecture-spec   # ADR-011 D2 persistence owner
+  # W-billing retired 2026-12-12: Marshal's orchestrator-session ruling
+  # on D3 resolved ADR-011 D2's persistence owner to oob-dac sqlite
+  # (same file, durability critical), workstream C0, no W-billing.
   W-ops: operations/scenario
   wip_caps:                        # Marshal ruling 7
     W9: 1
     W10: 1
     W11: 1
 
-console_slots:                     # ADR-005 addendum; Marshal ruling 3
+console_slots:                     # ADR-005 addendum; Marshal ruling 3; MVP reshape 2026-12-12
   budget: 5 primary + 3 overlays + 1 poppable wall
-  primary: [fleet, programming-director, vueguide-studio, master-control, firmware-prefs]
+  primary: [fleet, vueguide-studio, master-control, customer, firmware-prefs]   # 2026-12-12 reshape: programming-director dropped, customer promoted
   overlays: [trafficking, art-director, emulator] # emulator per Marshal, 2026-12-09
   poppable_wall:
     name: operator-wall
@@ -189,13 +198,14 @@ review_dispositions:               # all by Marshal
     state: dispositioned
     date: 2026-12-10
 
-subscriber_persistence_owner: open_pending_billing_spec   # ADR-011 D2 reopened by Marshal, 2026-12-10, PR #168
+subscriber_persistence_owner: oob_dac_sqlite_same_file    # ADR-011 2026-12-12 amendment (Marshal, orchestrator session 2026-12-12): same database file, durability critical, full journal; sole writer oob-dac; workstream C0, no W-billing
 
-console_apps:                      # IDS §5 after ADR-006; this is the Oob-side only
-  primary: [fleet, programming-director, vueguide-studio, master-control, firmware-prefs]   # ADR-005 names, accepted 2026-12-11
+console_apps:                      # IDS §5 after ADR-006; this is the Oob-side only; MVP reshape 2026-12-12
+  primary: [fleet, vueguide-studio, master-control, customer, firmware-prefs]   # ADR-005 2026-12-12 addendum: programming-director dropped from primary; customer promoted (persistence resolved via ADR-011 2026-12-12 amendment)
   overlays: [trafficking, art-director, emulator]
   poppable_wall: wall
   shell_utilities: [dashboard, discovery, protocol, encryption, phy, return-path, interconnect, ops, terminal, settings]
-  future_state_s5: [customer]      # persistence owner unresolved (ADR-011 D2)
+  future_state_s5: []              # customer promoted to primary per 2026-12-12 reshape
+  retired_primary: [programming-director]   # ADR-005 2026-12-12 addendum; folded into master-control (QAM/SEM, VCM) and vueguide-studio (guide mapping, fed-in stations)
   downlink_side_not_oob: [station-programming, station-master-control, graphics-authoring]   # per ADR-006; Downlink Console names remain its own decision
 

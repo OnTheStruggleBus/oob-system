@@ -224,13 +224,14 @@ GPL-3.0-or-later, ISC, MIT, MPL-2.0, Unicode-3.0, Zlib`.
   The allow-list already bars third-party copyleft by omission of LGPL/
   GPL-2/AGPL. A later cargo-deny PR (oob-dev-core / ops) should **(a)**
   record the A/B/C → `deny.toml` mapping as a commented policy block, and
-  **(b)** optionally add a `[licenses.exceptions]`-style guard so that only
-  Oob's **own** crates may carry the GPL-3.0 licenses while any *external*
-  crate is held to permissive-only — closing the theoretical gap where a
-  third-party `GPL-3.0-or-later` crate would currently pass. Whether to add
-  that tightening is the open question in Consequences; the policy
-  (third-party = permissive only; own crates = GPL-3.0-only) is decided
-  here regardless.
+  **(b)** may optionally add a `[licenses.exceptions]`-style guard so that
+  only Oob's **own** crates may carry the GPL-3.0 licenses while any
+  *external* crate is held to permissive-only — closing the theoretical gap
+  where a third-party `GPL-3.0-or-later` crate would currently pass. The
+  option is retained for a future decision; Marshal dispositioned
+  question 1 on 2026-12-12 as **no additional tightening past the A/B/C
+  tiers** ("No strict licensing but follow the rules"), so the clause is
+  not elected today.
 - **CI-check rule.** If that cargo-deny PR introduces a **new** CI check
   (e.g. a dedicated license-policy job distinct from the existing
   `cargo-deny`), it is added to the AGENTS.md §6 rule-6 required-checks
@@ -288,18 +289,20 @@ reproduction. Rejected.
 - Release engineering must maintain the license-text/NOTICE capture and the
   pinned-source references for each shipped/deployed external tool, and keep
   them current with each digest bump.
-- The selected Shape A cargo-deny tightening (own-crates-only
-  GPL-3.0-only) needs implementation that preserves workspace-member
-  resolution.
 
-**Dispositioned open questions (Marshal, 2026-12-11):**
+**Dispositioned open questions (Marshal, 2026-12-11; question 1 amended 2026-12-12):**
 
-1. **cargo-deny tightening — Shape A selected.** Add a
-   `[licenses.exceptions]`-style guard in `deny.toml` admitting
-   `GPL-3.0-only` only for Oob workspace crates; third-party crates must be
-   permissive. `GPL-3.0-or-later` stays in the plain allow-list for any
-   crate (upward-compatible to GPL-3-compatible successors). oob-po shapes
-   the follow-up cargo-deny policy PR issue.
+1. **cargo-deny tightening — no additional tightening past the A/B/C
+   tiers (Marshal, 2026-12-12).** Marshal's answer, verbatim: "No strict
+   licensing but follow the rules." The A/B/C tiers made normative in §1
+   and the existing `deny.toml` allow-list stand. No own-crates-only
+   `GPL-3.0-only` guard is elected; no third-party permissive-only
+   restriction past the allow-list is added. `GPL-3.0-or-later` stays in
+   the plain allow-list for any crate, as the ADR text already records.
+   The optional `[licenses.exceptions]`-style guard remains available for
+   a future decision (see the decision bullet in §1), but is not part of
+   the follow-up cargo-deny policy PR. oob-po shapes that PR's issue as
+   the A/B/C mapping block only.
 2. **Optional bundled convenience image — stay operator-sourced.** Oob
    continues to ship no bundled Tier-B convenience images by default. The §2
    release-engineering gate for any future bundled artifact stays as
@@ -315,10 +318,11 @@ GPL-3.0 text + workspace `Cargo.toml` — so no license-text gap blocks the
 
 1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-dev-core / ops: cargo-deny policy PR — record the A/B/C →
-   `deny.toml` mapping and implement Shape A from dispositioned question 1:
-   admit `GPL-3.0-only` only for Oob workspace crates while retaining the
-   stated `GPL-3.0-or-later` policy. Any new CI check joins AGENTS.md §6
-   rule 6's required list in the same PR.
+   `deny.toml` mapping as a commented policy block (per dispositioned
+   question 1 as amended 2026-12-12: no additional own-crates-only or
+   third-party-permissive-only tightening). The stated `GPL-3.0-or-later`
+   policy is retained. Any new CI check joins AGENTS.md §6 rule 6's
+   required list in the same PR.
 3. [ ] ops: for each shipped/deployed Tier-B tool, the deploy manifest
    captures license text + NOTICE and the pinned upstream source reference
    (URL + version/digest), per §2, when that tool is first wired in.

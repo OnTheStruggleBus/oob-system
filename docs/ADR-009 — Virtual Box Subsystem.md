@@ -233,7 +233,7 @@ guarantee; harder to attach USB peripherals cleanly.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-po: shape the W9 issue series under the WIP cap (ruling 7):
    `oob-emu` crate skeleton → `oob-emu-proto` → MPEG-2 decoder →
    on-screen remote applet → USB subsystem → HDHomeRun → m68k harness.
