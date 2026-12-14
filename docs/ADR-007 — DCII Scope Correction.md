@@ -200,7 +200,7 @@ would obscure. Rejected.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR. The Milestones, Reproduction Plan,
+1. [x] Marshal accepted this ADR on 2026-12-11. The Milestones, Reproduction Plan,
    Console spec, and ADR-001 scope-correction edits are included in this
    PR; the AGENTS.md mirror pass is held for its separately directed PR.
 2. [x] oob-architect: update the Milestones, Reproduction Plan, Console

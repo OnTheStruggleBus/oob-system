@@ -20,6 +20,32 @@ clear and encrypted tiers, firmware/application download, and the resident
 interactive program guide, all behaving the way they did when these systems
 were in service.
 
+**MVP Console scope — Marshal, 2026-12-12.** Scope reference, not a
+decision update: this restates the operator-facing MVP Marshal named in
+the 2026-12-12 orchestrator session.
+
+- QAM stream distribution; SEM management (not the streams fed to it —
+  those come from Downlink).
+- Local ad injection; PPV purchasing (streams from Downlink;
+  purchasing/CRM on Oob).
+- Billing; CRM / backoffice.
+- Technical work: box issues, repair tickets, trouble calls.
+- Station management: adding/removing fed-in stations (Downlink IP
+  feeds, "pretend sat receivers"); viewer stats; applying station
+  graphics; package management (pricing, per-user channel breakdown).
+- Guide mapping. Guide **data** and feed come from Downlink; guide
+  **graphics** are Oob-owned **except Prevue**, where station logos and
+  package graphics flow through.
+- Cable box interfaces and firmware with emulation and testing
+  (ADR-009 / ADR-010); VueGuide+ output can feed firmware customization
+  via `firmware_prefs`.
+- A game-like frame: manage a fictitious cable company on real
+  hardware.
+
+This MVP statement is a scope reference and does not change any accepted
+ADR. Anything it implies that is not already in an ADR gets shaped as an
+upstream issue by oob-po.
+
 The boxes this project serves are real, unmodified consumer hardware —
 e-waste feedstock to the rest of the world, historically significant
 artifacts here. They were designed to be helpless without a headend: no
@@ -342,7 +368,7 @@ decides which governs.
 | `ADR-010 — DCT2000 Reference Firmware and Build Pipeline.md` | Ship a homebrew cleanroom DCT2000 reference firmware under GPL-2.0-only (deliberate split from Oob main's GPL-3.0-only to match the kernel/m68k embedded era; separate artefact, no linking); in-tree at `firmware/dct2000/`; `oob-fwbuild` orchestrator with `firmware_prefs` and `firmware_revision` tables in `oob-dac`; CDL as primary delivery and TL866/BDM as bootstrap/recovery; semver versioning; D0/F3-3 tightening with the `sacrificial-unit-verified` label at G4; same binary runs on real DCT2000 and `oob-emu-m68k` — **accepted (Marshal, 2026-12-11)**; workstream W11 with WIP cap 1 |
 | `ADR-011 — Operator Layer.md` | The hobbyist operator layer: identity bundle, scenario packs + theme packs riding the same community-pack envelope, gameplay loops reusing period-authentic degradation (NVRAM-death, VCM-update-failure, hunt-carrier-degradation, trouble-ticket simulator), Operator Wall both as a Console journey and a poppable page at `/wall`, subscriber chain deferred pending the Billing specification, max 10 physical boxes profile enforced as `ops/units.yaml` schema CI only (not a save-path validator) — **accepted (Marshal, 2026-12-11)**; workstreams W10 and W-ops, WIP cap 1 on W10 |
 | `ADR-012 — MCP Host Integration.md` | Sibling `oob-mcp` crate on Oob and `dl-mcp` on Downlink: local MCP servers exposing per-install, labber-controlled tool surfaces (theme packs, asset generation, firmware prefs/regen, scenario/operator primitives on Oob; library/schedule primitives on Downlink), destructive tools tied to the F6-10 policy layer, localhost-only by default, shared manifest schema drafted by oob-po on the Oob side — **accepted (Marshal, 2026-12-11)** |
-| `ADR-013 — Theming System and Pluggable Prevue Backends.md` | Theme-pack JSON format + three sample packs; generator (phase 1, Oob Console) with v0 parameter set frozen at `{era, region, palette, typography}`; proposed Downlink designer (phase 2; joint schema and scope review pending); pluggable Prevue-channel backends (`external`, `chromium` as a bundled Podman image, `uae` later, `ffmpeg`); theme packs ride the community-pack envelope as a sibling to scenario packs — **accepted (Marshal, 2026-12-11)** |
+| `ADR-013 — Theming System and Pluggable Prevue Backends.md` | Theme-pack JSON format + three sample packs; generator (phase 1, Oob Console) with v0 parameter set frozen at `{era, region, palette, typography}`; designer (phase 2, Downlink Art Director); pluggable Prevue-channel backends (`external`, `chromium` as a bundled Podman image, `uae` later, `ffmpeg`); theme packs ride the community-pack envelope as a sibling to scenario packs — **accepted (Marshal, 2026-12-11)** |
 | `ADR-014 — SD-HD Chain Scope and §8 Codec-Pin Amendment (Proposed).md` | Proposes admitting MPEG-2 MP@HL (1080i and/or 720p) as a second permitted ingest profile for the 2001–2005 SD/HD chain (ADR-006 §1 wire unchanged; ADR-007 clear-tier unchanged); enumerates HD codec parameters (profile, level, bitrate ceiling, audio range, caption carriage, PCR jitter, 720p ship/defer) as questions for Marshal to pin; names the F6-3 recost as an SUB-B dependency; explicit non-goals: nothing newer than MPEG-2; SD clear-tier playout unchanged — **proposed; draft for Marshal's acceptance** |
 | `ADR-015 — Non-DCT Clear-QAM Receiver as Secondary Oracle (Proposed).md` | Proposes admitting a named standalone clear-QAM receiver as a *secondary* evidence instrument for the clear tier (ADR-007 made encrypted tier empty anyway); DCT fleet remains the primary oracle per §2; a secondary-oracle-only capture stays `hypothesized` (promotion to `verified` still needs a DCT capture + reviewed upstream PR, F6-6/F6-7); closed-plant rules (§7) and firmware custody (§5) unchanged; canary role off by default; questions owed to Marshal (model, custody, canary, promotion wording, where the policy lives, intake-runbook owner) — **proposed; draft for Marshal's acceptance** |
 | `ADR-006-seam-note — PAT-without-PMT reconciliation.md` | Design note (not an ADR, not a replacement for ADR-006): reconciles the PAT-without-PMT shape that Downlink PR #14's architect review flagged with ADR-006 D6's path (b); defines the on-wire sentinel-PID convention Downlink emits, the fail-fast decision tree `oob-playout` runs, the fixture pair (`pat-sentinel-no-pmt.ts` + `pat-plus-pmt.ts`) and `tsduck analyze` invocations #175 uses, and the acceptance criteria #175 must meet before leaving Backlog — **accepted SD design (Marshal, 2026-12-11); capture pending** |
@@ -350,6 +376,7 @@ decides which governs.
 | `architecture/README.md` | The architecture chapter (ADR-002 action 7): the runtime architecture page (topology, the PHY pull seam, traffic classes and the ADR-003 configuration layers, and what is built so far), plus crate-internal pages that land with their code (the oob-dac store, command layer, policy layer and configuration store); pages are picked up automatically |
 | `VueGuide+ Specification — Guide Authoring and Management.md` | VueGuide+ as the operator's guide authoring and management tool, with the box as the rendering referee (proposed, awaiting review) |
 | `corpus/README.md` | Corpus specs under the cleanroom doctrine (Plan §3.3): facts from acquired artifacts, all `hypothesized` — donor image facts, TVGOS feed research and TVGOS interface facts; pages are picked up automatically |
+| `research/README.md` | Cited research notes from oob-expert (research desk): each note names its question, lists sources, labels its claims (**documented / community-corroborated / single-source / speculation**) and states the design consequence; notes are picked up automatically |
 | `runbook/README.md` | The lab runbook: one entry minimum per gate — what was attempted, what broke, lessons learned; entries are picked up automatically |
 | `ADR-001-adversarial-review.md`, `-r2.md` | Reviews of the ADR (rounds 1–2) |
 | `Reproduction Plan — Adversarial Review r3.md`, `r4.md`, `r5.md` | Reviews of the plan (rounds 3–5; r5 is the full-corpus pass with the dedicated Sci-Atlanta section). **All three dispositioned 2026-11-22 — all findings accepted** |
