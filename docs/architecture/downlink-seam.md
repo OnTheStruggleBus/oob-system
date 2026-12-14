@@ -116,6 +116,43 @@ them. The Oob side depends only on this document and on ADR-006.
 - **Write path.** None. Downlink never writes any of these; F6-4
   reaffirmed.
 
+## 5. Upstream-report wire (Oob → Downlink; outbound-only)
+
+Added by the ADR-006 2026-12-12 amendment (Marshal's orchestrator
+session, 2026-12-12). This is the **only** Oob → Downlink *write*
+direction in the seam. §4 above is read-only; §5 writes outbound
+only, carries no operational state, and Downlink cannot mutate Oob
+state through it (F6-4 preserved).
+
+- **Direction:** Oob → Downlink.
+- **Transport:** file drop or rsync — the default/offline-friendly
+  pair from §2 and §3 (JSON/HTTPS is not required; adding another
+  transport later is a separate ADR, per the ADR-006 amendment).
+- **Cadence:** monthly rollup default. Out-of-cycle emission requires
+  owner-role + a short-lived confirmation token (F6-10).
+- **Shape (file drop):** two companion files per rollup under a
+  Downlink-agreed root:
+  - `upstream-report-YYYY-MM.csv` — one row per report line (PPV
+    license fee, per-package carriage count, churn total); columns
+    pinned with the first capture.
+  - `upstream-report-YYYY-MM.xml` — **NCTA-style per-event detail
+    attachment**; schema pinned with the first capture.
+- **Coverage.** PPV license fees (from `invoice_line` rows with
+  `kind=ppv`), per-package carriage counts (from `subscription`
+  rows), and subscriber churn totals (from `subscriber` state
+  transitions) — all computed off the ADR-011 2026-12-12 amendment's
+  entity set, which places these tables in `oob-dac` sqlite at
+  durability `critical`.
+- **F6-4.** Oob writes outbound; Downlink stores receipt metadata
+  append-only. There is **no write-back path from Downlink**;
+  Downlink cannot update, reject or acknowledge the report in a way
+  that mutates Oob state.
+- **Oracle.** First Downlink stand-up produces
+  `lab/captures/downlink-upstream-report/` — a one-cycle CSV+XML
+  companion pair against a seeded fictional account set, with the
+  exact field/schema pinned at that capture (§2 box-as-oracle rule
+  extended to wire-as-oracle).
+
 ## FTP layout note
 
 Tribune TMS-shaped (Marshal's ruling 17): the labber's FTP root holds

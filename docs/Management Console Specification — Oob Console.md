@@ -45,9 +45,9 @@ The shell is **OobOS** (ADR-005). Three rules shape it:
 
 ### Aesthetic
 
-The desktop interface is **OobOS**, with original SGI/Xwindows/Solaris-inspired gray chrome, restrained bevels and depth, movable overlapping applets, and visual data panels. Terminal/phosphor styling is confined to logs and diagnostics. Heavy station programming, Master Control and graphics-editing responsibilities are **Downlink**-side per ADR-006; Oob's Programming Director and Master Control applets are limited to lineup & VCM and code-download campaigns (ADR-005, accepted 2026-12-11). Downlink Console names remain a Downlink decision; the Oob Console carries a narrow Trafficking overlay (C6) for as-run reconciliation only. The detailed [Console Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) records names, typography, window behavior and design-tool acceptance.
+The desktop interface is **OobOS**, with original SGI/Xwindows/Solaris-inspired gray chrome, restrained bevels and depth, movable overlapping applets, and visual data panels. Terminal/phosphor styling is confined to logs and diagnostics. Heavy station programming, Master Control and graphics-editing responsibilities are **Downlink**-side per ADR-006. After the 2026-12-12 MVP reshape (ADR-005 addendum, same batch), Oob's primary journeys are **Fleet Operations**, **VueGuide+ Studio**, **Master Control**, **Customer Manager** (backoffice) and **Firmware Prefs**; the earlier Programming Director primary is **dropped**, with its QAM/SEM management folding into Master Control and its guide mapping into VueGuide+ Studio. Downlink Console names remain a Downlink decision; the Oob Console carries a narrow Trafficking overlay (C6) for as-run reconciliation only. The detailed [Console Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) records names, typography, window behavior and design-tool acceptance.
 
-Marshal has authorized Customer Manager and subscriber Move/Add/Change **mockups**. They are future S5 design surfaces, not an admission of a billing backend or a change to current C0–C5 gates. Runtime ownership remains unresolved as described in the Billing specification.
+Customer Manager is a **primary journey** after the 2026-12-12 reshape; its persistence owner is `oob-dac` sqlite (same database file, durability `critical`) per the ADR-011 2026-12-12 amendment (same batch). The Downlink read-only embed described in the ADR-005 2026-12-12 addendum (D2) sits inside Customer Manager and VueGuide+ Studio as an in-context widget, not a top-level applet or overlay; it does not change the 5 + 3 + 1 budget.
 
 ## 2. Architecture
 
@@ -389,13 +389,23 @@ guide renders, are set out in the
 | **C4** | M6 | Guide, Ops & Monitoring polish, wallboard |
 | **C5** | S1/S2 | Return Path, Interconnect |
 
-**Applet names (ADR-005, accepted 2026-12-11)** map onto the phase rows
-above: **Fleet** (factory-init and enrol; C0 read + unit ops, grows with
-M2), **Programming Director** (lineup and VCM; C1), **Master Control**
-(code-download campaigns; C3), **VueGuide+ Studio** (guide and listings;
-C4), **Firmware Prefs** (ADR-010; §4.7), overlays **Trafficking** (C6,
-ADR-006), **Art Director** (ADR-013) and **Emulator** (ADR-009 D5), and
-the poppable **Operator Wall** at `/wall` (ADR-011).
+**Applet names (ADR-005, accepted 2026-12-11; primary set reshaped
+2026-12-12)** map onto the phase rows above. After the ADR-005
+2026-12-12 addendum the primary journeys are:
+**Fleet Operations** (factory-init and enrol, trouble tickets, dispatch
+schedule, box transfer; C0 read + unit ops, grows with M2),
+**VueGuide+ Studio** (guide authoring, listings, guide mapping,
+fed-in-stations manager, station-graphics apply; C4),
+**Master Control** (QAM/SEM management, code-download campaigns,
+local-ad scheduling, plant health; C1/C3),
+**Customer Manager** (subscribers, packages/pricing/channel breakdown,
+PPV purchase-on-behalf, invoices, upstream-report queue, viewer stats;
+C0, persistence `oob-dac` sqlite per ADR-011 2026-12-12 amendment),
+and **Firmware Prefs** (ADR-010; §4.7). The earlier **Programming
+Director** primary is dropped (its concerns fold into Master Control
+and VueGuide+ Studio). Overlays are unchanged — **Trafficking** (C6,
+ADR-006), **Art Director** (ADR-013) and **Emulator** (ADR-009 D5) —
+and the poppable **Operator Wall** at `/wall` (ADR-011) is unchanged.
 
 C0 is deliberately thin everywhere except the Lab: the worst outcome
 would be building a beautiful fleet manager before the first box
