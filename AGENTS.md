@@ -31,9 +31,12 @@ contract.
 
 Review rounds r3 (F3-1…F3-11), r4 (F4-1…F4-8), r5 (F5-1…F5-14) and
 r6 (F6-1…F6-16) were all accepted on 2026-11-22 — F6-4 with an
-amendment recorded as ADR-003. Round r7 (DCII spec & protocol chapter,
-F7-1…F7-9) was accepted on 2026-11-27 (F7-3 and F7-5 carried as a
-tracked post-merge docs follow-up on issue #79). No findings are open.
+amendment recorded as ADR-003. An issue-based review of the DCII spec
+& protocol chapter (F7-1…F7-9, posted on issue #82) was dispositioned
+2026-11-27; F7-3 and F7-5 carry as a tracked post-merge docs follow-up
+on issue #79. The OobOS Design Review r1 (F-DES-1…F-DES-12) was
+dispositioned 2026-12-10 and is captured in
+`docs/OobOS Design — Adversarial Review r1.md`. No findings are open.
 ADRs 002 and 003 (runtime architecture; configuration, extensibility
 and distribution) and ADRs 004–013 (dependency-licensing tiers;
 Console shell and applet contract; Downlink seam and station-headend
