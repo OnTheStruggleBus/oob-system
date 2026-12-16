@@ -338,7 +338,7 @@ Checked against ADR-001's settled Oob naming, ADR-002's fixed crate set/process 
 | Software product | **Oob**; mini-headend remains the lab/project nickname |
 | Operator application | **Oob Console**; **OobOS** names its browser desktop interface |
 | Fleet / Protocol Manager | Views over `oob-dac` and the `oob-msg` protocol library; neither is a new daemon |
-| Station programming / broadcast Master Control / graphics authoring | **Downlink-side per ADR-006**; Oob's Programming Director and Master Control are narrow lineup and campaign applets. `oob-playout` remains the Oob modulator-adapter host (ADR-002, ADR-008) consuming Downlink's program-feed TS |
+| Station programming / broadcast Master Control / graphics authoring | **Downlink-side per ADR-006**; Oob's Master Control is a narrow lineup-and-campaign applet (Programming Director is retired from the primary set per the ADR-005 2026-12-12 addendum; its surfaces fold into Master Control and VueGuide+ Studio). `oob-playout` remains the Oob modulator-adapter host (ADR-002, ADR-008) consuming Downlink's program-feed TS |
 | Trafficking overlay | Oob Console C6 overlay over `oob-dac`'s reconciliation state; reads the ADR-006 listings-feed wire |
 | Art Director overlay | Oob Console surface for ADR-013's generator; no new runtime component |
 | Virtual-box Emulator overlay | Oob Console browser surface for `oob-emu` (ADR-009); no new daemon |
