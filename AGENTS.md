@@ -71,14 +71,14 @@ embed as an in-context widget inside Customer Manager and VueGuide+
 Studio. See the Overview document for the full scope statement and
 ADRs 005, 006, 011 for the wiring.
 
-**F4-1 supersession (Marshal, orchestrator session 2026-11-23;
-amended 2026-11-28).** The OOB TX supported set is **ADALM-Pluto**
-(range-hacked), **HackRF One clone**, **LibreSDR**, and **B210 Mini
-clone** (AD9361 + Artix-7 XC7A100T; added 2026-11-28 — genuine AD9361
-covers OOB without range hack); the primary is chosen at the G0.5
-bench by the F4-1 level log. This supersedes finding r4 F4-1's
-HackRF-primary radio-role assignment; r4 remains accepted and F4-1 is
-not reopened.
+**F4-1 supersession (Marshal, orchestrator session 2026-11-23).** The
+OOB TX supported set is **ADALM-Pluto** (range-hacked), **HackRF One
+clone**, and **LibreSDR**; the primary is chosen at the G0.5 bench by
+the F4-1 level log. This supersedes finding r4 F4-1's HackRF-primary
+radio-role assignment; r4 remains accepted and F4-1 is not reopened.
+A later addition to the supported set (e.g., a B210 Mini / AD9361
+variant) rides a separate PR that also updates the Overview, Stage
+Gates, and ADR-002 §Amendment at the same commit (§3).
 
 ## 1. Stage gates are the process (non-negotiable)
 
@@ -126,8 +126,9 @@ Current gate state: G0 PASS (retroactive); G0.5 open — the r6 and r7
 dispositions and ADR acceptances through ADR-013 have landed; the
 remaining G0.5 work is its exit criteria (PHY bench, F6-2 24 h
 loopback, F5-10 docs scaffolding). G3 is retired (ADR-007); the gate
-stack post-retirement is G0 → G0.5 → G1 (clear-tier core) → G2 →
-G4 (CDL + firmware) → G5 (guide) → G6, with G3 intentionally empty
+stack post-retirement is G0 → G0.5 → G1 (First connect) → G2 (Clear
+tier) → G4 (Code download) → G5 (Return path) → G6 (Period experience
+complete), with G3 intentionally empty
 for cross-reference stability. Do not schedule work past G1 entry
 criteria until G0.5 closes. The former "Slices C and D exception"
 (2026-11-23) retires along with the Slice C/D core: those crates
@@ -155,11 +156,12 @@ schedule them.
   wire). Do not promote a status
   without the capture. The crate *is* the O4 protocol document; its
   annotations feed the mdBook protocol chapters.
-- Discovery order for wire formats (ADR-001 §4, non-gating pivot):
-  structure-guided construction from the DAC §11 semantic payloads →
-  SCTE 55-1 spec when available → patents → firmware-assisted parsing →
-  community captures. SCTE 55-1 acquisition is a nice-to-have, not a
-  gate dependency (ADR-001). Don't skip steps without logging why.
+- Discovery order for wire formats (ADR-001 §4, 2026-12-11 non-gating
+  pivot): structure-guided construction from the DAC §11 semantic
+  payloads → patents → firmware-assisted parsing → ANSI/SCTE 55-1 (2009)
+  as a later cross-check when acquired → community captures
+  (opportunistic). SCTE 55-1 acquisition is a nice-to-have, not a gate
+  dependency (ADR-001). Don't skip steps without logging why.
 
 ## 3. Documentation is a build artifact (same-commit rule)
 
@@ -634,11 +636,9 @@ These are hard rules with legal weight:
 - Deploy: Podman + podman-compose, rootless, images pinned by digest;
   host-net/macvlan for playout multicast (r4 F4-7).
 - PHY: GNU Radio 3.10 flowgraphs in-repo; the OOB TX is a supported set —
-  ADALM-Pluto (range hack at every hunt carrier), HackRF One clone,
-  LibreSDR, and B210 Mini clone (AD9361 + Artix-7 XC7A100T, added
-  2026-11-28; genuine AD9361 covers OOB without range hack) — the
-  primary chosen at the G0.5 bench by the F4-1 level log (supersedes
-  F4-1's HackRF-primary assignment per Marshal, 2026-11-23 / 2026-11-28;
+  ADALM-Pluto (range hack at every hunt carrier), HackRF One clone, and
+  LibreSDR — the primary chosen at the G0.5 bench by the F4-1 level log
+  (supersedes F4-1's HackRF-primary assignment per Marshal, 2026-11-23;
   see §0).
 - RE workbench: Ghidra (m68k), binwalk, capstone, imhex (pattern templates
   double as wire-format drafts), minipro, 68k BDM, sigrok.
