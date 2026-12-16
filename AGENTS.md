@@ -53,7 +53,7 @@ PR text.
 
 **2026-12-09 scope correction (Marshal, ADR-007).** Milestone M3
 (DCII FPK encrypted tier) and gate G3 are **retired**, not deferred.
-The committed definition of done is M1 + M2 + M4 + M5 (clear-tier). No
+The committed definition of done is M2 + M4 + M5 (clear-tier, per ADR-007 §Decision 4 mirror wording; M1 is absorbed as an M2 dependency). No
 CA material is available for a cleanroom reproduction, and §1 rule 5's
 former kill criterion is folded into this committed DoD. The former
 DCII crypto message families survive as `reserved` shells in `oob-msg`
@@ -110,7 +110,7 @@ From `Project Milestones & Stage Gates` §1 — all nine rules bind agent work:
    to the retired encrypted-tier gate.
 5. **Kill criteria are re-checked at every gate.** The former FPK /
    encrypted-tier kill criterion is retired with G3 (ADR-007): clear-tier
-   (M1 + M2 + M4 + M5) is the committed definition of done, not a
+   (M2 + M4 + M5) is the committed definition of done, not a
    fallback. Future kill criteria for new scopes are added here when
    Marshal adopts them.
 6. **The evidence pack is commits.** Gates tag the repo `gate/gN`.
@@ -149,7 +149,10 @@ schedule them.
   from reproducible evidence, never from notes or memory.
 - In `oob-msg`, every message family carries a status —
   `documented` (manual-sourced), `hypothesized` (constructed, unverified),
-  `verified` (box-accepted, capture-referenced). Do not promote a status
+  `verified` (box-accepted, capture-referenced), `reserved` (wire-format
+  shell for a scope that is retired or not yet committed — e.g., the
+  DCII CA families kept in `oob-msg` per ADR-007; no emission on the
+  wire). Do not promote a status
   without the capture. The crate *is* the O4 protocol document; its
   annotations feed the mdBook protocol chapters.
 - Discovery order for wire formats (ADR-001 §4, non-gating pivot):
@@ -576,12 +579,17 @@ These are hard rules with legal weight:
   values force boxes to re-hunt (install manual).
 - **Downlink is a separate project** (ADR-006). Oob emits a clear-tier
   cable headend; Downlink produces the station feeds Oob ingests. The
-  seam is five wires: library ingest, schedule, listings, graphics
-  package, and the Oob → Downlink outbound monthly rollup (CSV + XML,
-  NCTA-style, PPV fees / carriage counts / churn — D3, 2026-12-12).
-  Oob Console exposes a **read-only** Downlink embed as an in-context
-  widget inside Customer Manager and VueGuide+ Studio; write affordances
-  (PPV purchase-on-behalf, graphics-package grab) land in oob-dac only.
+  seam is **one program-feed wire + four sideband wires**: the
+  program-feed TS to the modulator adapter, plus library/metadata,
+  listings-feed, lineup/VCM mirror, and the Oob → Downlink outbound-only
+  monthly upstream-report rollup (CSV + XML, NCTA-style, PPV fees /
+  carriage counts / churn — ADR-006 2026-12-12 amendment extending
+  Decision 1, feeding the Customer Manager chain per ADR-011 D3).
+  Graphics packages ride existing library/listings wires, not a wire of
+  their own. Oob Console exposes a **read-only** Downlink embed as an
+  in-context widget inside Customer Manager and VueGuide+ Studio; write
+  affordances (PPV purchase-on-behalf, graphics-package grab) land in
+  oob-dac only.
 - OOB stream: QPSK 1.024 Msym/s (2.048 Mb/s; 1.544 Mb/s is the SCTE 55-2
   Mode B rate, not ours), asynchronous, null-stuffed; the flowgraph owns
   timing as the clock master and pulls from oob-mux's pacer (ADR-002,
@@ -601,7 +609,9 @@ These are hard rules with legal weight:
 ## 9. Console and interconnect phasing
 
 - **Oob Console** phases C0–C5 (Console spec §5), with a C6
-  Trafficking overlay added by the 2026-12-12 MVP ruling. C0 — the
+  Trafficking overlay added by ADR-006 (2026-12-09, accepted
+  2026-12-11; the 2026-12-12 MVP ruling retained it as one of the
+  three overlay slots). C0 — the
   experiment workbench — is a **G1 exit requirement**, not a side
   project. Console is API-first: it ships no logic the WireLink-verb
   admin API doesn't expose, and its six operator journeys must pass
