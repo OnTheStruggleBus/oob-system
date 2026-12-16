@@ -77,8 +77,9 @@ clone**, and **LibreSDR**; the primary is chosen at the G0.5 bench by
 the F4-1 level log. This supersedes finding r4 F4-1's HackRF-primary
 radio-role assignment; r4 remains accepted and F4-1 is not reopened.
 A later addition to the supported set (e.g., a B210 Mini / AD9361
-variant) rides a separate PR that also updates the Overview, Stage
-Gates, and ADR-002 §Amendment at the same commit (§3).
+variant) requires Marshal's authorization per §1; if authorized, its
+PR updates §0/§10 here together with the Overview, Stage Gates, the
+r4 F4-1 note, and ADR-002 §Amendment at the same commit (§3).
 
 ## 1. Stage gates are the process (non-negotiable)
 
