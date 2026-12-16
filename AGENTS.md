@@ -31,54 +31,20 @@ contract.
 
 Review rounds r3 (F3-1…F3-11), r4 (F4-1…F4-8), r5 (F5-1…F5-14) and
 r6 (F6-1…F6-16) were all accepted on 2026-11-22 — F6-4 with an
-amendment recorded as ADR-003. An issue-based review of the DCII spec
-& protocol chapter (F7-1…F7-9, posted on issue #82) was dispositioned
-2026-11-27; F7-3 and F7-5 carry as a tracked post-merge docs follow-up
-on issue #79. The OobOS Design Review r1 (F-DES-1…F-DES-12) was
-dispositioned 2026-12-10 and is captured in
-`docs/OobOS Design — Adversarial Review r1.md`. No findings are open.
-ADRs 002 and 003 (runtime architecture; configuration, extensibility
-and distribution) and ADRs 004–013 (dependency-licensing tiers;
-Console shell and applet contract; Downlink seam and station-headend
-split; DCII scope correction; QAM modulator adapter abstraction;
-virtual box subsystem; DCT2000 reference firmware and build pipeline;
-operator layer; MCP host integration; theming and pluggable Prevue
-backends) are all accepted. ADRs 014 and 015 (SD/HD chain scope and
-§8 codec-pin amendment; non-DCT clear-QAM receiver as secondary
-oracle) are **Proposed** — treat as leaning direction, not binding.
+amendment recorded as ADR-003. No findings are open. ADR-002 (runtime
+architecture) and ADR-003 (configuration, extensibility and
+distribution) are accepted.
 When a future round is open, treat its undispositioned findings as
 **constraints you must not silently violate**, not as approved work: you
 may implement a finding's delta, but say so explicitly in the commit and
 PR text.
 
-**2026-12-09 scope correction (Marshal, ADR-007).** Milestone M3
-(DCII FPK encrypted tier) and gate G3 are **retired**, not deferred.
-The committed definition of done is M1 + M2 + M4 + M5 (clear-tier). No
-CA material is available for a cleanroom reproduction, and §1 rule 5's
-former kill criterion is folded into this committed DoD. The former
-DCII crypto message families survive as `reserved` shells in `oob-msg`
-so a future custom-CA profile could land without wire-format churn,
-but no such profile is planned.
-
-**2026-12-12 MVP scope ruling (Marshal).** Oob Console houses
-cable-operator / cable-headend concerns only. The applet budget is
-**5 primaries + 3 overlays + 1 poppable**: Fleet Operations,
-VueGuide+ Studio, Master Control, Customer Manager, Firmware Prefs;
-overlays Trafficking (C6), Art Director, Emulator; poppable Operator
-Wall. Station programming and downlink concerns live in a separate
-**Downlink** project (ADR-006); Oob exposes a read-only Downlink
-embed as an in-context widget inside Customer Manager and VueGuide+
-Studio. See the Overview document for the full scope statement and
-ADRs 005, 006, 011 for the wiring.
-
-**F4-1 supersession (Marshal, orchestrator session 2026-11-23;
-amended 2026-11-28).** The OOB TX supported set is **ADALM-Pluto**
-(range-hacked), **HackRF One clone**, **LibreSDR**, and **B210 Mini
-clone** (AD9361 + Artix-7 XC7A100T; added 2026-11-28 — genuine AD9361
-covers OOB without range hack); the primary is chosen at the G0.5
-bench by the F4-1 level log. This supersedes finding r4 F4-1's
-HackRF-primary radio-role assignment; r4 remains accepted and F4-1 is
-not reopened.
+**F4-1 supersession (Marshal, orchestrator session 2026-11-23):** the
+OOB TX supported-set framing — ADALM-Pluto (range-hacked), HackRF One
+clone and LibreSDR, the primary chosen at the G0.5 bench by the F4-1
+level log — supersedes finding r4 F4-1's HackRF-primary radio-role
+assignment. r4 remains accepted and F4-1 is not reopened; only its
+radio-role assignment is superseded by this later owner direction.
 
 ## 1. Stage gates are the process (non-negotiable)
 
@@ -104,15 +70,12 @@ From `Project Milestones & Stage Gates` §1 — all nine rules bind agent work:
 3. **Entry criteria are enforced.** Do not start work whose gate entry
    criteria are unmet (e.g., no code-download work before D0 flash restore
    is verified — r3 F3-3). If blocked, say so and work an unblocked track.
-4. **Review depth scales with the gate.** G1 and G6 are major gates with a
-   full adversarial review in the r-series format (§6 below). G3 is
-   retired (ADR-007); historical cross-references to a "G3 review" refer
-   to the retired encrypted-tier gate.
-5. **Kill criteria are re-checked at every gate.** The former FPK /
-   encrypted-tier kill criterion is retired with G3 (ADR-007): clear-tier
-   (M1 + M2 + M4 + M5) is the committed definition of done, not a
-   fallback. Future kill criteria for new scopes are added here when
-   Marshal adopts them.
+4. **Review depth scales with the gate.** G1/G3/G6 are major gates with a
+   full adversarial review in the r-series format (§6 below).
+5. **Kill criteria are re-checked at every gate.** Current: FPK failure
+   kills the encrypted tier only if *both* the SEM's ACP fails at the bench
+   *and* the O3 extraction routes fail; fallback definition of done is then
+   M2 + M4 + M5.
 6. **The evidence pack is commits.** Gates tag the repo `gate/gN`.
    Box-visible claims need capture files in `lab/captures/` referenced
    from the tag message. **A claim without a capture is not evidence —
@@ -122,21 +85,19 @@ From `Project Milestones & Stage Gates` §1 — all nine rules bind agent work:
    consecutive red nights reopens the highest affected milestone.
 9. **No gate passes with stale docs** (see §3).
 
-Current gate state: G0 PASS (retroactive); G0.5 open — the r6 and r7
-dispositions and ADR acceptances through ADR-013 have landed; the
-remaining G0.5 work is its exit criteria (PHY bench, F6-2 24 h
-loopback, F5-10 docs scaffolding). G3 is retired (ADR-007); the gate
-stack post-retirement is G0 → G0.5 → G1 (clear-tier core) → G2 →
-G4 (CDL + firmware) → G5 (guide) → G6, with G3 intentionally empty
-for cross-reference stability. Do not schedule work past G1 entry
-criteria until G0.5 closes. The former "Slices C and D exception"
-(2026-11-23) retires along with the Slice C/D core: those crates
-(`oob-mux`, `oob-msg`, `oob-dac` through #25) have landed on `main`,
-so the remaining work in their issue ranges proceeds under the normal
-G1-entry rule. Marshal may add new exceptions for the ADR-006..013
-build-out (Downlink seam consumers, modulator adapters, virtual boxes,
-cleanroom firmware, operator layer, MCP, theming) when he decides to
-schedule them.
+Current gate state: G0 PASS (retroactive); G0.5 open — the r6
+dispositions and ADR-002 agenda item is closed (2026-11-22); the
+remaining G0.5 work is its exit criteria (PHY bench, O7, F6-2 24 h
+loopback, F5-10 docs scaffolding). Do not schedule work past G1 entry
+criteria until G0.5 closes.
+**One exception — Slices C and D.** Marshal ruled (orchestrator session,
+2026-11-23): "ADR-002's acceptance schedules Slices C and D now; #19–#27
+and #29 go to Backlog instead of Blocked." Slices C and D are the
+oob-mux/oob-msg and oob-dac slices that ADR-002 and r6 §4 sequence,
+tracked as issues #14–#27 and #29 (#14–#18 serve the G0.5 exit or the G1
+entry criteria and were already allowed). The exception covers nothing else — not #28 or
+#30–#34 — and relaxes no other entry criterion; the rule above still
+holds for all other work past G1 entry.
 
 ## 2. Evidence and the box-as-oracle discipline
 
@@ -152,11 +113,10 @@ schedule them.
   `verified` (box-accepted, capture-referenced). Do not promote a status
   without the capture. The crate *is* the O4 protocol document; its
   annotations feed the mdBook protocol chapters.
-- Discovery order for wire formats (ADR-001 §4, non-gating pivot):
+- Discovery order for wire formats (ADR-001 §4): SCTE 55-1 spec →
   structure-guided construction from the DAC §11 semantic payloads →
-  SCTE 55-1 spec when available → patents → firmware-assisted parsing →
-  community captures. SCTE 55-1 acquisition is a nice-to-have, not a
-  gate dependency (ADR-001). Don't skip steps without logging why.
+  patents → firmware-assisted parsing → community captures. Don't skip
+  ahead without logging why.
 
 ## 3. Documentation is a build artifact (same-commit rule)
 
@@ -193,9 +153,8 @@ Marshal's directive (2026-11-22): heavy human-readable docs are built
   build, not by habit.
 - One runbook entry minimum per gate in `docs/runbook/` — Marshal-style:
   what was attempted, what broke, lessons learned.
-- The doc-site artifact is attached to every gate tag; each
-  `gate/gN` tag's run forever includes the docs as they stood when that
-  gate passed. (`gate/g3` is retired per ADR-007 and will not be issued.)
+- The doc-site artifact is attached to every gate tag; `gate/g3` must
+  forever include the docs as they stood when G3 passed.
 
 ## 4. Repository layout and naming
 
@@ -314,8 +273,7 @@ via Marshal.
   `docs/Reproduction Plan — Adversarial Review r4.md`): findings are
   F-series-numbered (F5-1, F5-2, … for the next round) with severity,
   attack, why-it-matters, delta; then "what survived" and a disposition
-  table. Major gates G1 and G6 require one before PASS (G3 is retired
-  per ADR-007).
+  table. Major gates G1/G3/G6 require one before PASS.
 - **Commit messages:** conventional-prefix, project-flavored —
   `feat(oob-mux): …`, `fix(oob-msg): …`, `docs: …`, `lab(exp): …`,
   `ops(lineup): …`. Reference findings and open items by ID
@@ -566,22 +524,10 @@ These are hard rules with legal weight:
 - **J.83 Annex B** (DCII mode), 64/256-QAM; lineup ≤860 MHz (box tuner
   ceiling; the SEM goes to 861). STD vs HRC is decided once and must agree
   across SEM config, `lineup.yaml`, and the VCM (r4 F4-8).
-- **DCII-flavored PSI/SI**, not vanilla MPEG: GI/Motorola PAT/PMT/CAT
-  shape, validated box-side via d 15/d 16 (r4 F4-6). CA descriptors
-  were stripped from PMT/CAT on 2026-12-09 (#118) with ADR-007's
-  retirement of M3; the former DCII CA message families survive as
-  `reserved` shells in `oob-msg` for a future custom-CA profile but
-  are not emitted on the wire.
+- **DCII-flavored PSI/SI**, not vanilla MPEG: CA descriptors with
+  GI/Motorola CA-system IDs; validated box-side via d 15/d 16 (r4 F4-6).
 - **EMM provider ID 0x0000/0x0001** on the OOB stream from day one — wrong
   values force boxes to re-hunt (install manual).
-- **Downlink is a separate project** (ADR-006). Oob emits a clear-tier
-  cable headend; Downlink produces the station feeds Oob ingests. The
-  seam is five wires: library ingest, schedule, listings, graphics
-  package, and the Oob → Downlink outbound monthly rollup (CSV + XML,
-  NCTA-style, PPV fees / carriage counts / churn — D3, 2026-12-12).
-  Oob Console exposes a **read-only** Downlink embed as an in-context
-  widget inside Customer Manager and VueGuide+ Studio; write affordances
-  (PPV purchase-on-behalf, graphics-package grab) land in oob-dac only.
 - OOB stream: QPSK 1.024 Msym/s (2.048 Mb/s; 1.544 Mb/s is the SCTE 55-2
   Mode B rate, not ours), asynchronous, null-stuffed; the flowgraph owns
   timing as the clock master and pulls from oob-mux's pacer (ADR-002,
@@ -600,13 +546,10 @@ These are hard rules with legal weight:
 
 ## 9. Console and interconnect phasing
 
-- **Oob Console** phases C0–C5 (Console spec §5), with a C6
-  Trafficking overlay added by the 2026-12-12 MVP ruling. C0 — the
-  experiment workbench — is a **G1 exit requirement**, not a side
-  project. Console is API-first: it ships no logic the WireLink-verb
-  admin API doesn't expose, and its six operator journeys must pass
-  without SSH by G6. The MVP applet budget (5 primaries + 3 overlays +
-  1 poppable) is named in §0 and detailed in ADR-005 / the Console IDS.
+- **Oob Console** phases C0–C5 (Console spec §5). C0 — the experiment
+  workbench — is a **G1 exit requirement**, not a side project. Console is
+  API-first: it ships no logic the WireLink-verb admin API doesn't expose,
+  and its six operator journeys must pass without SSH by G6.
 - **Interconnect R0–R5** is stretch S2: no schedule weight until G6.
   Do not build hub code pre-G6 except `site.yaml` schema (R0).
 - S3 (analog tier) is registered but unscoped; do not start it.
@@ -624,12 +567,9 @@ These are hard rules with legal weight:
 - Deploy: Podman + podman-compose, rootless, images pinned by digest;
   host-net/macvlan for playout multicast (r4 F4-7).
 - PHY: GNU Radio 3.10 flowgraphs in-repo; the OOB TX is a supported set —
-  ADALM-Pluto (range hack at every hunt carrier), HackRF One clone,
-  LibreSDR, and B210 Mini clone (AD9361 + Artix-7 XC7A100T, added
-  2026-11-28; genuine AD9361 covers OOB without range hack) — the
-  primary chosen at the G0.5 bench by the F4-1 level log (supersedes
-  F4-1's HackRF-primary assignment per Marshal, 2026-11-23 / 2026-11-28;
-  see §0).
+  ADALM-Pluto (range hack at every hunt carrier), HackRF One clone and
+  LibreSDR — the primary chosen at the G0.5 bench by the F4-1 level log
+  (supersedes F4-1's HackRF-primary assignment per Marshal, 2026-11-23; see §0).
 - RE workbench: Ghidra (m68k), binwalk, capstone, imhex (pattern templates
   double as wire-format drafts), minipro, 68k BDM, sigrok.
 
@@ -639,8 +579,7 @@ These are hard rules with legal weight:
 - Do not commit secrets, dumps, or key material in plaintext — or paste
   them into chat, issues, or PRs.
 - Do not bypass paywalls or fetch restricted documents; if a source
-  (e.g., SCTE 55-1) needs acquiring, flag it to Marshal. (SCTE 55-1
-  is a nice-to-have per ADR-001 §4, not a gate blocker.)
+  (e.g., SCTE 55-1) needs acquiring, flag it to Marshal (open item O7).
 - Do not "improve" period-authentic behavior (redraw lag, degradation
   modes) — fidelity targets come from the census and the docs.
 - Do not start work whose gate entry criteria are unmet, and do not give
