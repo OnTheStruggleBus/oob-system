@@ -47,8 +47,8 @@ NULL_PID = 8191
 # ES PIDs (C2..C5), the EMM PID listed in the CAT, and the null PID.
 EXPECTED_PIDS = {0, 1, 256, 257, 258, 259, 260, 512, NULL_PID}
 # Named, justified tolerances (the discipline of ops/docs-facts.toml): a
-# substring of a tsp stderr line -> why it is not a failure. Empty on
-# purpose; add an entry with a `why`, never a blanket ignore.
+# substring of a tsp stderr line -> why it is not a failure. Add an
+# entry with a `why`, never a blanket ignore.
 ALLOW_STDERR: dict[str, str] = {
     # Upstream tsduck prints a one-line release notice on stderr when a
     # newer tsduck tarball is available on tsduck.io; it has no effect on
