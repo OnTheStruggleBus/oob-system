@@ -217,16 +217,16 @@ not attach `filter=git-crypt diff=git-crypt` to this folder.
 
 ```sh
 # Expected shape
-tsduck -p analyze lab/captures/downlink-seam/pat-sentinel-no-pmt.ts
+tsp -I file lab/captures/downlink-seam/pat-sentinel-no-pmt.ts -P analyze --normalized -O drop
 # Expect: 1 service in PAT, 0 PMTs, 1 video ES, 1 audio ES, PCR present
 
 # Complete shape
-tsduck -p analyze lab/captures/downlink-seam/pat-plus-pmt.ts
+tsp -I file lab/captures/downlink-seam/pat-plus-pmt.ts -P analyze --normalized -O drop
 # Expect: 1 service in PAT, 1 PMT referenced at 0x0102, 1 video ES, 1 audio ES
 
 # Byte-level service listing (both)
-tsduck tables -a --pid 0x0000 lab/captures/downlink-seam/pat-sentinel-no-pmt.ts
-tsduck tables -a --pid 0x0000 lab/captures/downlink-seam/pat-plus-pmt.ts
+tstables --all-sections --invalid-sections --pid 0x0000 lab/captures/downlink-seam/pat-sentinel-no-pmt.ts
+tstables --all-sections --invalid-sections --pid 0x0000 lab/captures/downlink-seam/pat-plus-pmt.ts
 ```
 
 The CI job `tsduck analyze` (AGENTS.md §6 required-check list) runs

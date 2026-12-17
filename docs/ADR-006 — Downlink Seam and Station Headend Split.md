@@ -237,7 +237,7 @@ API, collapses the Console journey budget.
   2026-12-09) is **not** folded into W2/W3/W6/W7. ADR-006 scopes the
   Downlink seam; the new workstreams land under their own ADRs (ADR-008
   through ADR-013).
-- The Console budget is **5 primary + 3 overlays + 1 poppable wall** (Marshal, ruling 3, expanded by Marshal on 2026-12-09 during PR #168 review). Primary journeys: factory-init & enroll, lineup & VCM, VueGuide+ Studio, Code download campaign, Firmware prefs (ADR-010). Overlays: Trafficking (C6), Theme pack generator (ADR-013), and the virtual-box Emulator applet (ADR-009 D5). Poppable wall: Operator Wall at `/wall` (ADR-011).
+- The Console budget is **5 primary + 3 overlays + 1 poppable wall** (Marshal, ruling 3, expanded 2026-12-09, reshaped 2026-12-12 — see the ADR-005 2026-12-12 addendum for the authoritative primary set). The 2026-12-12 primary set is **Fleet Operations, VueGuide+ Studio, Master Control, Customer Manager, Firmware Prefs**; Programming Director is retired from the primary set and its surfaces fold into Master Control (lineup/VCM) and VueGuide+ Studio (guide mapping). Overlays: Trafficking (C6), Art Director (theme-pack generator, ADR-013), and the virtual-box Emulator applet (ADR-009 D5). Poppable wall: Operator Wall at `/wall` (ADR-011).
 - Three transports grow `oob-guide` a transport-agnostic record-fetching
   abstraction behind one trait; three transport implementations each have
   their own integration tests. FTP integration gets a dedicated capture
