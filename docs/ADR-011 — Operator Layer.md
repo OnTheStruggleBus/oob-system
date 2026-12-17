@@ -185,12 +185,17 @@ Forces:
      (ADR-005 pop-out pattern, shared with the emulator applet in
      ADR-009 D5). One UI code path; two framings.
    - This puts the G6 Console budget at **5 primary journeys + 3
-     overlays + 1 poppable wall** (Marshal's ruling 3). Primary
-     journeys: factory-init & enrol, lineup & VCM, VueGuide+ Studio,
-     Code download campaign, Firmware prefs (ADR-010). Overlays:
-     Trafficking (C6, ADR-006), Theme pack generator (ADR-013), and
-     Emulator applet (ADR-009 D5).
-     Poppable wall: Operator Wall at `/wall`.
+     overlays + 1 poppable wall** (Marshal's ruling 3). The primary
+     list above (factory-init & enrol, lineup & VCM, VueGuide+ Studio,
+     Code download campaign, Firmware prefs) was the 2026-12-09
+     framing; the ADR-005 2026-12-12 addendum supersedes it with the
+     app-named primary set **Fleet Operations, VueGuide+ Studio,
+     Master Control, Customer Manager, Firmware Prefs** (Programming
+     Director retired from the primary set; its surfaces fold into
+     Master Control and VueGuide+ Studio). Overlays: Trafficking (C6,
+     ADR-006), Art Director (theme-pack generator, ADR-013), and
+     Emulator applet (ADR-009 D5). Poppable wall: Operator Wall at
+     `/wall`.
 
 4. **Scope limits.**
 
