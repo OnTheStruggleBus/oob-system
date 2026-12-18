@@ -1,9 +1,9 @@
 # ADR-006 — Downlink Seam and Station/Headend Split
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance; ADRs are owner-accepted, AGENTS.md §14 step 10). Authored
-  under Marshal's direction and the 20 rulings recorded in the "Owner
-  direction on record" subsection below.
+- **Status:** Accepted — Marshal, 2026-12-11 (orchestrator session
+  determination; ADRs are owner-accepted, AGENTS.md §14 step 10).
+  Authored under Marshal's direction and the 20 rulings recorded in
+  the "Owner direction on record" subsection below.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role)
 - **Addresses:** the graphics-engine / master-control split explored in
@@ -90,7 +90,9 @@ Forces at play:
 
 1. **The seam is at the modulator adapter, with three sideband wires and
    a fixed program-feed wire.** Downlink delivers content to Oob through
-   exactly these four contracts and nothing else:
+   exactly these four inbound contracts and nothing else. The
+   2026-12-12 amendment adds one outbound-only Oob → Downlink report
+   wire; it does not add a fifth Downlink → Oob content contract:
 
    1. **Program-feed wire (primary).** Downlink emits a **MPEG-2
       Transport Stream (188-byte TS packets)** carrying **PAT and the
@@ -235,7 +237,7 @@ API, collapses the Console journey budget.
   2026-12-09) is **not** folded into W2/W3/W6/W7. ADR-006 scopes the
   Downlink seam; the new workstreams land under their own ADRs (ADR-008
   through ADR-013).
-- The Console budget is **5 primary + 3 overlays + 1 poppable wall** (Marshal, ruling 3, expanded by Marshal on 2026-12-09 during PR #168 review). Primary journeys: factory-init & enroll, lineup & VCM, VueGuide+ Studio, Code download campaign, Firmware prefs (ADR-010). Overlays: Trafficking (C6), Theme pack generator (ADR-013), and the virtual-box Emulator applet (ADR-009 D5). Poppable wall: Operator Wall at `/wall` (ADR-011).
+- The Console budget is **5 primary + 3 overlays + 1 poppable wall** (Marshal, ruling 3, expanded 2026-12-09, reshaped 2026-12-12 — see the ADR-005 2026-12-12 addendum for the authoritative primary set). The 2026-12-12 primary set is **Fleet Operations, VueGuide+ Studio, Master Control, Customer Manager, Firmware Prefs**; Programming Director is retired from the primary set and its surfaces fold into Master Control (lineup/VCM) and VueGuide+ Studio (guide mapping). Overlays: Trafficking (C6), Art Director (theme-pack generator, ADR-013), and the virtual-box Emulator applet (ADR-009 D5). Poppable wall: Operator Wall at `/wall` (ADR-011).
 - Three transports grow `oob-guide` a transport-agnostic record-fetching
   abstraction behind one trait; three transport implementations each have
   their own integration tests. FTP integration gets a dedicated capture
@@ -263,7 +265,7 @@ API, collapses the Console journey budget.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR; the downstream ADRs in this batch
+1. [x] Marshal accepted this ADR on 2026-12-11; the downstream ADRs in this batch
    (ADR-007 through ADR-013) and the addenda to ADR-002, ADR-003 and
    ADR-005 land in the same commit.
 2. [ ] oob-architect: `docs/architecture/downlink-seam.md` design note
@@ -280,3 +282,66 @@ API, collapses the Console journey budget.
    signaling and in-band program QAM (F-DES-11, Oob r1); Downlink's
    design redoes it against a valid in-band J.83 Annex B channel
    (Marshal, 2026-12-10, PR #168 design-conflict walk-through).
+
+## Amendment — 2026-12-12 (Marshal, orchestrator session 2026-12-12)
+
+This amendment extends Decision 1 by adding a **fifth seam wire** —
+the only extension this batch makes to ADR-006. The seam is now at
+the modulator adapter with three sideband wires (library/metadata,
+listings-feed, lineup/VCM mirror), a fixed program-feed wire, **and**
+one outbound-only monthly report wire from Oob to Downlink. F6-4
+holds: `upstream-report` is the only Oob → Downlink *write*
+direction in the seam; it carries no operational state, and Downlink
+cannot mutate Oob state through it.
+
+### Fifth seam wire: `upstream-report`
+
+- **Name:** `upstream-report`.
+- **Direction:** Oob → Downlink, **outbound-only**.
+- **Shape:** one-way **monthly rollup** delivered as a **file drop**
+  with two companion artefacts — **CSV** (one row per report line,
+  for spreadsheet handling) and **XML** (NCTA-style per-event detail
+  attachment). Exact field set lands with the first capture under
+  `lab/captures/downlink-upstream-report/` on the first Downlink
+  stand-up (same oracle rule the other four wires follow per
+  AGENTS.md §2).
+- **Cadence:** **monthly rollup default**. Out-of-cycle emission
+  requires **owner-role + a short-lived confirmation token** (F6-10)
+  — a destructive-class operation because it names the plant's rate
+  and churn posture outward.
+- **Coverage:** PPV license fees, per-package carriage counts,
+  subscriber churn totals (all computed off the ADR-011 2026-12-12
+  amendment's entity set — `invoice_line kind=ppv`, `subscription`,
+  `subscriber` churn transitions).
+- **F6-4 (one write path per repo).** Oob writes outbound; Downlink
+  stores **receipt metadata append-only**. There is **no write-back
+  path from Downlink**: Downlink cannot update, reject or acknowledge
+  an Oob-written report in a way that mutates Oob state. This is the
+  **only** Oob → Downlink *write* direction in the seam, and it
+  carries **no operational state** — lineup, library, listings,
+  theme-pack editorial and station authority remain
+  Downlink → Oob read-only or Downlink-internal. One-way carriage
+  counts out to Downlink are a reporting artefact, not a shared
+  schedule.
+- **Transport.** **File drop or rsync** baseline, mirroring the
+  default/offline-friendly transport ADR-006 D1.2 and D1.3 use for
+  the library/metadata and listings-feed wires. JSON/HTTPS is not
+  required for this wire; adding another transport later is a
+  separate ADR.
+
+The seam contract in
+[`docs/architecture/downlink-seam.md`](architecture/downlink-seam.md)
+is extended in the same commit with a new section documenting this
+wire's on-the-wire shape. `docs/facts.yaml`'s `sister_project.seam_wires`
+list grows one entry (`upstream_report_outbound`) in the same commit.
+
+### Table update (Decision 2, "Clean split with the interactive-guide
+carve-out")
+
+A new row is read into Decision 2's owner table by this amendment
+(the table itself is not rewritten here; the fifth wire's owners are
+listed below for traceability):
+
+| Concern | Owner |
+| --- | --- |
+| Upstream-report monthly rollup (PPV fees, carriage counts, churn) | Oob (`oob-dac` writes outbound; Downlink receives append-only) |

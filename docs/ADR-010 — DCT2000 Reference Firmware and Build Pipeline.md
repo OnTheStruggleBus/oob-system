@@ -1,7 +1,6 @@
 # ADR-010 — DCT2000 Reference Firmware and Build Pipeline
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance)
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role);
   oob-dev-core (consulted on the build orchestrator; AGENTS.md §14
@@ -274,7 +273,7 @@ discipline.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-architect: ADR-003 addendum names the `firmware_prefs` and
    `firmware_revision` Layer-1 rows; the §4 directory grows
    `firmware/dct2000/`; AGENTS.md §10 grows the m68k cross-toolchain
@@ -284,3 +283,65 @@ discipline.
 4. [ ] oob-scrum: the **`sacrificial-unit-verified`** label is created
    and attached at G4 on any firmware-subtree or physical-DCT2000 card
    (ruling 8); board README update outside this ADR.
+
+## Addendum — 2026-12-12 (Marshal, orchestrator session 2026-12-12)
+
+### VueGuide+ Studio → `firmware_prefs` hand-off
+
+Marshal's 2026-12-12 orchestrator-session ruling on D4 records how
+**VueGuide+ Studio** (one of the five primary journeys after the
+ADR-005 2026-12-12 addendum) hands off to the **Firmware Prefs**
+primary journey. The ruling is deliberately light: an explicit
+operator action, three named fields, no auto-rebuild.
+
+- **Hand-off shape — "Apply to firmware" button.** VueGuide+ Studio
+  gains an explicit **"Apply to firmware"** button that writes the
+  named fields below to `firmware_prefs`. **There are no implicit
+  writes.** Editing a listing, changing a theme preview, saving a
+  Studio draft or publishing guide data does not modify
+  `firmware_prefs` on its own.
+- **Fields that land in `firmware_prefs`.** Three fields only, all
+  drawn from the existing columns in Decision 3:
+  - the chosen **theme-pack reference** (writes
+    `firmware_prefs.palette_ref`, and `firmware_prefs.splash_bitmap_ref`
+    where the theme pack carries an on-box splash);
+  - the **boot-time guide-shape** — i.e., the bundled VueGuide+
+    variant and its channel-list hint (writes
+    `firmware_prefs.vueguide_variant`);
+  - the **operator-name string** (writes
+    `firmware_prefs.operator_name_string`).
+- **Fields that do NOT land in `firmware_prefs`.** **Listings
+  themselves are not firmware preferences.** Listings continue to
+  flow through the listings consumer path landed by issue #123,
+  writing to its own `oob-dac` tables and feeding the carousel at
+  runtime. Compile-time baking (Decision 9) still governs the three
+  fields above; listings remain runtime-fetched from the carousel by
+  the box.
+- **Regenerate trigger is operator-explicit.** Prefs changes do
+  **not** auto-rebuild firmware. Regeneration is triggered by the
+  **operator-explicit `regenerate` verb** on the Firmware Prefs
+  applet (issue #148), calling the `oob-fwbuild` orchestrator from
+  Decision 10. The full sequence is unchanged:
+  Studio "Apply to firmware" → `firmware_prefs` row updated → operator
+  opens Firmware Prefs → `regenerate` → new `firmware_revision` →
+  CDL campaign.
+- **F6-4 (one write path per repo).** `oob-dac` owns `firmware_prefs`;
+  Studio's "Apply to firmware" button writes **through the F6-10
+  policy layer** (issue #23) like every other Console edit —
+  owner-role, confirmation token for destructive operations, dry-run
+  default, audit log. Direct writes to `firmware_prefs` from any
+  other crate or process remain a drift finding.
+- **No schema change.** Decision 3 already carries
+  `firmware_prefs.palette_ref`, `firmware_prefs.splash_bitmap_ref`,
+  `firmware_prefs.vueguide_variant` and
+  `firmware_prefs.operator_name_string`. This hand-off writes to
+  existing columns; no migration lands with this addendum.
+
+Rationale: Marshal's 2026-12-12 directive houses VueGuide+ Studio as
+one of five primary journeys. Studio authors the guide; Firmware
+Prefs projects three of those authored fields into the box firmware
+build. Keeping the hand-off explicit (named button, named fields,
+named regenerate verb) preserves ADR-010 Decision 9's **operator-
+controlled compile input** stance — theming is not a design surface
+on the box, and it is not an implicit side effect of a guide edit
+either.
