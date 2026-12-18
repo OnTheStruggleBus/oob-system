@@ -1,0 +1,157 @@
+"""Inject adapters: oob-dac admin API (#27) and oob-mux pull seam (#15).
+
+Both are **stubs** for the #190 scaffold. The architect note
+(#190 comment #7826281725) fixes the contract:
+
+* ``AdminApiClient`` targets the three verbs the AUTH worked example
+  needs — ``POST /units/{serial}/auth``, ``GET /units/{serial}/state``,
+  ``GET /audit?op=auth&since=...``. The real client reads
+  ``OOB_HARNESS_ADMIN_BASE_URL`` and talks REST once #27 lands; until
+  then it falls back to :class:`MockAdminApi` which returns canned
+  responses sufficient to drive the fixtures.
+* :class:`SeamClient` for the #15 AF_UNIX pull seam. Lab-mode-only: it
+  refuses to open unless ``OOB_HARNESS_LAB_MODE=1`` AND the experiment
+  declares the pull seam. The scaffold ships a refusing stub — real seam
+  wiring arrives with a real box (G1 follow-up #191).
+
+**Policy-layer boundary (F6-11, F6-10):** every inject goes through
+oob-dac's command layer. The harness never dials around it.
+"""
+
+from __future__ import annotations
+
+import os
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+
+
+LAB_MODE_ENV = "OOB_HARNESS_LAB_MODE"
+ADMIN_BASE_ENV = "OOB_HARNESS_ADMIN_BASE_URL"
+
+
+class InjectError(RuntimeError):
+    """Inject could not be performed; message explains the seam and cause."""
+
+
+@dataclass
+class InjectResult:
+    submission_id: str
+    seam: str
+    detail: dict[str, object]
+
+
+class MockAdminApi:
+    """Canned responses for the AUTH worked example.
+
+    The verb set matches the architect note:
+      - ``POST /units/{serial}/auth`` returns a submission id;
+      - ``GET /units/{serial}/state`` returns the last-known OSD/d-screen
+        state (secondary cross-check; the capture rig is the oracle);
+      - ``GET /audit?op=auth&since=...`` returns the policy-layer audit
+        entries the harness correlates against.
+    """
+
+    def __init__(self) -> None:
+        self._submissions: dict[str, dict[str, object]] = {}
+        self._audit: list[dict[str, object]] = []
+
+    def post_auth(
+        self, serial: str, args: dict[str, object] | None = None
+    ) -> dict[str, object]:
+        sid = f"mock-auth-{serial}-{len(self._submissions) + 1:04d}"
+        entry = {
+            "submission_id": sid,
+            "serial": serial,
+            "op": "auth",
+            "args": dict(args or {}),
+        }
+        self._submissions[sid] = entry
+        self._audit.append(entry)
+        return {"submission_id": sid}
+
+    def get_state(self, serial: str) -> dict[str, object]:
+        return {
+            "serial": serial,
+            "osd": "AUTH",  # hypothesized; the capture rig is the oracle
+            "d02": "E 00",
+        }
+
+    def get_audit(
+        self, op: str = "auth", since: str | None = None
+    ) -> list[dict[str, object]]:
+        return [e for e in self._audit if e.get("op") == op]
+
+
+class AdminApiClient:
+    """Thin REST client that falls back to the mock when offline.
+
+    The admin API's shape is pinned to the architect note's three verbs
+    only. When #27 lands we swap in codegen from its openapi.json
+    without touching callers.
+    """
+
+    def __init__(
+        self,
+        base_url: str | None = None,
+        mock: MockAdminApi | None = None,
+    ) -> None:
+        self.base_url = base_url or os.environ.get(ADMIN_BASE_ENV)
+        self._mock = mock if mock is not None else MockAdminApi()
+
+    def _reachable(self) -> bool:
+        if not self.base_url:
+            return False
+        try:
+            with urllib.request.urlopen(  # noqa: S310 — probe, timeout-bound
+                self.base_url, timeout=0.25
+            ):
+                return True
+        except (urllib.error.URLError, OSError):
+            return False
+
+    def inject(self, serial: str, args: dict[str, object]) -> InjectResult:
+        if self._reachable():  # pragma: no cover — no real server in CI
+            # When #27 lands: POST f"{self.base_url}/units/{serial}/auth"
+            # with JSON=args, parse submission_id, return InjectResult.
+            raise InjectError(
+                "real admin API reachable; the scaffold has no live client"
+                " (follow-up when #27 lands)"
+            )
+        res = self._mock.post_auth(serial, args)
+        return InjectResult(
+            submission_id=str(res["submission_id"]),
+            seam="admin-api",
+            detail={"mock": True, "serial": serial},
+        )
+
+
+class SeamClient:
+    """``oob-mux`` pull seam adapter — lab-mode-only (F6-11).
+
+    The scaffold refuses every call unless the experiment declares the
+    pull seam AND ``OOB_HARNESS_LAB_MODE=1`` is set. Real seam dial-in
+    arrives with a real box (G1 follow-up #191). The refusal here mirrors
+    what the real adapter will do if it cannot confirm ``lab_mode=on`` on
+    the admin API gate.
+    """
+
+    def inject(self, _serial: str, _args: dict[str, object]) -> InjectResult:
+        if os.environ.get(LAB_MODE_ENV) != "1":
+            raise InjectError(
+                "pull-seam inject requires OOB_HARNESS_LAB_MODE=1 "
+                "(F6-11 / #190 architect-note §1)"
+            )
+        raise InjectError(
+            "pull-seam inject is a scaffold stub; real wiring lands with "
+            "the capture rig (#45) and the G1 real-box experiment (#191)"
+        )
+
+
+def inject_for(experiment_seam: str) -> AdminApiClient | SeamClient:
+    """Pick the adapter for an experiment's declared seam."""
+    if experiment_seam == "admin-api":
+        return AdminApiClient()
+    if experiment_seam == "pull-seam":
+        return SeamClient()
+    raise InjectError(f"unknown seam {experiment_seam!r}")

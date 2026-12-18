@@ -1,0 +1,25 @@
+// AUTH payload template — #190 scaffold worked example.
+//
+// Status: hypothesized. This is a plausible SHAPE of a DAC AUTH
+// message for a DCT2000-class unit, written from the manuals and the
+// Reproduction Plan. It is NOT a box-accepted payload — the harness
+// only hashes this file canonically for the verdict JSON's
+// `template_hash` and the real wire-format catalog (oob-msg) lives
+// elsewhere and promotes to `verified` only via a separate PR that
+// references a committed capture (AGENTS.md §5 F6-6/F6-7).
+//
+// The template keeps a comment-friendly JSONC shape for readability;
+// the harness never parses it — only its bytes matter for the hash.
+//
+// Period-authentic field names come from the DAC message vocabulary
+// (serial, UA, provider_id 0x0000/0x0001, class budget).
+{
+  "message": "AUTH",
+  "provider_id": "0x0000",
+  "unit": {
+    "serial": "{{serial}}",
+    "ua": "0x00000000"
+  },
+  "effective": "immediate",
+  "notes": "hypothesized; shape only; no box has accepted this template"
+}
