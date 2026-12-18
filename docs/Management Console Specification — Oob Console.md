@@ -431,9 +431,14 @@ stub does not add logic that the API does not expose.
 ## 6. Non-goals
 
 - **Not a SEM-EM replacement** (§4.7 boundary).
-- **No billing/subscriber-management runtime in the current Console phases.** Customer Manager and Move/Add/Change are owner-authorized future-state design surfaces; S5 scheduling and backend ownership remain separate decisions. The period DAC interfaced
-  to billing; we have no subscribers to bill. The purchase/poll ledger
-  (§4.11) is a log, not an invoice pipeline.
+- **No external billing/subscriber-management runtime.** The period DAC
+  interfaced to upstream billing; Oob replaces that with an in-system
+  Customer Manager journey (ADR-005 2026-12-12 addendum) whose
+  persistence lives in `oob-dac` sqlite (ADR-011 2026-12-12 amendment,
+  closing D2). The purchase/poll ledger (§4.11) remains a log, and all
+  subscribers are fictional (`simulated` marker); no real payment
+  credentials or invoice pipeline is created. Integration with any
+  external billing system is out of scope.
 - **No multi-tenancy.** One operator, one estate, hubs are sites not
   tenants.
 - **No internet exposure, ever.** LAN/WireGuard bind only; museum-mode
