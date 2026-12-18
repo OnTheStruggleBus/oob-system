@@ -81,6 +81,33 @@ class VerdictJsonTests(unittest.TestCase):
             self.assertEqual(disk["captures"][0]["kind"], "front-panel-ocr")
 
 
+class VerdictStatusLabelGuardTests(unittest.TestCase):
+    def test_writer_rejects_verified(self) -> None:
+        # R192-A2: public-surface defense-in-depth for F6-7. The
+        # schema already rejects this at parse time; the writer
+        # refuses again in case a caller bypasses the schema.
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "verdict.json"
+            with self.assertRaises(ValueError) as ctx:
+                vd.write_verdict(
+                    out_path=out,
+                    experiment="e",
+                    commit_sha="abc",
+                    template_hash_="sha256:0",
+                    seam="admin-api",
+                    started_at="2026-12-17T00:00:00Z",
+                    finished_at="2026-12-17T00:00:01Z",
+                    predicate_name="ocr_contains",
+                    predicate_args={"needle": "x"},
+                    captures=[],
+                    status_label="verified",
+                    verdict=vd.PASS,
+                    reason="",
+                )
+            self.assertIn("verified", str(ctx.exception))
+            self.assertFalse(out.exists())
+
+
 class TemplateHashTests(unittest.TestCase):
     def test_hash_is_stable_and_prefixed(self) -> None:
         with tempfile.NamedTemporaryFile("wb", delete=False) as f:

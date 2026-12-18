@@ -96,6 +96,42 @@ class ExperimentFileTests(unittest.TestCase):
             with self.assertRaises(ExperimentError):
                 Experiment.from_file(p)
 
+    def test_path_traversal_name_rejected(self) -> None:
+        # R192-A1: name is a path segment under the captures root;
+        # '..' and separators must be rejected before the runner can
+        # use it to build a path.
+        for bad in ("../pwned", "../../etc", "a/b", "a\\b", ".hidden", ""):
+            with self.subTest(name=bad):
+                with tempfile.TemporaryDirectory() as td:
+                    p = Path(td) / "bad.toml"
+                    p.write_text(
+                        f'name = {bad!r}\n'
+                        'description = "x"\n'
+                        '[inject]\nseam = "admin-api"\ntemplate = "t"\n'
+                        '[capture]\nkinds = ["rs232"]\n'
+                        '[predicate]\nname = "ocr_contains"\n',
+                        encoding="utf-8",
+                    )
+                    with self.assertRaises(ExperimentError) as ctx:
+                        Experiment.from_file(p)
+                    self.assertIn("name=", str(ctx.exception))
+
+    def test_simple_name_accepted(self) -> None:
+        for good in ("auth", "auth-smoke", "auth_smoke", "auth.v2", "a1"):
+            with self.subTest(name=good):
+                with tempfile.TemporaryDirectory() as td:
+                    p = Path(td) / "ok.toml"
+                    p.write_text(
+                        f'name = {good!r}\n'
+                        'description = "x"\n'
+                        '[inject]\nseam = "admin-api"\ntemplate = "t"\n'
+                        '[capture]\nkinds = ["rs232"]\n'
+                        '[predicate]\nname = "ocr_contains"\n',
+                        encoding="utf-8",
+                    )
+                    exp = Experiment.from_file(p)
+                    self.assertEqual(exp.name, good)
+
     def test_pull_seam_parses(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "ok.toml"

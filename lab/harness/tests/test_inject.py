@@ -46,6 +46,20 @@ class AdminApiClientTests(unittest.TestCase):
         self.assertTrue(res.detail["mock"])
         self.assertTrue(res.submission_id.startswith("mock-auth-"))
 
+    def test_reachable_rejects_non_http_scheme(self) -> None:
+        # R192-A4: a misconfigured base URL (file://, ftp://, …) must
+        # not be probed by urllib. The client falls back to the mock.
+        for bad in (
+            "file:///etc/passwd",
+            "ftp://example/",
+            "",
+        ):
+            with self.subTest(base_url=bad):
+                client = AdminApiClient(base_url=bad)
+                self.assertFalse(client._reachable())
+                res = client.inject("SIM", {})
+                self.assertTrue(res.detail["mock"])
+
 
 class SeamClientTests(unittest.TestCase):
     def test_refuses_without_lab_mode(self) -> None:
@@ -54,12 +68,15 @@ class SeamClientTests(unittest.TestCase):
             SeamClient().inject("SIM", {})
         self.assertIn("OOB_HARNESS_LAB_MODE", str(ctx.exception))
 
-    def test_refuses_with_lab_mode_as_stub(self) -> None:
+    def test_refuses_with_lab_mode_env_but_no_dac_gate(self) -> None:
+        # R192-A3: even with the env gate set, the scaffold refuses
+        # because the admin-API lab_mode=on dial (design-note §1 gate
+        # 2) is not wired yet (#27 pending; #191 wires it).
         os.environ["OOB_HARNESS_LAB_MODE"] = "1"
         try:
             with self.assertRaises(InjectError) as ctx:
                 SeamClient().inject("SIM", {})
-            self.assertIn("scaffold stub", str(ctx.exception))
+            self.assertIn("lab_mode=on", str(ctx.exception))
         finally:
             os.environ.pop("OOB_HARNESS_LAB_MODE", None)
 

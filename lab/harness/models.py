@@ -20,9 +20,15 @@ unless ``OOB_HARNESS_LAB_MODE=1`` is set in the environment.
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+
+# ``name`` becomes a path segment under the captures root (R192-A1).
+# A deliberately strict allowlist keeps ``..``, path separators and
+# shell metacharacters out of the run-dir path by construction.
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 SEAM_ADMIN_API = "admin-api"
 SEAM_PULL = "pull-seam"
@@ -89,6 +95,14 @@ class Experiment:
             raise ExperimentError(
                 f"{source}: missing required field {exc.args[0]!r}"
             ) from exc
+
+        if not NAME_RE.fullmatch(name):
+            raise ExperimentError(
+                f"{source}: name={name!r} must match {NAME_RE.pattern}"
+                " (R192-A1: name is a path segment under the captures root;"
+                " path separators, '..', spaces and shell metacharacters"
+                " are rejected)"
+            )
 
         if status_label not in STATUS_LABELS:
             raise ExperimentError(

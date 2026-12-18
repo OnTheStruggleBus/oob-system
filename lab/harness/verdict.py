@@ -46,6 +46,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import HARNESS_VERSION
+from .models import STATUS_LABELS
 
 # Import PASS/FAIL/INCOMPLETE + EXIT from flowgraphs/run_verdict.py. The
 # flowgraphs dir is not a package (keeping its GRC-adjacent layout), so
@@ -111,7 +112,21 @@ def write_verdict(
     verdict: str,
     reason: str,
 ) -> dict:
-    """Write and return the verdict JSON."""
+    """Write and return the verdict JSON.
+
+    Defense-in-depth (R192-A2): the writer refuses a ``status_label``
+    outside :data:`~lab.harness.models.STATUS_LABELS`. F6-6/F6-7
+    forbid the harness from writing ``verified``; the schema in
+    :mod:`lab.harness.models` already enforces this on the input
+    side, but ``write_verdict`` is public surface and the check is
+    cheap.
+    """
+    if status_label not in STATUS_LABELS:
+        raise ValueError(
+            f"status_label={status_label!r} must be one of "
+            f"{sorted(STATUS_LABELS)}"
+            " (the harness never writes 'verified', F6-6/F6-7)"
+        )
     payload = {
         "experiment": experiment,
         "harness_version": HARNESS_VERSION,

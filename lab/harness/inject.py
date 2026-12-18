@@ -100,10 +100,15 @@ class AdminApiClient:
         self._mock = mock if mock is not None else MockAdminApi()
 
     def _reachable(self) -> bool:
-        if not self.base_url:
+        # R192-A4: restrict the probe to http/https so a misconfigured
+        # OOB_HARNESS_ADMIN_BASE_URL (file://, ftp://, …) cannot ask
+        # urllib to open something that is not an HTTP endpoint.
+        if not self.base_url or not self.base_url.startswith(
+            ("http://", "https://")
+        ):
             return False
         try:
-            with urllib.request.urlopen(  # noqa: S310 — probe, timeout-bound
+            with urllib.request.urlopen(  # noqa: S310 — probe, timeout-bound, scheme-restricted above
                 self.base_url, timeout=0.25
             ):
                 return True
@@ -129,20 +134,53 @@ class AdminApiClient:
 class SeamClient:
     """``oob-mux`` pull seam adapter — lab-mode-only (F6-11).
 
-    The scaffold refuses every call unless the experiment declares the
-    pull seam AND ``OOB_HARNESS_LAB_MODE=1`` is set. Real seam dial-in
-    arrives with a real box (G1 follow-up #191). The refusal here mirrors
-    what the real adapter will do if it cannot confirm ``lab_mode=on`` on
-    the admin API gate.
+    The scaffold refuses every call unless **both** gates are satisfied
+    (R192-A3, from the oob-architect design note on #190 §1):
+
+    1. the local environment declares ``OOB_HARNESS_LAB_MODE=1``, and
+    2. the oob-dac admin API confirms ``lab_mode=on`` on the install
+       (reusing #23's owner-role + confirmation-token pattern, same
+       shape as the sacrificial-only CDL lock).
+
+    The scaffold implements (1) as the env check below and (2) as the
+    :meth:`_assert_lab_mode_on_dac` stub, which raises until the real
+    admin API (#27) exposes a ``lab_mode`` gate. Real seam dial-in
+    arrives with the G1 real-box experiment (#191); this class's
+    docstring is the contract the follow-up must satisfy before the
+    stub is replaced.
     """
+
+    def __init__(
+        self, admin_api: AdminApiClient | None = None
+    ) -> None:
+        # Held but not used in the scaffold — see _assert_lab_mode_on_dac.
+        # #191 wires the real check through this client.
+        self._admin_api = admin_api
+
+    def _assert_lab_mode_on_dac(self) -> None:
+        """Design-note §1 gate (2): admin-API says ``lab_mode=on``.
+
+        The scaffold cannot confirm this yet (no real admin API). We
+        raise rather than silently pass so #191 cannot accidentally
+        ship a pull-seam inject that bypasses the policy layer.
+        """
+        raise InjectError(
+            "pull-seam inject requires admin-API lab_mode=on; the "
+            "scaffold cannot confirm this (oob-dac admin API #27 "
+            "pending). The G1 real-box experiment (#191) wires the "
+            "real check."
+        )
 
     def inject(self, _serial: str, _args: dict[str, object]) -> InjectResult:
         if os.environ.get(LAB_MODE_ENV) != "1":
             raise InjectError(
                 "pull-seam inject requires OOB_HARNESS_LAB_MODE=1 "
-                "(F6-11 / #190 architect-note §1)"
+                "(F6-11 / #190 architect-note §1 gate 1)"
             )
-        raise InjectError(
+        # Gate (2): the admin-API dial. Scaffold stub raises
+        # unconditionally; #191 replaces this with a real call.
+        self._assert_lab_mode_on_dac()
+        raise InjectError(  # pragma: no cover — unreachable while gate 2 raises
             "pull-seam inject is a scaffold stub; real wiring lands with "
             "the capture rig (#45) and the G1 real-box experiment (#191)"
         )
