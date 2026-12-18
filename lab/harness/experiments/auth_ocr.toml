@@ -1,0 +1,28 @@
+# #190 scaffold worked example — AUTH injection → OCR contains "AUTH".
+#
+# Status: hypothesized (the harness never writes "verified"; F6-6/F6-7).
+# Seam: admin-api (the default per the architect note on #190; the pull
+# seam is lab-mode-only). Capture: front-panel OCR + RS-232; mock reader
+# copies from the sibling fixtures/ dir so the scaffold runs box-free.
+# The G1 real-box experiment follow-up is #191.
+
+name = "auth-smoke"
+description = "AUTH injection to a DCT2000; front-panel OSD reads AUTH"
+status_label = "hypothesized"
+
+[inject]
+seam = "admin-api"
+# The payload template is period-authentic in shape (AUTH TLV for a DAC
+# unit, hypothesized — see the file's own comment); the harness only
+# hashes it canonically for the verdict JSON.
+template = "../templates/auth.jsonc"
+args = { serial = "SIM-0000-0000-0001" }
+
+[capture]
+kinds = ["front-panel-ocr", "rs232"]
+timeout_s = 5.0
+fixtures = "../fixtures/auth_ocr"
+
+[predicate]
+name = "ocr_contains"
+args = { needle = "AUTH" }

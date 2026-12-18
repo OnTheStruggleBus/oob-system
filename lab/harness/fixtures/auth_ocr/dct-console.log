@@ -1,0 +1,7 @@
+# Canned RS-232 scrape for the scaffold's worked example.
+# Status: hypothesized. Hand-written to the shape a DCT2000 d-screen
+# dump would carry after an AUTH, so the scaffold's rs232_matches
+# predicate has something to chew on. No real box produced this log.
+d 02
+STATE: AUTH
+E 00
