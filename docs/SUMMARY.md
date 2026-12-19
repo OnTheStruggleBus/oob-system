@@ -44,6 +44,7 @@
   - [oob-tx-flowgraph](protocol/oob-tx-flowgraph.md)
   - [seam](protocol/seam.md)
 - [Architecture](architecture/README.md)
+  - [console-communication-needs](architecture/console-communication-needs.md)
   - [downlink-seam](architecture/downlink-seam.md)
   - [oob-dac-command](architecture/oob-dac-command.md)
   - [oob-dac-config](architecture/oob-dac-config.md)
