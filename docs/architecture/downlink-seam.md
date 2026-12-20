@@ -116,6 +116,43 @@ them. The Oob side depends only on this document and on ADR-006.
 - **Write path.** None. Downlink never writes any of these; F6-4
   reaffirmed.
 
+## 5. Upstream-report wire (Oob → Downlink; outbound-only)
+
+Added by the ADR-006 2026-12-12 amendment (Marshal's orchestrator
+session, 2026-12-12). This is the **only** Oob → Downlink *write*
+direction in the seam. §4 above is read-only; §5 writes outbound
+only, carries no operational state, and Downlink cannot mutate Oob
+state through it (F6-4 preserved).
+
+- **Direction:** Oob → Downlink.
+- **Transport:** file drop or rsync — the default/offline-friendly
+  pair from §2 and §3 (JSON/HTTPS is not required; adding another
+  transport later is a separate ADR, per the ADR-006 amendment).
+- **Cadence:** monthly rollup default. Out-of-cycle emission requires
+  owner-role + a short-lived confirmation token (F6-10).
+- **Shape (file drop):** two companion files per rollup under a
+  Downlink-agreed root:
+  - `upstream-report-YYYY-MM.csv` — one row per report line (PPV
+    license fee, per-package carriage count, churn total); columns
+    pinned with the first capture.
+  - `upstream-report-YYYY-MM.xml` — **NCTA-style per-event detail
+    attachment**; schema pinned with the first capture.
+- **Coverage.** PPV license fees (from `invoice_line` rows with
+  `kind=ppv`), per-package carriage counts (from `subscription`
+  rows), and subscriber churn totals (from `subscriber` state
+  transitions) — all computed off the ADR-011 2026-12-12 amendment's
+  entity set, which places these tables in `oob-dac` sqlite at
+  durability `critical`.
+- **F6-4.** Oob writes outbound; Downlink stores receipt metadata
+  append-only. There is **no write-back path from Downlink**;
+  Downlink cannot update, reject or acknowledge the report in a way
+  that mutates Oob state.
+- **Oracle.** First Downlink stand-up produces
+  `lab/captures/downlink-upstream-report/` — a one-cycle CSV+XML
+  companion pair against a seeded fictional account set, with the
+  exact field/schema pinned at that capture (§2 box-as-oracle rule
+  extended to wire-as-oracle).
+
 ## FTP layout note
 
 Tribune TMS-shaped (Marshal's ruling 17): the labber's FTP root holds
@@ -140,6 +177,30 @@ first Downlink stand-up will produce:
 
 These captures become the acceptance evidence for the three-transport
 consumer abstraction in `oob-guide`. No capture = not evidence (§2).
+
+## Theme-pack format (shared Oob↔Downlink contract)
+
+Per ADR-013 (accepted Marshal 2026-12-11), the theme-pack JSON manifest
+format is a shared contract across the Oob/Downlink seam: Oob consumes
+theme packs for OSD palette, Console shell, firmware prefs (ADR-010) and
+the Prevue renderer; Downlink consumes the same format for asset generation
+(Art Director applet). Both projects use the same validators, the same
+`pack_kind` discriminator (`scenario`, `theme`, `brand_skin`,
+`box_type_profile`, `message_template`), and the same import/export path
+(ADR-003 §4 community packs). Oob is the format's authoritative source;
+Downlink picks it up unchanged. The shared format is a file format, not a
+fifth seam wire: Downlink's station content still reaches Oob over the four
+flows above (ADR-006 D1, D7).
+
+The shared format must pin, in its versioned schema, the media-readiness
+fields station graphics need: dimensions, frame or still duration, pixel
+aspect, interlace/raster profile, alpha, audio if present, and stable
+asset identity and digest.
+
+No Downlink editor writes Oob's `firmware_prefs`, lineup, VCM, or plant
+state (ADR-006 D4). Downlink's Art Director designer exports a pack; an
+Oob-authorized import and validation path applies any Oob-owned fields
+(ADR-013 D8).
 
 ## What this note does not decide
 

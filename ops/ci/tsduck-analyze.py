@@ -47,9 +47,21 @@ NULL_PID = 8191
 # ES PIDs (C2..C5), the EMM PID listed in the CAT, and the null PID.
 EXPECTED_PIDS = {0, 1, 256, 257, 258, 259, 260, 512, NULL_PID}
 # Named, justified tolerances (the discipline of ops/docs-facts.toml): a
-# substring of a tsp stderr line -> why it is not a failure. Empty on
-# purpose; add an entry with a `why`, never a blanket ignore.
-ALLOW_STDERR: dict[str, str] = {}
+# substring of a tsp stderr line -> why it is not a failure. Add an
+# entry with a `why`, never a blanket ignore.
+ALLOW_STDERR: dict[str, str] = {
+    # Upstream tsduck prints a one-line release notice on stderr when a
+    # newer tsduck tarball is available on tsduck.io; it has no effect on
+    # tsp's exit code, analysis output, or the stream under test. The
+    # pinned tsduck version lives in CI, so an auto-upgrade on our side
+    # is a separate decision from the runtime signal here. Matches the
+    # fixed prefix so an unrelated "new" or "version" stderr line still
+    # trips the catch-all.
+    "new TSDuck version": (
+        "benign upstream release notice; the pinned tsduck version is a "
+        "CI/image-level decision, not a stream-analysis failure"
+    ),
+}
 
 
 def stream_rate_bps() -> int:
