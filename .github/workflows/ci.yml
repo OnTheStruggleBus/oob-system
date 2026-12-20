@@ -273,10 +273,10 @@ jobs:
     # Pinned to the image the .deb below is built for (ubuntu24).
     runs-on: ubuntu-24.04
     env:
-      TSDUCK_VERSION: 3.45-4798
+      TSDUCK_VERSION: 3.46-5001
       # sha256 of tsduck_${TSDUCK_VERSION}.ubuntu24_amd64.deb as published in
       # the GitHub release's asset digest; a re-published asset fails the check.
-      TSDUCK_SHA256: 0023689f76e75b64e45253771208bcf8ca95b91fbfd0900da097c729f3c39fde
+      TSDUCK_SHA256: 42a973ca3c356e58a342c5b611054026a5676ee1ed1c2465209789eeac406c94
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: install pinned toolchain (rust-toolchain.toml)

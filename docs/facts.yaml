@@ -48,6 +48,7 @@ naming:
   guide_stack: VueGuide+
   operator_ui: Oob Console
   brand_skin: per-deployment config slot   # no preset operator identity ships
+  shell: OobOS                             # ADR-005; the Console desktop shell
   superseded_brand: ArchaiTel              # former placeholder skin; never the current brand
 
 configuration:                     # ADR-003 + Marshal's QA-6/QA-7 rulings
@@ -58,19 +59,23 @@ configuration:                     # ADR-003 + Marshal's QA-6/QA-7 rulings
   sacrificial_only_cdl_lock: per-install owner setting, default on, unlock = F6-10 confirmation token   # QA-7
 
 decisions:
-  ADR-001: proposed (rev 8)
+  ADR-001: accepted 2026-12-11 (rev 8)
   ADR-002: accepted 2026-11-22
   ADR-003: accepted 2026-11-22     # the amended r6 F6-4
-  ADR-004: proposed
-  ADR-005: proposed
-  ADR-006: proposed                # Downlink seam
-  ADR-007: proposed                # DCII scope correction
-  ADR-008: proposed                # QAM modulator adapter abstraction
-  ADR-009: proposed                # Virtual box subsystem (oob-emu)
-  ADR-010: proposed                # DCT2000 reference firmware
-  ADR-011: proposed                # Operator layer
-  ADR-012: proposed                # MCP host integration
-  ADR-013: proposed                # Theming system + Prevue backends
+  ADR-004: accepted 2026-12-11
+  ADR-005: accepted 2026-12-11
+  ADR-005_detail:                  # Console shell and applet contract
+    shell_name: OobOS
+    console_framework: vue3+ts+vite
+    applet_naming: tv_production_metaphor
+  ADR-006: accepted 2026-12-11     # SD-only Downlink seam; captures pending
+  ADR-007: accepted 2026-12-11                # DCII scope correction
+  ADR-008: accepted 2026-12-11                # QAM modulator adapter abstraction
+  ADR-009: accepted 2026-12-11                # Virtual box subsystem (oob-emu)
+  ADR-010: accepted 2026-12-11                # DCT2000 reference firmware
+  ADR-011: accepted 2026-12-11                # Operator layer
+  ADR-012: accepted 2026-12-11                # MCP host integration
+  ADR-013: accepted 2026-12-11                # Theming system + Prevue backends
 
 sister_project:
   name: Downlink                   # ADR-006, Marshal 2026-12-09
@@ -79,12 +84,19 @@ sister_project:
     - library_metadata             # Downlink -> Oob, three transports
     - listings_feed                # Downlink -> Oob, three transports
     - lineup_vcm_mirror            # Oob -> Downlink, read-only
+    - upstream_report_outbound     # Oob -> Downlink, outbound-only monthly rollup (CSV + XML NCTA-style); ADR-006 2026-12-12 amendment. The only Oob->Downlink write direction; carries no operational state; Downlink receipt metadata append-only (F6-4).
   transports: [json_https_pull, file_drop_rsync, ftp]   # Marshal rulings 16, 17
   ftp:
     mode_default: passive          # active opt-in per binding
     anonymous: allowed per binding
   r12_cache: local_file_snapshot_with_ttl                # Marshal ruling 16
-  one_write_path_per_repo: F6-4 reaffirmed               # ADR-006 D4
+  one_write_path_per_repo: F6-4 reaffirmed               # ADR-006 D4; upstream_report_outbound preserves it (outbound-only, no write-back)
+  upstream_report:
+    cadence: monthly_rollup_default
+    off_cycle: F6-10               # owner-role + confirmation token
+    transport: [file_drop, rsync]
+    artefacts: [csv, xml_ncta_style]
+    coverage: [ppv_license_fees, per_package_carriage_counts, subscriber_churn]
 
 scope_correction:                  # ADR-007
   dcii_crypto: removed from committed scope
@@ -99,16 +111,21 @@ workstreams_new:                   # Marshal ruling 1, 2026-12-09
   W9: oob-emu
   W10: operator-layer
   W11: firmware-subtree
+  W-mcp: mcp-host-integration      # ADR-012
+  W-theme: theming-and-prevue-backends   # ADR-013
+  # W-billing retired 2026-12-12: Marshal's orchestrator-session ruling
+  # on D3 resolved ADR-011 D2's persistence owner to oob-dac sqlite
+  # (same file, durability critical), workstream C0, no W-billing.
   W-ops: operations/scenario
   wip_caps:                        # Marshal ruling 7
     W9: 1
     W10: 1
     W11: 1
 
-console_slots:                     # ADR-005 addendum; Marshal ruling 3
+console_slots:                     # ADR-005 addendum; Marshal ruling 3; MVP reshape 2026-12-12
   budget: 5 primary + 3 overlays + 1 poppable wall
-  primary: [factory-init-and-enrol, lineup-and-vcm, vueguide-studio, code-download-campaign, firmware-prefs]
-  overlays: [trafficking-C6, theme-pack-generator, virtual-box-emulator] # emulator per Marshal, 2026-12-09
+  primary: [fleet, vueguide-studio, master-control, customer, firmware-prefs]   # 2026-12-12 reshape: programming-director dropped, customer promoted
+  overlays: [trafficking, art-director, emulator] # emulator per Marshal, 2026-12-09
   poppable_wall:
     name: operator-wall
     url: /wall                     # Marshal ruling 11
@@ -181,13 +198,14 @@ review_dispositions:               # all by Marshal
     state: dispositioned
     date: 2026-12-10
 
-subscriber_persistence_owner: open_pending_billing_spec   # ADR-011 D2 reopened by Marshal, 2026-12-10, PR #168
+subscriber_persistence_owner: oob_dac_sqlite_same_file    # ADR-011 2026-12-12 amendment (Marshal, orchestrator session 2026-12-12): same database file, durability critical, full journal; sole writer oob-dac; workstream C0, no W-billing
 
-console_apps:                      # IDS §5 after ADR-006; this is the Oob-side only
-  primary: [fleet, lineup, downloads, guide, firmware-prefs]
-  overlays: [trafficking, theme-pack-generator, emulator]
+console_apps:                      # IDS §5 after ADR-006; this is the Oob-side only; MVP reshape 2026-12-12
+  primary: [fleet, vueguide-studio, master-control, customer, firmware-prefs]   # ADR-005 2026-12-12 addendum: programming-director dropped from primary; customer promoted (persistence resolved via ADR-011 2026-12-12 amendment)
+  overlays: [trafficking, art-director, emulator]
   poppable_wall: wall
   shell_utilities: [dashboard, discovery, protocol, encryption, phy, return-path, interconnect, ops, terminal, settings]
-  future_state_s5: [customer]      # persistence owner unresolved (ADR-011 D2)
-  downlink_side_not_oob: [programming-director, master-control, graphics-services]   # per ADR-006
+  future_state_s5: []              # customer promoted to primary per 2026-12-12 reshape
+  retired_primary: [programming-director]   # ADR-005 2026-12-12 addendum; folded into master-control (QAM/SEM, VCM) and vueguide-studio (guide mapping, fed-in stations)
+  downlink_side_not_oob: [station-programming, station-master-control, graphics-authoring]   # per ADR-006; Downlink Console names remain its own decision
 

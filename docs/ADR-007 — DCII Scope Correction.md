@@ -1,8 +1,6 @@
 # ADR-007 — DCII Scope Correction (removal of CA crypto from committed scope)
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance). Scope-correction note **NEW-A2** is batched with this
-  ADR's merge per Marshal's ruling 5 (2026-12-09).
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role)
 - **Addresses:** the project's committed scope, specifically the FPK/DCII
@@ -202,7 +200,7 @@ would obscure. Rejected.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR. The Milestones, Reproduction Plan,
+1. [x] Marshal accepted this ADR on 2026-12-11. The Milestones, Reproduction Plan,
    Console spec, and ADR-001 scope-correction edits are included in this
    PR; the AGENTS.md mirror pass is held for its separately directed PR.
 2. [x] oob-architect: update the Milestones, Reproduction Plan, Console

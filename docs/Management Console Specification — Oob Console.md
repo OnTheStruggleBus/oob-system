@@ -19,11 +19,12 @@ SEM has SEM-EM. Oob Console is ours — the single front-end
 through which every setting, message template, lineup, object, campaign,
 and hub is viewed and changed.
 
-Three rules shape it:
+The shell is **OobOS** (ADR-005). Three rules shape it:
 
 1. **API-first, always.** The Console is a *client* of oob-dac's
    WireLink-verb admin API (tokio+axum, plan §8). It has no privileged
-   back door and no state of its own. Anything the UI can do, `curl`, a
+   back door and holds no state of the system (browser-side UI drafts and
+   preferences are not system state; ADR-005 D6). Anything the UI can do, `curl`, a
    script, or the nightly canary can do through the same verbs — the API
    is the product; the Console is its best showcase.
 2. **Fully configurable in-system (ADR-003).** Every setting an operator
@@ -44,16 +45,16 @@ Three rules shape it:
 
 ### Aesthetic
 
-The desktop interface is **OobOS**, with original SGI/Xwindows/Solaris-inspired gray chrome, restrained bevels and depth, movable overlapping applets, and visual data panels. Terminal/phosphor styling is confined to logs and diagnostics. Heavy broadcast-editing surfaces (Programming Director, Master Control, Graphics Services) are **Downlink**-side per ADR-006 and are not Oob apps; the Oob Console carries a narrow Trafficking overlay (C6) for as-run reconciliation only. The detailed [Console Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) records names, typography, window behavior and design-tool acceptance.
+The desktop interface is **OobOS**, with original SGI/Xwindows/Solaris-inspired gray chrome, restrained bevels and depth, movable overlapping applets, and visual data panels. Terminal/phosphor styling is confined to logs and diagnostics. Heavy station programming, Master Control and graphics-editing responsibilities are **Downlink**-side per ADR-006. After the 2026-12-12 MVP reshape (ADR-005 addendum, same batch), Oob's primary journeys are **Fleet Operations**, **VueGuide+ Studio**, **Master Control**, **Customer Manager** (backoffice) and **Firmware Prefs**; the earlier Programming Director primary is **dropped**, with its QAM/SEM management folding into Master Control and its guide mapping into VueGuide+ Studio. Downlink Console names remain a Downlink decision; the Oob Console carries a narrow Trafficking overlay (C6) for as-run reconciliation only. The detailed [Console Interface Design Specification](Console%20Interface%20Design%20Specification%20—%20Oob%20Console.md) records names, typography, window behavior and design-tool acceptance.
 
-Marshal has authorized Customer Manager and subscriber Move/Add/Change **mockups**. They are future S5 design surfaces, not an admission of a billing backend or a change to current C0–C5 gates. Runtime ownership remains unresolved as described in the Billing specification.
+Customer Manager is a **primary journey** after the 2026-12-12 reshape; its persistence owner is `oob-dac` sqlite (same database file, durability `critical`) per the ADR-011 2026-12-12 amendment (same batch). The Downlink read-only embed described in the ADR-005 2026-12-12 addendum (D2) sits inside Customer Manager and VueGuide+ Studio as an in-context widget, not a top-level applet or overlay; it does not change the 5 + 3 + 1 budget.
 
 ## 2. Architecture
 
 ```text
 ┌────────────────────────────────────────────────────────────┐
 │ Browser (bench laptop / tablet / wallboard)                │
-│   SPA — Vite + React + TypeScript, OobOS desktop        │
+│   SPA — Vite + Vue 3 + TypeScript, OobOS desktop         │
 └──────────────┬───────────────────────────────┬─────────────┘
      REST/JSON │                     WebSocket │ (live telemetry)
                ▼                               ▼
@@ -99,8 +100,10 @@ Marshal has authorized Customer Manager and subscriber Move/Add/Change **mockups
   closed-plant doctrine.
 - **Deployment:** one more container. The SPA is static, served by axum
   (or nginx); build in CI, version with the workspace.
-- **Stack rationale:** React+TS for ecosystem and component depth; all
-  real logic stays in Rust. The SPA is deliberately thin so it can be
+- **Stack rationale:** Vue 3 + TypeScript + Vite (ADR-005 D2, accepted
+  2026-12-11): single-file components and Pinia keep the shell and applet
+  contract small, and types come generated from `openapi.json`; all real
+  logic stays in Rust. The SPA is deliberately thin so it can be
   rewritten someday without touching the system of record.
 
 ## 3. The DAC menu, mapped
@@ -386,6 +389,24 @@ guide renders, are set out in the
 | **C4** | M6 | Guide, Ops & Monitoring polish, wallboard |
 | **C5** | S1/S2 | Return Path, Interconnect |
 
+**Applet names (ADR-005, accepted 2026-12-11; primary set reshaped
+2026-12-12)** map onto the phase rows above. After the ADR-005
+2026-12-12 addendum the primary journeys are:
+**Fleet Operations** (factory-init and enrol, trouble tickets, dispatch
+schedule, box transfer; C0 read + unit ops, grows with M2),
+**VueGuide+ Studio** (guide authoring, listings, guide mapping,
+fed-in-stations manager, station-graphics apply; C4),
+**Master Control** (QAM/SEM management, code-download campaigns,
+local-ad scheduling, plant health; C1/C3),
+**Customer Manager** (subscribers, packages/pricing/channel breakdown,
+PPV purchase-on-behalf, invoices, upstream-report queue, viewer stats;
+C0, persistence `oob-dac` sqlite per ADR-011 2026-12-12 amendment),
+and **Firmware Prefs** (ADR-010; §4.7). The earlier **Programming
+Director** primary is dropped (its concerns fold into Master Control
+and VueGuide+ Studio). Overlays are unchanged — **Trafficking** (C6,
+ADR-006), **Art Director** (ADR-013) and **Emulator** (ADR-009 D5) —
+and the poppable **Operator Wall** at `/wall` (ADR-011) is unchanged.
+
 C0 is deliberately thin everywhere except the Lab: the worst outcome
 would be building a beautiful fleet manager before the first box
 connects. The Console earns sections as the headend earns milestones.
@@ -410,9 +431,14 @@ stub does not add logic that the API does not expose.
 ## 6. Non-goals
 
 - **Not a SEM-EM replacement** (§4.7 boundary).
-- **No billing/subscriber-management runtime in the current Console phases.** Customer Manager and Move/Add/Change are owner-authorized future-state design surfaces; S5 scheduling and backend ownership remain separate decisions. The period DAC interfaced
-  to billing; we have no subscribers to bill. The purchase/poll ledger
-  (§4.11) is a log, not an invoice pipeline.
+- **No external billing/subscriber-management runtime.** The period DAC
+  interfaced to upstream billing; Oob replaces that with an in-system
+  Customer Manager journey (ADR-005 2026-12-12 addendum) whose
+  persistence lives in `oob-dac` sqlite (ADR-011 2026-12-12 amendment,
+  closing D2). The purchase/poll ledger (§4.11) remains a log, and all
+  subscribers are fictional (`simulated` marker); no real payment
+  credentials or invoice pipeline is created. Integration with any
+  external billing system is out of scope.
 - **No multi-tenancy.** One operator, one estate, hubs are sites not
   tenants.
 - **No internet exposure, ever.** LAN/WireGuard bind only; museum-mode
