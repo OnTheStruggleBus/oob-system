@@ -1,6 +1,6 @@
 # ADR-001 — Emulated GI/Motorola Cable Headend for DCT2000-Series Revival
 
-- **Status:** Proposed (rev 8) — awaiting approval
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev. (rev 8)
 - **Date:** 2026-11-21
 - **Author:** Marshal
 - **Project codename:** mini-headend
@@ -181,9 +181,10 @@ manuals don't contain — bit-level message layouts — is discovered against th
 boxes themselves: candidate messages flow SDR → box; feedback comes from the
 front-panel state machine, d 01/d 02/d 10 diagnostics, the DCT2500's d 15
 Message-Types screen and RS-232 console, and an SDR sniffer on the STARVUE II
-upstream. Discovery order: SCTE 55-1 spec first (transport framing), then
-structure-guided construction from the §11 semantic payloads, then patents,
-then firmware-assisted parsing, with community captures opportunistic. The
+upstream. Discovery order (per Marshal 2026-12-11): structure-guided construction
+from the DAC 6000 Rev 1.2 §11 semantic payloads first, then patents, then
+firmware-assisted parsing, with ANSI/SCTE 55-1 (2009) as a later cross-check
+when acquired and community captures opportunistic. The
 loop is safe (boxes are already inert; Cold Initialize is the documented
 recovery) and every experiment is logged as a commit so the protocol document
 (O4) grows from reproducible evidence. Detail: "Oob Reproduction Plan —
@@ -221,7 +222,7 @@ mini-headend."
 | # | Milestone | Exit criteria |
 |---|-----------|---------------|
 | ~~M0~~ | ~~Docs + corpus~~ | **Done:** manuals mined; protocol document seeded (Operations Reference + Reproduction Plan §2 catalog) |
-| M0.5 | Spec + PHY conformance | SCTE 55-1 (2009) acquired; flowgraph parameters from spec; real box shows d 02 data activity on our carrier |
+| M0.5 | Spec + PHY conformance | Flowgraph parameters from the manuals and box evidence (SCTE 55-1 is a later cross-check, not an entry criterion — §4 discovery order, Marshal 2026-12-11); real box shows d 02 data activity on our carrier |
 | M1 | OOB on air | Connect message discovered and emitted; ≥1 box leaves `E 01` → `E 00`; d 02 shows data activity + `PID 1 received`; DCT2500 d 15 logs our connect type |
 | M2 | Configure + tune | VCM + time accepted; `CONFI`/`ACQUI`; ≥1 clear 256-QAM channel with A/V |
 | M3 | Retired (ADR-007, 2026-12-09) | No committed encrypted-tier exit criteria |
@@ -248,11 +249,17 @@ M2 is the clear-tier service gate. The former M3 encrypted-tier exit is retired 
 - **R10 — FPK constant + scrambling flavor (retired from committed scope per ADR-007, 2026-12-09).** Any future custom-CA investigation requires a new owner-authorized ADR.
 - **R11 — NEW: wire-format discovery stalls.** If the box-as-oracle loop can't
   converge on the connect message, the whole plan idles at M1. Mitigations in
-  order: SCTE 55-1 transport framing; the §11 semantic payloads as field
-  checklists; multicast-40/24/16 addressing taxonomy as a structural hint;
+  order (§4, Marshal 2026-12-11): the §11 semantic payloads as field
+  checklists, with SCTE 55-1 transport framing as a later cross-check; multicast-40/24/16 addressing taxonomy as a structural hint;
   patents; DCT2500 console/firmware parsing; community captures. Escalation
   rule: if connect isn't cracked within the M1 timebox, re-evaluate against
   opportunistic surplus (a DAC-6000 sighting changes the calculus).
+- **R11 escalation hook (from retired O1, Marshal 2026-12-11).**
+  Opportunistic surplus finds (OM-2000, DAC-6000, RADD, TvPC) carry no
+  planning weight (ADR-001 rev 5; AGENTS.md §11). An R11 escalation —
+  wire-format discovery stall — is the only trigger for promoting a surplus
+  find from opportunism to a planned capability, and only then as scoped by
+  Marshal.
 - **R2 — REDUCED.** Download semantics documented; residual is carousel
   wire-framing via the same discovery loop. Soft-brick mitigations unchanged.
 - **R3 — LARGELY RESOLVED** (Cold Initialize documented; wire format via loop).
@@ -307,26 +314,14 @@ M2 is the clear-tier service gate. The former M3 encrypted-tier exit is retired 
 ## 10. Open items
 
 - ~~**O8**~~ **CLOSED (rev 4).**
-- **O1:** Surplus watch (OM-2000, DAC-6000, RADD, TvPC) — opportunistic only;
-  escalates only per R11.
-- **O2:** Box census (variants, OOB frequencies, E 09/E 11, return modules,
-  firmware revs, IDs, cord dates); designate instrumented DCT2500.
+- **O2:** Box census — variants, OOB frequencies, E 09/E 11 status, return modules, firmware revs, Unit Addresses, CPSC cord dates (§7); read each box's d 10 module list and identify the i-Guide application module + a donor unit (folds in O12 per Marshal, 2026-12-11); designate the instrumented DCT2500. Captures land under `lab/captures/census/`.
 - **O3:** FPK constant + scrambling-flavor plan — retired from committed scope per ADR-007; research is optional only.
-- **O4:** Protocol document — seeded from manuals; grows via discovery-lab
-  commits; tracks wire-format status per message.
-- **O5:** STARFONE bootstrap — simulated-line sniff + box poll counters.
-- **O7:** Acquire ANSI/SCTE 55-1 (2009) — gates M0.5 and discovery step 1.
-- **O9:** Probe DCT2500 RS-232 console.
-- **O10:** Patent pass (General Instrument, ~1993–1999) on OOB messaging and
-  download formats.
+- **O4:** Protocol document — realized as the `oob-msg` crate (AGENTS.md §4). Wire-format status (`documented` / `hypothesized` / `verified` / `reserved` per ADR-007 D2) tracked per message family; mdBook protocol chapters generated from `oob-msg` annotations. Perpetual: grows via discovery-lab commits per §2 discovery order and box-as-oracle.
+- **O7:** ANSI/SCTE 55-1 (2009) — demoted to non-gating per Marshal's 2026-12-11 pivot to structure-guided construction. SCTE 55-1 becomes a later cross-check when acquired; the §11 message-operations catalog from DAC 6000 Rev 1.2 is the primary wire-format source.
 - **O11:** DCII scrambling flavor (DES vs CSA) — retired from committed scope with O3 per ADR-007.
-- **O12:** Guide app residency census — read each box's d 10 module list at O2;
-  identify the i-Guide application module and a donor unit.
-- **O13:** i-Guide listings format discovery — box-as-oracle loop seeded by the
-  Gemstar/StarSight patent trove and DAC Source-ID semantics; self-authored
-  listings content from `lineup.yaml`. Listings are now sourced from the
-  schedule DB (Reproduction Plan, W4 amendment, strategy session 2026-11-24);
-  this decision text is otherwise as recorded.
+- **O13:** i-Guide listings format discovery — box-as-oracle loop seeded by the Gemstar/StarSight patent trove and DAC Source-ID semantics; listings sourced from the schedule DB (Reproduction Plan, W4 amendment, 2026-11-24).
+
+*Closed or moved 2026-12-11 (Marshal): O1 (R11 hook moved to §7), O5 (Backlog issue "STARFONE bootstrap — simulated-line sniff + poll-counter trick", M5), O9 (Backlog issue "Probe DCT2500 RS-232 console"), O10 (Backlog issue "Patent pass (GI, ~1993–1999) on OOB messaging and download formats"), O12 (folded into O2).*
 
 ---
 

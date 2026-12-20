@@ -1,7 +1,6 @@
 # ADR-009 — Virtual Box Subsystem (`oob-emu`)
 
-- **Status:** Proposed — oob-architect, 2026-12-09 (for Marshal's
-  acceptance)
+- **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role);
   oob-dev-core and oob-dev-console (consulted, per AGENTS.md §14 step 3)
@@ -234,7 +233,7 @@ guarantee; harder to attach USB peripherals cleanly.
 
 ## Action items
 
-1. [ ] Marshal: accept this ADR.
+1. [x] Marshal accepted this ADR on 2026-12-11.
 2. [ ] oob-po: shape the W9 issue series under the WIP cap (ruling 7):
    `oob-emu` crate skeleton → `oob-emu-proto` → MPEG-2 decoder →
    on-screen remote applet → USB subsystem → HDHomeRun → m68k harness.

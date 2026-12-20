@@ -197,7 +197,7 @@ F4-6); only a capture in `lab/captures/` promotes a status (AGENTS.md §2).
 | Whole stream | `cargo run -p oob-mux --example gen_stream` | A pure function of its arguments (`ManualClock`, fixed submissions, fixed xorshift seed): 20 000 packets with the class mix of C0 to C5 through the real scheduler, packetizer and pacer. |
 | tsduck | CI job `tsduck analyze`, `ops/ci/tsduck-analyze.py` | The independent oracle over the generated stream: no continuity error, no section tsduck rejects (CRC32 or syntax), no invalid sync or transport error, no PID outside the PAT/PMT/CAT (the null PID is the one allowlisted name), exactly the declared PIDs. Sections tsduck rejects are found by `tstables --invalid-sections`, matched case-insensitively and independent of the exit code. The script's self-test corrupts a copy five ways (bad CRC32, invalid syntax under a valid CRC32, continuity counter, unreferenced PID, sync byte) and requires each to be caught by the gate that owns it, so a dead gate cannot hide behind another. |
 
-Run it locally (tsduck 3.45; `brew install tsduck` or the release package):
+Run it locally (tsduck 3.46; `brew install tsduck` or the release package):
 
 ```text
 cargo run -p oob-mux --example gen_stream -- --out /tmp/oob-gen.ts
