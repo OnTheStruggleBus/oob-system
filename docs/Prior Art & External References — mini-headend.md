@@ -208,7 +208,7 @@ Rev. 2.2, 2005* is an acquisition item (Marshal, 2026-11-29). The facts
 recorded from it in
 [Capture Rig §4.1](Capture%20Rig%20Specification%20—%20mini-headend.md#41-vendor-field-reference-motorola-gbi)
 and
-[Reproduction Plan §4.3](Oob%20Reproduction%20Specification%20—%20mini-headend.md#43-motorola-model-feature-matrix-gbi)
+[Reproduction Plan §4.3](Oob%20Reproduction%20Plan%20—%20mini-headend.md#43-motorola-model-feature-matrix-gbi)
 came from a text extraction; none has been checked against the deck itself.
 Once acquired, the deck is a Motorola copyright document: it is held outside
 the public repository and is never committed. Comparing a fact with the deck
