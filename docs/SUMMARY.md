@@ -61,6 +61,7 @@
 - [Runbook](runbook/README.md)
   - [2026-11-22-docs-build-scaffold](runbook/2026-11-22-docs-build-scaffold.md)
   - [2026-11-28-oob-tx-pull-source](runbook/2026-11-28-oob-tx-pull-source.md)
+  - [2026-12-17-lab-harness-scaffold](runbook/2026-12-17-lab-harness-scaffold.md)
 - [ADR-001-adversarial-review](ADR-001-adversarial-review.md)
 - [ADR-001-adversarial-review-r2](ADR-001-adversarial-review-r2.md)
 - [Reproduction Plan — Adversarial Review r3](Reproduction%20Plan%20—%20Adversarial%20Review%20r3.md)
