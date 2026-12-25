@@ -1197,9 +1197,13 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
   closed, terminated plant radiates nothing of consequence, but this is a
   third reason the dummy-load-first discipline and shielded passives in the
   F3-7 chain are policy, not preference.
-- **Upstream (M5 stretch):** STARVUE II RX at 5–42 MHz is out of Pluto
-  range → buy-list SDR (HackRF One or SDRplay RSP1A). STARFONE phone return
-  unchanged (mgetty modem bank).
+- **Upstream (M5):** STARVUE II RX at 5–42 MHz is out of Pluto
+  and LibreSDR range (AD9361-family LO floor about 70 MHz) → RTL-SDR-class
+  dongle first (RTL-SDR Blog V3 or V4, Hardware Acquisition List P2-1),
+  behind the diplexer and pads in P2-4. HackRF One or SDRplay RSP1A only if
+  the first capture shows the dongle falls short; a HackRF is half-duplex, so one unit cannot be the
+  OOB TX and the receiver at once. STARFONE phone return unchanged (mgetty
+  modem bank).
 
 **Buy list (estate gap):**
 
@@ -1207,9 +1211,9 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
    range-hacked, LibreSDR); the primary is chosen at the G0.5 bench by the
    F4-1 level log. The F4-1 radio-role assignment is superseded per
    AGENTS.md §0 (Marshal, 2026-11-23). HackRF One covers the full hunt
-   table in spec. A second RX SDR
-   (SDRplay RSP1A class) only if STARVUE upstream work wants a dedicated
-   receiver.
+   table in spec. The STARVUE upstream receiver is a separate RTL-SDR-class
+   dongle (Hardware Acquisition List P2-1); an SDRplay RSP1A or a second
+   HackRF only if the first capture shows the dongle falls short.
 2. F3-7 RF chain: 2-way combiner, bandpass filter for the chosen OOB
    carrier, variable attenuators, directional tap/coupler, 75 Ω dummy
    loads, RG6 + F-connectors, splitter for census bench.
@@ -1227,6 +1231,8 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
    O1 surplus watch (F4-2: the ACP-less 507199-002 suffices for clear tier;
    another -001 for full redundancy) — pure opportunism, zero planning
    weight.
+7. Return-path bench parts (diplexer, pads, terminators, adapters):
+   Hardware Acquisition List P2-4. Opportunism; no gate or schedule change.
 
 **Fleet (Marshal's answers):** DCT2000 + DCT2500 confirmed, DVR models
 present, exact variants TBD at census (O2). Consequences: the RS-232
