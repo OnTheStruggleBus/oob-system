@@ -14,16 +14,21 @@ Covers:
 * R207-2: a broken experiment, environment or predicate argument is
   INCOMPLETE (exit 3), never FAIL (exit 1).
 * R207-3: a mock run is labelled ``hypothesized`` at best.
+* R211-Q1: the exit code survives a console that cannot be written and a
+  Python that cannot load the runner.
 """
 
 from __future__ import annotations
 
 import contextlib
+import http.server
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,6 +39,7 @@ _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(_HERE)))
 if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
+from lab.harness import __main__ as entry  # noqa: E402
 from lab.harness import inject as inj  # noqa: E402
 from lab.harness import predicates as pred  # noqa: E402
 from lab.harness import verdict as vd  # noqa: E402
@@ -215,6 +221,36 @@ class MockOnlyWhenAskedTests(unittest.TestCase):
                 )
                 self.assertEqual(v, vd.INCOMPLETE)
 
+    def test_reachable_admin_api_is_still_a_refusal(self) -> None:
+        # R211-Q3: something answers, but there is no live client (#27).
+        hits: list[str] = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self) -> None:  # noqa: N802 — http.server's name
+                hits.append(self.path)
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *_args: object) -> None:
+                pass
+
+        with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                v, payload = self._run_with_captures_present(
+                    OOB_HARNESS_ADMIN_BASE_URL=(
+                        f"http://127.0.0.1:{server.server_port}"
+                    ),
+                    no_proxy="127.0.0.1",
+                )
+            finally:
+                server.shutdown()
+        self.assertTrue(hits)
+        self.assertEqual(v, vd.INCOMPLETE)
+        self.assertIn("inject failed", payload["reason"])
+        self.assertIs(payload["mock"], False)
+
     def test_mock_run_is_recorded(self) -> None:
         with tempfile.TemporaryDirectory() as td, _clean_env():
             _, vpath, _ = run(AUTH_EXP, captures_root=Path(td), mock_capture=True)
@@ -245,6 +281,67 @@ class MockOnlyWhenAskedTests(unittest.TestCase):
             )
         self.assertEqual(v, vd.INCOMPLETE)
         self.assertIn("fixture", payload["reason"])
+
+    def _mock_run_with_leftover(
+        self, kinds: list[str], fixture: str, leftover: str
+    ) -> tuple[str, dict]:
+        """A mock run whose fixture says DENY, over a rig file saying AUTH."""
+        with tempfile.TemporaryDirectory() as td, _clean_env():
+            fixtures = Path(td) / "fixtures"
+            fixtures.mkdir()
+            (fixtures / fixture).write_text("DENY", "utf-8")
+            run_dir = Path(td) / "x" / "2026-12-25T120000Z"
+            run_dir.mkdir(parents=True)
+            (run_dir / leftover).write_text("AUTH", "utf-8")
+            body = _toml(
+                capture=f"kinds = {json.dumps(kinds)}\ntimeout_s = 0.2\n"
+                f"fixtures = {json.dumps(str(fixtures))}\n",
+                predicate='name = "saw_auth"\n',
+            )
+
+            def saw_auth(caps: list, _args: dict) -> tuple[bool, str]:
+                return any("AUTH" in c.text for c in caps), "no AUTH"
+
+            with mock.patch.dict(pred._REGISTRY, {"saw_auth": saw_auth}):
+                v, _, payload = run(
+                    _write_variant(Path(td), body),
+                    captures_root=Path(td),
+                    mock_capture=True,
+                    now=NOW,
+                )
+        return v, payload
+
+    def test_mock_run_needs_a_fixture_for_every_kind(self) -> None:
+        # R211-Q3: one kind has a fixture; the rig left the other.
+        v, payload = self._mock_run_with_leftover(
+            ["rs232", "front-panel-ocr"], "dct-console.log", "front-panel-ocr.txt"
+        )
+        self.assertEqual(v, vd.INCOMPLETE)
+        self.assertIn("no fixture for ['front-panel-ocr']", payload["reason"])
+
+    def test_mock_run_reads_the_fixture_not_a_same_kind_leftover(self) -> None:
+        # R211-Q2: a custom kind resolves to foo.txt before foo.
+        v, payload = self._mock_run_with_leftover(["foo"], "foo", "foo.txt")
+        self.assertEqual(v, vd.FAIL)
+        self.assertEqual(
+            [Path(c["path"]).name for c in payload["captures"]], ["foo"]
+        )
+
+    def test_adapter_that_does_not_say_is_refused(self) -> None:
+        # A live client that forgets the key must not pass for a real inject.
+        for mock_capture in (False, True):
+            with self.subTest(mock_capture=mock_capture), mock.patch.object(
+                inj.AdminApiClient,
+                "inject",
+                return_value=inj.InjectResult("id", "admin-api", {}),
+            ), tempfile.TemporaryDirectory() as td, _clean_env():
+                v, _, payload = run(
+                    AUTH_EXP,
+                    captures_root=Path(td),
+                    mock_capture=mock_capture,
+                )
+                self.assertEqual(v, vd.INCOMPLETE)
+                self.assertIn("inject detail", payload["reason"])
 
     def test_adapter_that_mocks_a_real_run_is_refused(self) -> None:
         # The runner checks what the adapter did, not only what it asked for.
@@ -457,7 +554,105 @@ class BrokenInputIsIncompleteTests(unittest.TestCase):
         self.assertIn("RuntimeError: bug", err.getvalue())
 
 
+class ConsoleTests(unittest.TestCase):
+    """R211-Q1: the exit code is the verdict's, whatever happens to the
+    console. Run as a process: the interpreter's own exit flush counts."""
+
+    DENY = _toml(predicate='name = "ocr_contains"\nargs = { needle = "NO" }\n')
+    CASES = (
+        ("PASS", _toml(), ["--mock-capture"], 0),
+        ("FAIL", DENY, ["--mock-capture"], 1),
+        ("INCOMPLETE", _toml(), [], 3),
+        ("unusable experiment", "name = \n", [], 3),
+    )
+
+    def _spawn(
+        self, body: str, flags: list[str], cap: str = "cap", **kw: object
+    ) -> "subprocess.CompletedProcess[bytes]":
+        env = {k: v for k, v in os.environ.items() if not k.startswith("OOB_HARNESS_")}
+        env.update(kw.pop("env", {}))  # type: ignore[call-overload]
+        with tempfile.TemporaryDirectory() as td:
+            return subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "lab.harness",
+                    str(_write_variant(Path(td), body)),
+                    "--captures-root",
+                    str(Path(td) / cap),
+                    *flags,
+                ],
+                cwd=_REPO_ROOT,
+                env=env,
+                timeout=60,
+                **kw,
+            )
+
+    def test_closed_pipe_keeps_the_exit_code(self) -> None:
+        for unbuffered in ("", "1"):
+            for label, body, flags, expect in self.CASES:
+                with self.subTest(label, unbuffered=unbuffered):
+                    r, w = os.pipe()
+                    os.close(r)
+                    try:
+                        done = self._spawn(
+                            body,
+                            flags,
+                            stdout=w,
+                            stderr=w,
+                            env={"PYTHONUNBUFFERED": unbuffered},
+                        )
+                    finally:
+                        os.close(w)
+                    self.assertEqual(done.returncode, expect)
+
+    def test_unencodable_path_is_escaped(self) -> None:
+        done = self._spawn(
+            self.DENY,
+            ["--mock-capture"],
+            cap="caf\u00e9",
+            capture_output=True,
+            env={"PYTHONIOENCODING": "ascii"},
+        )
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(b"RESULT: FAIL", done.stdout)
+        self.assertIn(b"caf\\xe9", done.stdout)
+
+    def test_runner_that_cannot_be_imported_is_incomplete(self) -> None:
+        # What a Python older than 3.11 hits: no tomllib.
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import runpy, sys; sys.modules['tomllib'] = None;"
+                "runpy.run_module('lab.harness', run_name='__main__')",
+            ],
+            cwd=_REPO_ROOT,
+            capture_output=True,
+            timeout=60,
+        )
+        self.assertEqual(done.returncode, vd.EXIT[vd.INCOMPLETE], done.stderr)
+        self.assertIn(b"RESULT: INCOMPLETE", done.stderr)
+        self.assertIn(b"tomllib", done.stderr)
+
+    def test_result_line_marks_only_mock_runs(self) -> None:
+        # R211-Q3: the only mock marker on the console.
+        mocked = self._spawn(_toml(), ["--mock-capture"], capture_output=True)
+        self.assertIn(b"RESULT: PASS", mocked.stdout)
+        self.assertIn(b"mock=true", mocked.stdout)
+        real = self._spawn(_toml(), [], capture_output=True)
+        self.assertIn(b"RESULT: INCOMPLETE", real.stdout)
+        self.assertNotIn(b"mock=true", real.stdout)
+
+
 class CliExitCodesTests(unittest.TestCase):
+    def test_cli_fail_exits_one(self) -> None:
+        # R211-Q3: a genuine "no" keeps its own code.
+        with tempfile.TemporaryDirectory() as td, _clean_env():
+            exp = _write_variant(Path(td), ConsoleTests.DENY)
+            argv = [str(exp), "--captures-root", str(Path(td) / "cap")]
+            self.assertEqual(_main([*argv, "--mock-capture"]), 1)
+
     def test_cli_without_a_rig_exits_three(self) -> None:
         with tempfile.TemporaryDirectory() as td, _clean_env():
             self.assertEqual(_main([str(AUTH_EXP), "--captures-root", td]), 3)
@@ -478,6 +673,7 @@ class CliExitCodesTests(unittest.TestCase):
         self.assertEqual(vd.EXIT[vd.PASS], 0)
         self.assertEqual(vd.EXIT[vd.FAIL], 1)
         self.assertEqual(vd.EXIT[vd.INCOMPLETE], 3)
+        self.assertEqual(entry._INCOMPLETE_EXIT, vd.EXIT[vd.INCOMPLETE])
 
 
 if __name__ == "__main__":  # pragma: no cover

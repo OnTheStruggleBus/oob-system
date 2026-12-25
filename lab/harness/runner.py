@@ -33,6 +33,7 @@ from . import capture as cap_mod
 from . import inject as inj_mod
 from . import predicates as pred_mod
 from . import verdict as vd_mod
+from .console import say
 from .models import (
     SEAM_PULL,
     STATUS_HYPOTHESIZED,
@@ -137,8 +138,9 @@ def run(
         injected = adapter.inject(serial, exp.inject.args)
     except inj_mod.InjectError as exc:
         return record(vd_mod.INCOMPLETE, f"inject failed: {exc}")
-    # Check what the adapter did, not only what it was asked for.
-    if bool(injected.detail.get("mock")) != mock:
+    # Check what the adapter did, not only what it was asked for. It must
+    # say so either way: a missing key is not a claim of a real inject.
+    if injected.detail.get("mock") is not mock:
         return record(
             vd_mod.INCOMPLETE,
             f"inject and capture disagree: mock run is {mock}, but the inject"
@@ -209,18 +211,18 @@ def _main(argv: list[str] | None = None) -> int:
         )
     except (ExperimentError, OSError) as exc:
         # OSError: the run directory or verdict.json cannot be written.
-        print(f"RESULT: INCOMPLETE ({exc})", file=sys.stderr)
+        say(f"RESULT: INCOMPLETE ({exc})", err=True)
         return vd_mod.EXIT[vd_mod.INCOMPLETE]
     except Exception as exc:  # noqa: BLE001
         # A harness bug would otherwise exit 1, which means FAIL (R207-2).
-        traceback.print_exc()
-        print(
+        say(
+            f"{traceback.format_exc()}"
             f"RESULT: INCOMPLETE (internal error: {type(exc).__name__}: {exc})",
-            file=sys.stderr,
+            err=True,
         )
         return vd_mod.EXIT[vd_mod.INCOMPLETE]
 
-    print(f"RESULT: {v} verdict={vpath}" + (" mock=true" if payload["mock"] else ""))
+    say(f"RESULT: {v} verdict={vpath}" + (" mock=true" if payload["mock"] else ""))
     return vd_mod.EXIT[v]
 
 

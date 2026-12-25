@@ -124,11 +124,14 @@ class MockCaptureReader(CaptureReader):
                 "mock run has no fixtures directory (capture.fixtures: "
                 f"{self.fixtures_dir})"
             )
+        names: dict[str, str] = {}
         missing = []
         for kind in kinds:
             p = self._path_for(kind, self.fixtures_dir)
             if p is None or not p.is_file():
                 missing.append(kind)
+            else:
+                names[kind] = p.name
         if missing:
             raise CaptureError(
                 f"mock run has no fixture for {missing!r} in "
@@ -141,4 +144,6 @@ class MockCaptureReader(CaptureReader):
                     shutil.copy2(item, self.run_dir / item.name)
         except OSError as exc:
             raise CaptureError(f"fixtures not copied: {exc}") from exc
-        return super().read(kinds)
+        # The files just copied, by name. Looking the kind up again in the
+        # run directory could find a leftover instead (R211-Q2).
+        return [self._read_one(k, self.run_dir / names[k]) for k in kinds]

@@ -37,6 +37,9 @@ class InjectError(RuntimeError):
 
 @dataclass
 class InjectResult:
+    """What an adapter did. ``detail["mock"]`` is required, ``True`` or
+    ``False``; the runner refuses a result without it."""
+
     submission_id: str
     seam: str
     detail: dict[str, object]
@@ -134,7 +137,7 @@ class AdminApiClient:
                 f"no admin API: {ADMIN_BASE_ENV} is not set, so nothing was"
                 " injected (--mock-capture runs against the mock)"
             )
-        if self._reachable():  # pragma: no cover — no real server in CI
+        if self._reachable():
             # When #27 lands: POST f"{self.base_url}/units/{serial}/auth"
             # with JSON=args, parse submission_id, return InjectResult.
             raise InjectError(

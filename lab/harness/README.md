@@ -40,6 +40,11 @@ was injected.
 If the experiment file itself is unusable, or the run directory cannot be
 written, the reason is printed and there is no `verdict.json`.
 
+The code is the verdict's even when the console is gone, such as a log
+pipe that closed. `python3 -m lab.harness` on a Python that cannot load
+the harness (older than 3.11, no `tomllib`) also exits 3. A usage error on
+the command line exits 2.
+
 ## Seams
 
 Per the oob-architect design note on #190 (comment #7826281725):

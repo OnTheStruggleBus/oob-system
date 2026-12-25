@@ -103,7 +103,10 @@ section is current.
   wrong types, unreadable captures, a malformed admin URL, an unwritable
   captures root, and predicates whose capture was absent or not text. All
   are now INCOMPLETE, exit 3, with a reason. Exit 1 means only that the
-  predicate looked and said no.
+  predicate looked and said no. Review of the fix found two more routes to
+  a wrong code (R211-Q1): a closed console pipe exited 1 or 120 whatever
+  the verdict, and a `python3` without `tomllib` exited 1. The verdict's
+  code now survives the first, and the second exits 3.
 - **A mock run could be labelled `documented` (R207-3).** Mock runs now
   always write `hypothesized`, as the #190 design note §4 requires.
 
