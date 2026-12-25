@@ -51,7 +51,7 @@ re-frames locally** (right answer — see §4).
 
 - No Full Encryption tier remotely (matches the main plan — that chain is
   defunct anyway).
-- No upstream/return path at hubs in v1 (S1 finishes first; hubs get it in
+- No upstream/return path at hubs in v1 (M5 finishes first; hubs get it in
   phase R4).
 - No SLAs. This is hobbyist interconnect, not an ISP.
 
@@ -142,7 +142,7 @@ Region messages carry the hub's `epg_region` tag if we ever want
 per-hub listings variants. Guide data is cyclic carousel content; WAN
 outages just freeze the cycle (see §6).
 
-### 4.4 Return path (R4, after S1)
+### 4.4 Return path (R4, after M5)
 
 STARVUE II demod happens at the hub (RX SDR), bursts ship back as PDUs to
 the master's STARVUE parser. STARFONE rides SIP to the master's modem
@@ -214,7 +214,8 @@ report it.
 | **R5** | Multi-hub: second site, per-hub lineup + region tag, EAS targeted per hub | Two hubs, one unit DB, distinct VCMs |
 
 **Dependencies:** R1 needs M1 + the F3-2 capture rig pattern (telemetry
-for a box you can't see); R2 needs M2; R3 needs M3 + V1; R4 needs M5.
+for a box you can't see); R2 needs M2; R3 needs M3 + V1; R4 needs M5,
+and its STARFONE half also needs S1.
 Everything here is post-M6 scheduling by standing rule — the stretch
 register, not the critical path.
 

@@ -139,7 +139,7 @@ The registry below reflects the ADR-006 budget of **5 primary journeys + 3 overl
 | `vueguide-studio` | VueGuide+ Studio | primary (VueGuide+ Studio) | Channel metadata, guide listings, ads and interface assets, capability-aware customization, residency and feed health, publish-history / revision view | C4/M6 per Console phase. Hosts the VueGuide+ Studio primary journey. Publish is a store save (ADR-005); it lands on Studio's own publish-history view, not a broadcast Take. |
 | `firmware-prefs` | Firmware Prefs | primary (firmware prefs, ADR-010) | Firmware channel/version pin preferences, campaign-eligibility review | Proposed capability from ADR-010; hosts the firmware-prefs primary journey. |
 | `phy` | PHY / OOB | shell utility (OOB telemetry) | Carrier, SDR/flowgraph, loopback and bandwidth status | C1/M2 per Console phase; controls remain safety-policy checked. |
-| `return-path` | Return Path | shell utility (STARVUE/STARFONE) | STARVUE/STARFONE, polls and purchases | C5/S1; dormant until admitted. |
+| `return-path` | Return Path | shell utility (STARVUE/STARFONE) | STARVUE/STARFONE, polls and purchases | C5/M5; dormant until admitted. The STARFONE part is stretch S1. |
 | `interconnect` | Interconnect | shell utility (hub registry) | Hub registry and health | C5/S2 after G6 only. |
 | `ops` | Ops & Monitoring | shell utility (logs/health) | Logs, alarms, revisions, backups and system health | Logs are part of C0; other controls appear only as implemented. |
 | `trafficking` | Trafficking | **overlay** (C6, ADR-006) | As-run reconciliation against Downlink's schedule; SCTE-35 cue inspection against the Oob lineup | Reads the listings-feed wire; writes only Oob-local reconciliation state (never the Downlink schedule per ADR-006 D4). |

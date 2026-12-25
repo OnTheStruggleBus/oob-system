@@ -31,7 +31,7 @@ committed scope:
 
 - **Clear-tier plant.** OOB QPSK signalling, hunt-table carriers, VCM,
   entitlements, unit DB, factory-init → unit-creation → connect
-  enrolment, STARVUE/STARFONE return.
+  enrolment, STARVUE return. (STARFONE phone return is a stretch goal.)
 - **Clear-tier playout** through `oob-playout` + a pluggable
   [modulator adapter](docs/ADR-008%20—%20QAM%20Modulator%20Adapter%20Abstraction.md)
   (first-class: Motorola SEM V8, software QAM over GNU Radio + an SDR

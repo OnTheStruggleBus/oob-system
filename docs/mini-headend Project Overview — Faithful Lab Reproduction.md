@@ -125,7 +125,7 @@ systems. (This supersedes the ArchaiTel Digital Cable placeholder skin.)
 | **OM 1000/2000** (OOB Modulator) | Generates the out-of-band control channel (QPSK, 1.024 Msym/s, 70–130 MHz) | GNU Radio flowgraph → SDR from the supported set (ADALM-Pluto, HackRF One clone, LibreSDR; primary chosen at the G0.5 bench, Marshal 2026-11-23) |
 | **KLS/DLS** (Code Download System) | Delivers firmware and applications to boxes as 68k objects over the OOB stream | `oob-cdl` crate — .obj/.dat loader + carousel builder |
 | **SEM V8** (SmartStream Encryptor Modulator) | Edge QAM + MediaCipher encryption | **Period hardware in the estate** — Motorola SEM V8, P/N 507199-001-00, ACP confirmed |
-| **STARVUE II** | Upstream return-path receiver (5–42 MHz) | SDR receive flowgraph (stretch) |
+| **STARVUE II** | Upstream return-path receiver (5–42 MHz) | SDR receive flowgraph (M5) |
 | **STARFONE** | Telephone return path for purchases/polls | VoIP-modem bridge to an mgetty bank (stretch) |
 | **EPG inserter + TV Guide Interactive (i-Guide)** | Resident guide app fed listings over OOB | W8 / **VueGuide+**: donor app re-served over our own download system + synthesized listings feed |
 | **DAC operator terminals + WireLink interface** | Day-to-day operations: units, messages, lineups, downloads | **Oob Console** — web front-end over the WireLink-verb API (see Console spec) |
@@ -243,7 +243,7 @@ remedies; and — best of all — a built-in fleet-wide protocol sniffer
 in-band sides.
 
 Milestones: **M0** documentation base (done) → **M0.5** PHY from manuals and box evidence →
-**M1** connect (box reaches `E 00`) → **M2** clear tier → **G3/M3 retired** (ADR-007) → **M4** code download → **M5** return-path stretch → **M6** polish, including the resident guide grid populating from our own listings feed.
+**M1** connect (box reaches `E 00`) → **M2** clear tier → **G3/M3 retired** (ADR-007) → **M4** code download → **M5** return path (STARVUE) → **M6** polish, including the resident guide grid populating from our own listings feed. The definition of done is M2 + M4 + M5; M6 does not wait for M5 (Marshal, 2026-12-25; Stage Gates §2.1).
 
 ## 6. The guide question (a fidelity chapter of its own)
 
@@ -268,10 +268,10 @@ Prevue-style video guide channel as the zero-box-side-code option.
 
 | # | Stretch goal | Document |
 | --- | --- | --- |
-| S1 | **Return path** — STARVUE II upstream receive + STARFONE modem-bank bridge, enabling purchases/polls | Reproduction Plan W7 |
+| S1 | **STARFONE phone return** — modem-bank bridge for boxes that report purchases/polls by phone. Marshal reports no such box in the fleet, so there is nothing to test it on. The STARVUE RF return is not a stretch goal: it is M5, committed (Stage Gates §2.1) | Reproduction Plan W7 |
 | S2 | **Interconnect — remote service delivery.** Operate boxes at remote sites over the internet off this headend, via small hub kits that regenerate RF locally. The modern stand-in for a master-headend-plus-hubs plant. | `Remote Service Delivery Specification — Interconnect (Stretch Goal).md` |
 | S3 | **Analog tier** — the platform's period analog descrambling modes (gated sync suppression, video inversion, Hamlin compatibility) | noted in Plan §3.1; out of current scope |
-| S4 | **VOD/PPV simulation** — scheduled PPV + call-ahead (P1), impulse PPV (P2, rides S1's return path), NVOD (P3); true session VOD registered but unscoped | `VOD & PPV Simulation Specification — mini-headend.md` |
+| S4 | **VOD/PPV simulation** — scheduled PPV + call-ahead (P1), impulse PPV (P2, rides the M5 return path), NVOD (P3); true session VOD registered but unscoped | `VOD & PPV Simulation Specification — mini-headend.md` |
 | S5 | **Billing & subscriber management** — accounts, rate cards, immutable ledger, period-styled (fictitious) statements, fictitious payments, non-pay disconnect/reconnect driving DAC entitlements; fully documented Billing API. The theater layer: the subscribers are friends and the monthly bill is half the fun | `Billing & Subscriber Management Specification — mini-headend.md` |
 
 ### 7.1 Expansion lanes
