@@ -76,7 +76,7 @@ These are the builds this page was tested with:
 | libhackrf and the HackRF tools | Debian `hackrf` 2024.02.1-3 | GPL-2.0-or-later | <https://github.com/greatscottgadgets/hackrf> |
 | libiio and its tools | Debian `libiio` 0.26-2 | LGPL-2.1-or-later | <https://github.com/analogdevicesinc/libiio> |
 | libad9361 (SoapyPlutoSDR uses it) | Debian `libad9361-iio` 0.3-2 | LGPL-2.1-or-later | <https://github.com/analogdevicesinc/libad9361-iio> |
-| usbutils (`lsusb`) | Debian `usbutils` 1:018-2 | GPL-2.0-or-later | <https://github.com/gregkh/usbutils> |
+| usbutils (`lsusb`) | Debian `usbutils` 1:018-2 | GPL-2.0-only in part (`lsusb-t.c`), the rest of `lsusb` GPL-2.0-or-later | <https://github.com/gregkh/usbutils> |
 | SoapyPlutoSDR | commit `0046115838a3c024e5f5869701c45a8d85060d6e` (0.2.4) | LGPL-2.1 | <https://github.com/pothosware/SoapyPlutoSDR> |
 
 The license column names each project's main license; some files carry
