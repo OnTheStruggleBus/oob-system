@@ -16,6 +16,9 @@ three"; today's `LibreSDR` readiness scope expansion).
 
 from __future__ import annotations
 
-HARNESS_VERSION = "0.1.0"
+# Written into every verdict.json; bump it when the verdict's shape or
+# meaning changes. 0.2.0 added ``mock`` (R207-1): a 0.1.0 verdict cannot
+# show whether its inject was mocked, so it is never box evidence.
+HARNESS_VERSION = "0.2.0"
 
 __all__ = ["HARNESS_VERSION"]
