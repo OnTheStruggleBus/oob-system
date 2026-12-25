@@ -250,9 +250,11 @@ carry IPPV purchase uploads.
   for routing per-session SPTS from a VOD server into QAMs (SEM manual
   §4, VOD Control). The session *control plane* (box ↔ NC ↔ DAC) is the
   undocumented half.
-- Consequence: on our one-way/fone-way fleet, period-authentic "VOD" is
+- Consequence: with that half undocumented, period-authentic "VOD" here is
   **NVOD** (§3.3); true session VOD is a registered stretch (§3.4), not a
-  plan item.
+  plan item. (An earlier revision gave a "one-way/fone-way fleet" as the
+  reason. Marshal, 2026-12-25: the fleet has no phone-return boxes, only the
+  RF return; the census, E3, has yet to confirm it.)
 
 ## 3. Simulation design — four tiers
 

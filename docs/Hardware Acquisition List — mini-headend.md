@@ -237,11 +237,16 @@ bursts prove to need better dynamic range than a dongle provides, or the
 box uses the 3.2 MHz channel — decide from the first STARVUE capture, not
 before. A HackRF in use as the OOB TX cannot also be the receiver.)
 
-- **Unblocks:** G5 (stretch) entry.
+- **Unblocks:** G5 entry.
 
-### P2-2. STARFONE modem-bank fill (G5, stretch)
+### P2-2. STARFONE modem-bank fill (stretch S1)
 
-- The mgetty NAS exists in the estate; fill gaps only: period modems for
+- **No purchase needed for the current fleet.** Marshal, 2026-12-25: "I don't
+  have any boxes that use the physical modem for starfone only OOB return
+  path". That is his statement, not census evidence (E3 is open). No gate
+  requires a modem call.
+- If a phone-return box joins the fleet and S1 is taken up:
+  the mgetty NAS exists in the estate, so fill gaps only: period modems for
   the bank and any IAD2432 line cards short of the box count. Verify
   estate inventory first.
 
@@ -481,7 +486,8 @@ master bench.
 1. SEM bench (E4): SFP cages populated? QAM/UC count matches listing
    (8/4)? Firmware rev + FPK license selectable? First-contact archive
    taken (SEM-EM jar + MIBs → git/git-crypt)?
-2. Analog plant: mgetty NAS line count vs fleet; modem inventory.
+2. Analog plant (only if STARFONE, S1, is taken up; P2-2): mgetty NAS line
+   count vs fleet; modem inventory.
 3. Census (E3): sacrificial unit picked; board rev → flash package →
    P0-4 clip variant confirmed; BDM header present/absent; battery
    states logged; instrumented DCT2500 designated (or absence recorded,
