@@ -21,6 +21,7 @@ in the config *and* start the service by hand.
 | `host/oob-tx.toml.example` | `/etc/oob/oob-tx.toml` | radio, address, sample rate, carrier, gain, closed-plant statement |
 | `host/70-oob-tx.rules` | `/etc/udev/rules.d/` | gives the service user the HackRF One and ADALM-Pluto USB nodes |
 | `host/oob-tx.sysusers.conf` | `/etc/sysusers.d/oob-tx.conf` | the unprivileged `oob-tx` user |
+| `host/third-party/` | `/opt/oob/flowgraphs/host/third-party/` | licenses and notices of the software the install steps add |
 | `oob_tx_service.py` | `/opt/oob/flowgraphs/` | config check, radio check, launch; also the canary's step |
 | `run_oob_tx.py` | `/opt/oob/flowgraphs/` | the flowgraph the unit ends up running |
 
@@ -33,7 +34,7 @@ revision you mean to run:
 apt install gnuradio soapysdr-tools soapysdr-module-hackrf hackrf libiio-utils usbutils
 
 mkdir -p /opt/oob && rm -rf /opt/oob/flowgraphs
-git archive HEAD flowgraphs | tar -x -C /opt/oob
+git archive HEAD LICENSE flowgraphs | tar -x -C /opt/oob
 cd /opt/oob/flowgraphs/host
 
 # the user first: udev ignores a rule whose owner does not exist
@@ -53,10 +54,45 @@ not package:
 
 ```text
 apt install git cmake make g++ pkg-config libsoapysdr-dev libiio-dev libad9361-dev libusb-1.0-0-dev
-git clone --branch soapy-plutosdr-0.2.4 https://github.com/pothosware/SoapyPlutoSDR
-cd SoapyPlutoSDR && cmake -S . -B build && cmake --build build && cmake --install build
+git clone https://github.com/pothosware/SoapyPlutoSDR && cd SoapyPlutoSDR
+# release 0.2.4, by commit: a tag can move
+git checkout --detach 0046115838a3c024e5f5869701c45a8d85060d6e
+cmake -S . -B build && cmake --build build && cmake --install build
 SoapySDRUtil --info | grep factories     # hackrf, plutosdr
 ```
+
+### Third-party software
+
+Oob ships none of these programs. You install them from Debian or from
+upstream, under their own licenses. They run in the flowgraph's process or
+as commands of their own, never in Oob's Rust binary (ADR-004 §1 and §2).
+These are the builds this page was tested with:
+
+| Component | Version tested | License | Upstream |
+| --- | --- | --- | --- |
+| GNU Radio, with gr-soapy | Debian `gnuradio` 3.10.12.0-1 | GPL-3.0-or-later | <https://github.com/gnuradio/gnuradio> |
+| SoapySDR | Debian `soapysdr` 0.8.1-5 | BSL-1.0 | <https://github.com/pothosware/SoapySDR> |
+| SoapyHackRF | Debian `soapyhackrf` 0.3.4-2 | MIT | <https://github.com/pothosware/SoapyHackRF> |
+| libhackrf and the HackRF tools | Debian `hackrf` 2024.02.1-3 | GPL-2.0-or-later | <https://github.com/greatscottgadgets/hackrf> |
+| libiio and its tools | Debian `libiio` 0.26-2 | LGPL-2.1-or-later | <https://github.com/analogdevicesinc/libiio> |
+| libad9361 (SoapyPlutoSDR uses it) | Debian `libad9361-iio` 0.3-2 | LGPL-2.1-or-later | <https://github.com/analogdevicesinc/libad9361-iio> |
+| usbutils (`lsusb`) | Debian `usbutils` 1:018-2 | GPL-2.0-or-later | <https://github.com/gregkh/usbutils> |
+| SoapyPlutoSDR | commit `0046115838a3c024e5f5869701c45a8d85060d6e` (0.2.4) | LGPL-2.1 | <https://github.com/pothosware/SoapyPlutoSDR> |
+
+The license column names each project's main license; some files carry
+others. The full texts and notices are in `flowgraphs/host/third-party/`,
+which the install step puts in `/opt/oob/flowgraphs/host/third-party/`. Its
+`README.md` also links the exact source of each Debian build.
+
+Compare with what `apt` gave you:
+
+```text
+dpkg-query -W -f '${source:Package} ${source:Version}\n' gnuradio libsoapysdr0.8 \
+    soapysdr0.8-module-hackrf hackrf libiio-utils libad9361-0 usbutils
+```
+
+If a version differs, update the table and the notices here in the same
+change that moves the host to it.
 
 Try it with the null sink:
 
