@@ -5,8 +5,9 @@
 only. The radio is whatever ``/etc/oob/oob-tx.toml`` names
 (``host/oob-tx.toml.example``):
 
-``run``         check the config, wait for the radio, tell systemd the unit
-                is up, then become ``run_oob_tx.py``. The unit's ExecStart.
+``run``         check the config and the radio, then become
+                ``run_oob_tx.py``, which tells systemd the unit is up once
+                the radio is open. The unit's ExecStart.
 ``check``       check the config as ``run`` would and print the runner's
                 arguments. Touches no hardware.
 ``probe``       the canary's step: is the configured radio there, and does
@@ -21,8 +22,13 @@ the operator writes, and the runner's own check decides. Every launch, a
 systemd restart included, reads the config again and goes through that check
 before the radio is touched, and once more in the runner itself.
 
-Exit status: 0; 69 the radio is missing, silent or in use (worth another
-try); 78 the config is refused (it is not, so the unit does not restart).
+**What an automatic restart may key.** Only what the operator started: the
+same radio, never unplugged since, with the same config, and at most
+``MAX_RESTARTS`` times. ``run`` does not wait for a radio to turn up. In
+every other case it exits 69 and the unit stays off until someone starts it.
+
+Exit status: 0; 69 the radio is missing, silent, in use, or not the one the
+operator started; 78 the config is refused. The unit restarts after neither.
 After ``run`` hands over, the runner's own statuses apply.
 """
 
@@ -57,7 +63,7 @@ NOTHING_RAN = ("2", str(EXIT_UNAVAILABLE), str(EXIT_CONFIG))
 SYSFS_USB = Path("/sys/bus/usb/devices")
 DEV_USB = Path("/dev/bus/usb")
 
-#: (vendor, product) IDs, the same as in host/70-oob-tx.rules (a test keeps
+#: (vendor, product) IDs, the same as in host/72-oob-tx.rules (a test keeps
 #: them equal). HackRF One: libhackrf's 53-hackrf.rules. ADALM-Pluto:
 #: plutosdr-fw's 53-adi-plutosdr-usb.rules ("SDR Device").
 USB_IDS = {"hackrf": ("1d50", "6089"), "pluto": ("0456", "b673")}
@@ -65,13 +71,16 @@ USB_IDS = {"hackrf": ("1d50", "6089"), "pluto": ("0456", "b673")}
 SINKS = {"none": "null", "hackrf": "hackrf", "pluto": "pluto", "libresdr": "pluto"}
 
 IIOD_PORT = 30431  # libiio's default
+NET_TIMEOUT_S = 3.0
 SYMBOL_RATE = 1_024_000
 
-#: How long to wait for a radio to turn up or answer. A radio that was just
-#: reset or replugged needs a few seconds to enumerate.
+#: How long ``probe`` waits for a radio to turn up, and how long a radio
+#: that was just reset gets to answer again.
 WAIT_S = 20.0
+#: Automatic restarts allowed after one manual start.
+MAX_RESTARTS = 5
 POLL_S = 0.5
-#: Seconds without sink progress before the runner gives up on the radio.
+#: Seconds the sink may fall behind before the runner gives up on the radio.
 WATCHDOG_S = 10
 
 
@@ -204,6 +213,11 @@ class UsbDevice:
     def __str__(self) -> str:
         return f"USB {':'.join(self.usb_id)} at {self.node}"
 
+    def attachment(self) -> str:
+        """Names this one stay on the bus. Replugging makes a new sysfs
+        directory and takes a new device number."""
+        return f"{self.sysfs.name} {self.dev} {os.stat(self.sysfs).st_ino}"
+
     def in_use(self) -> bool:
         """A program holds the radio: libusb claims an interface through
         usbfs, and sysfs shows usbfs as that interface's driver."""
@@ -269,12 +283,16 @@ def find_usb(device: str) -> UsbDevice | None:
     return found[0] if found else None
 
 
+def missing(device: str) -> str:
+    return f"no {device} (USB {':'.join(USB_IDS[device])}) on the bus: check cable and power"
+
+
 def probe_usb(device: str, *, reset: bool, wait_s: float) -> UsbDevice:
     deadline = time.monotonic() + wait_s
     while True:
         usb = find_usb(device)
         if usb is None:
-            why = f"no {device} (USB {':'.join(USB_IDS[device])}) on the bus: check cable and power"
+            why = missing(device)
         else:
             why = usb.fault()
             if why is None:
@@ -303,7 +321,7 @@ def probe_net(uri: str, *, wait_s: float) -> str:
     deadline = time.monotonic() + wait_s
     while True:
         try:
-            with socket.create_connection((host, port), timeout=3) as s:
+            with socket.create_connection((host, port), timeout=NET_TIMEOUT_S) as s:
                 s.sendall(b"VERSION\r\n")
                 reply = s.recv(128)
             if re.match(rb"\d+\.\d+", reply):
@@ -331,33 +349,58 @@ def probe(cfg: Config, *, reset: bool = True, wait_s: float = WAIT_S) -> UsbDevi
     return None
 
 
-def notify_ready() -> None:
-    """sd_notify(READY=1); a no-op outside systemd."""
-    addr = os.environ.get("NOTIFY_SOCKET")
-    if addr:
-        if addr.startswith("@"):
-            addr = "\0" + addr[1:]
-        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
-            s.sendto(b"READY=1", addr)
+def allow_launch(what: str) -> None:
+    """Refuse an automatic restart that would key something other than what
+    the operator started, or once too often.
+
+    systemd keeps RUNTIME_DIRECTORY over an automatic restart and removes it
+    when the unit stops or fails for good (RuntimeDirectoryPreserve=restart),
+    so the file holds one line per launch since the last manual start.
+    """
+    directory = os.environ.get("RUNTIME_DIRECTORY")
+    if not directory:
+        return  # not under systemd: every launch is by hand
+    path = Path(directory) / "launches"
+    try:
+        launches = path.read_text("utf-8").splitlines() if path.exists() else []
+        if any(line != what for line in launches):
+            raise ProbeError("the radio was unplugged or the config changed since the last manual "
+                             "start; look at the plant, then stop and start the service")
+        if len(launches) > MAX_RESTARTS:
+            raise ProbeError(f"restarted {MAX_RESTARTS} times since the last manual start")
+        path.write_text("".join(f"{line}\n" for line in [*launches, what]), "utf-8")
+    except (OSError, ValueError) as e:
+        raise ProbeError(f"cannot keep the launch record {path}: {e}") from None
 
 
 def run(cfg: Config) -> None:
     check(cfg)  # before the radio is touched
-    usb = probe(cfg)
-    if usb is not None and usb.in_use():
-        raise ProbeError(f"{usb} is in use by another program")
+    radio = ""
+    if cfg.device in USB_IDS:
+        usb = find_usb(cfg.device)
+        if usb is None:
+            raise ProbeError(missing(cfg.device))
+        radio = usb.attachment()
+    allow_launch(f"{cfg} {radio}")
+    usb = probe(cfg, wait_s=0)
+    if usb is not None:
+        if usb.attachment() != radio:
+            raise ProbeError("the radio left the bus during the check; start the service again")
+        if usb.in_use():
+            raise ProbeError(f"{usb} is in use by another program")
     argv = [sys.executable, RUNNER, *runner_argv(cfg, usb)]
     log("starting " + " ".join(argv[1:]))
-    notify_ready()
     os.execv(sys.executable, argv)
 
 
 def after_exit(path: str) -> None:
     """Reset a USB radio left by a flowgraph that did not end cleanly. A
     killed process never ran the driver's own shutdown, so the radio may
-    still be in TX, and a wedged one would fail the restart too."""
-    if (os.environ.get("SERVICE_RESULT") == "success"
-            or os.environ.get("EXIT_STATUS") in NOTHING_RAN):
+    still be in TX, and a wedged one would fail the restart too. systemd
+    calls death by HUP, INT or TERM a success, so SERVICE_RESULT says
+    nothing here; only an exit status does."""
+    if (os.environ.get("EXIT_CODE") == "exited"
+            and os.environ.get("EXIT_STATUS") in ("0", *NOTHING_RAN)):
         return
     try:
         cfg = load(path)

@@ -260,15 +260,28 @@ checks it separately.
 
 **Open-ended runs** (`--duration 0`, how the
 [host service](../runbook/oob-tx-host-service.md) runs) add `--watchdog
-SECONDS`, off by default. It ends the run as `FAIL` when the sink takes no
-packets for that long, or takes more than the upper bound above allows, so
+SECONDS`, off by default. It ends the run as `FAIL` when the sink falls that
+far behind the carrier, or takes more than the upper bound above allows, so
 the supervisor can check the radio and restart. Both signs are needed
 because the SoapySDR drivers fail differently: a sink whose write times out
 or errors consumes nothing, while SoapyPlutoSDR drops the samples of a
 failed buffer push and keeps accepting more (read from the driver source,
 not yet seen on a radio). A lost seam endpoint does not trip it, since the
 pull source null-fills. After it fires, teardown has 10 s before `SIGALRM`
-ends the process.
+ends the process, and opening the radio has 60 s.
+
+"Behind" is a running debt: 98 % of elapsed airtime (the verdict's floor)
+minus the airtime the sink took, never below zero. A stopped sink reaches
+10 s in 10.2 s, one at a quarter of the rate in about 14 s, one at 90 % in
+about 2 min, and any lasting rate below 98 % gets there. Jitter does not add
+up over a long run, because the 2 % allowance keeps paying it back: that is
+100 times the 200 ppm clock tolerance, and buffering can move the count by at
+most the 2 s lead. A simulated 24 h run with jitter of that size stays clear
+of the limit, and in 300 s with the null sink the debt peaked at 0.16 s.
+
+A run under `--watchdog` that a signal (HUP, INT or TERM) ends with `FAIL`
+exits 4 instead of 1, so the supervisor does not take someone's stop for a
+dead radio.
 
 The representative runs, the absence drill and what broke are in the
 runbook entry for #36

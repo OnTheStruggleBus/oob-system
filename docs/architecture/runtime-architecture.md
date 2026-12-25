@@ -201,6 +201,8 @@ up with the host.
   them over and they leave this file, or they stay here.
 - **The unit never starts at boot.** Someone starts it by hand after looking
   at the plant, so neither a reboot nor a saved setting keys a transmitter.
+  An automatic restart keys only what was started that way: the same radio,
+  never unplugged, with the same file.
 
 Detail: [the store](oob-dac-store.md) and
 [the configuration store](oob-dac-config.md).

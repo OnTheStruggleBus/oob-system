@@ -11,7 +11,13 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import random
+import signal
+import socket
+import subprocess
 import sys
+import tempfile
+import textwrap
 import unittest
 from unittest import mock
 
@@ -340,6 +346,7 @@ class _Clock:
 
     def sleep(self, s: float) -> None:
         self.now += s
+        assert self.now < 100_000, "an open-ended run that nothing ended"
 
 
 class _FakeRun:
@@ -350,9 +357,10 @@ class _FakeRun:
     RATE = ps.packet_rate(1.024e6, 188)
 
     def __init__(self, clock: _Clock, freeze=(0.0, 0.0), teardown_s=0.0,
-                 slow_poll=(None, 0.0), surge_at=None) -> None:
+                 slow_poll=(None, 0.0), surge_at=None, pace=1.0,
+                 jitter=lambda t: 0.0) -> None:
         self.clock, self.freeze, self.teardown_s = clock, freeze, teardown_s
-        self.surge_at = surge_at
+        self.surge_at, self.pace, self.jitter = surge_at, pace, jitter
         self.slow_poll_at, self.slow_poll_s = slow_poll
         self.t0 = self.stopped_at = None
 
@@ -372,7 +380,7 @@ class _FakeRun:
         end = self.clock.now if self.stopped_at is None else self.stopped_at
         t = end - self.t0
         lo, hi = self.freeze
-        count = int((lo if lo <= t < hi else t) * self.RATE)
+        count = int(((lo if lo <= t < hi else t) * self.pace + self.jitter(t)) * self.RATE)
         if self.surge_at is not None and t > self.surge_at:
             count += int((t - self.surge_at) * 50 * self.RATE)
         if self.slow_poll_at is not None and t >= self.slow_poll_at:
@@ -436,9 +444,28 @@ class RunnerMainWatchdog(unittest.TestCase):
         self.assertEqual(code, rv.EXIT[rv.FAIL], out)
         self.assertIn("watchdog=1", out)
         self.assertAlmostEqual(self.clock.now - 1000.0, 70.0, delta=1.0)
-        # the teardown is bounded, by the default action of SIGALRM
+        # opening and teardown are bounded, by the default action of SIGALRM
         self.signal.signal.assert_called_with(self.signal.SIGALRM, self.signal.SIG_DFL)
-        self.signal.alarm.assert_called_once_with(run_oob_tx.TEARDOWN_S)
+        self.assertEqual([c.args[0] for c in self.signal.alarm.call_args_list],
+                         [run_oob_tx.OPEN_S, 0, run_oob_tx.TEARDOWN_S])
+
+    def test_open_ended_run_ends_when_the_sink_cannot_keep_up(self) -> None:
+        # R208-Q5: a quarter of the rate, and a little under the 98 % floor
+        for pace, within_s in ((0.25, 20.0), (0.9, 130.0), (0.97, 1010.0)):
+            code, out = self.run_main("0", "--watchdog", "10", pace=pace)
+            self.assertEqual(code, rv.EXIT[rv.FAIL], out)
+            self.assertIn("watchdog=1", out)
+            self.assertLess(self.clock.now - 1000.0, within_s, pace)
+
+    def test_a_day_of_jitter_does_not_trip_it(self) -> None:
+        # The clock at the slow end of the tolerance, and every poll off by
+        # up to the largest lead the chain can hold.
+        rng = random.Random(37)
+        code, out = self.run_main(
+            "86400", "--watchdog", "10", pace=1 - run_oob_tx.RATE_PPM_TOLERANCE * 1e-6,
+            jitter=lambda t: rng.uniform(0, run_oob_tx.MAX_LEAD_S))
+        self.assertNotIn("watchdog", out)
+        self.assertAlmostEqual(self.clock.now - 1000.0, 86400.0, delta=1.0)
 
     def test_open_ended_run_ends_when_the_sink_runs_away(self) -> None:
         code, out = self.run_main("0", "--watchdog", "10", surge_at=3600.0)
@@ -450,6 +477,9 @@ class RunnerMainWatchdog(unittest.TestCase):
         code, out = self.run_main("60", "--watchdog", "10", freeze=(20.0, 25.0))
         self.assert_only_stall(code, out)
         self.assertNotIn("watchdog=", out)
+
+    def test_without_the_option_nothing_is_timed(self) -> None:
+        self.run_main("10")
         self.signal.alarm.assert_not_called()
 
     def test_watchdog_is_off_by_default_and_bounded_below(self) -> None:
@@ -457,6 +487,70 @@ class RunnerMainWatchdog(unittest.TestCase):
         for bad in ("1", "2", "-5", "nan"):
             with self.assertRaises(SystemExit):
                 run_oob_tx.parse(["--watchdog", bad])
+
+
+class RunnerProcess(unittest.TestCase):
+    """main() in a process of its own: real signals, a stand-in flowgraph."""
+
+    CODE = """
+        import sys, time
+        sys.path.insert(0, sys.argv[1])
+        import run_oob_tx
+        run_oob_tx.ps.HAVE_GR = True
+        run_oob_tx.OPEN_S = 1
+        run_oob_tx.TEARDOWN_S = 1
+        class Fake:
+            t0 = 0
+            def start(self): {start}; Fake.t0 = time.monotonic()
+            def stop(self): print("driver shut down", flush=True)
+            def wait(self): pass
+            def packets(self): return int((time.monotonic() - Fake.t0) * 1361.7)
+            def connects(self): return 0
+            def underruns(self): return 0
+            def log_line(self): return "fake"
+        def build(a):
+            {build}
+            return Fake(), Fake()
+        run_oob_tx.build = build
+        sys.exit(run_oob_tx.main(["--watchdog", "10"]))
+        """
+
+    def run_it(self, build="pass", start="pass", sig=None) -> tuple[int, str]:
+        with tempfile.TemporaryDirectory() as d, \
+                socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notify:
+            path = os.path.join(d, "n")
+            notify.bind(path)
+            notify.settimeout(20)
+            code = textwrap.dedent(self.CODE).format(build=build, start=start)
+            p = subprocess.Popen([sys.executable, "-c", code, FG], text=True,
+                                 env={**os.environ, "NOTIFY_SOCKET": path},
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            try:
+                if sig is not None:
+                    self.assertEqual(notify.recv(64), b"READY=1")
+                    p.send_signal(sig)
+                out = p.communicate(timeout=20)[0]
+            finally:
+                p.kill()
+                p.wait()
+            if sig is None:
+                notify.setblocking(False)
+                with self.assertRaises(BlockingIOError):  # never said it was up
+                    notify.recv(64)
+            return p.returncode, out
+
+    def test_a_radio_that_hangs_while_opening_ends_the_process(self) -> None:
+        # R208-Q3
+        for where in ({"build": "time.sleep(60)"}, {"start": "time.sleep(60)"}):
+            self.assertEqual(self.run_it(**where), (-signal.SIGALRM, ""), where)
+
+    def test_a_signal_stops_the_radio_and_is_told_from_a_dead_one(self) -> None:
+        # R208-Q2 (HUP) and Q1: this run would be FAIL (never connected)
+        for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+            code, out = self.run_it(sig=sig)
+            self.assertEqual(code, run_oob_tx.EXIT_STOPPED, sig)
+            self.assertIn("driver shut down", out)
+            self.assertIn("RESULT: FAIL", out)
 
 
 if __name__ == "__main__":

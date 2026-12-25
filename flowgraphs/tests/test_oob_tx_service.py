@@ -49,21 +49,21 @@ class FakeUsb:
         self.on_reset = lambda: None
 
     def plug(self, port: str, usb_id: tuple[str, str], devnum: int,
-             silent: bool = False, held: bool = False, iio: int | None = None) -> Path:
+             silent: bool = False, held: int | None = None, iio: int | None = None) -> Path:
         d = self.sysfs / port
         d.mkdir()
         for name, value in (("idVendor", usb_id[0]), ("idProduct", usb_id[1]),
                             ("busnum", "1"), ("devnum", str(devnum))):
             (d / name).write_text(value + "\n")
-        for n in range((iio or 0) + 1):
+        for n in range(max(iio or 0, held or 0) + 1):
             i = d / f"{port}:1.{n}"
             i.mkdir()
             (i / "bInterfaceNumber").write_text(f"{n:02x}\n")
             (i / "interface").write_text("IIO\n" if n == iio else "other\n")
-        if held:
+        if held is not None:
             drv = self.sysfs.parent / "drivers" / "usbfs"
             drv.mkdir(parents=True, exist_ok=True)
-            (d / f"{port}:1.0" / "driver").symlink_to(drv)
+            (d / f"{port}:1.{held}" / "driver").symlink_to(drv)
         node = self.dev / "001" / f"{devnum:03d}"
         node.parent.mkdir(parents=True, exist_ok=True)
         node.touch()
@@ -80,7 +80,14 @@ class FakeUsb:
         if request == svc.USBDEVFS_RESET:
             self.resets.append(usb.node)
             self.on_reset()
-        elif usb.node in self.silent:
+            return
+        # The only other request ever sent: GET_DESCRIPTOR(device), IN, with
+        # a time limit. Anything else could disturb a live carrier.
+        assert request == svc.USBDEVFS_CONTROL, hex(request)
+        *setup, timeout_ms, _data = svc._CTRL.unpack(arg)
+        assert setup == [0x80, 6, 0x0100, 0, 18], setup
+        assert 0 < timeout_ms <= 5000, timeout_ms
+        if usb.node in self.silent:
             raise OSError(errno.ETIMEDOUT, "Connection timed out")
 
 
@@ -129,7 +136,8 @@ class ClosedPlant(Base):
     def test_the_shipped_example_is_the_null_sink(self) -> None:
         self.assertEqual(self.main("run", EXAMPLE.read_text("utf-8")), 0)
         argv = self.launched()
-        self.assertEqual(run_oob_tx.parse(argv).sink, "null")
+        a = run_oob_tx.parse(argv)
+        self.assertEqual((a.sink, a.gain), ("null", 0.0))
         self.assertNotIn("--closed-plant", argv)
 
     def test_an_rf_device_alone_is_refused_before_the_radio_is_touched(self) -> None:
@@ -188,6 +196,7 @@ class ConfigFile(Base):
         self.assertEqual((a.freq_mhz, a.gain, a.socket), (75.25, 3.0, "/tmp/s.sock"))
         # an open-ended run that notices a dead radio and tolerates nulls
         self.assertEqual((a.duration, a.watchdog, a.allow_underruns), (0.0, svc.WATCHDOG_S, True))
+        self.assertTrue(5 <= svc.WATCHDOG_S <= 30, svc.WATCHDOG_S)
 
     def test_defaults_are_the_runners(self) -> None:
         self.assertEqual(self.main("run", 'device = "none"'), 0)
@@ -254,8 +263,9 @@ class UsbProbe(Base):
         self.assertEqual(self.usb.resets, [])
 
     def test_a_radio_in_use_is_never_reset(self) -> None:
-        # The canary may run while the flowgraph has the radio.
-        self.usb.plug("1-1", self.ID, 5, held=True)
+        # The canary may run while the flowgraph has the radio. libiio holds
+        # a later interface of the Pluto, not the first.
+        self.usb.plug("1-1", self.ID, 5, held=2)
         self.assertEqual(self.main("probe", self.TEXT), 0)
         self.assertIn("in use", self.log[-1])
         self.usb.silent.add(self.usb.dev / "001" / "005")
@@ -263,7 +273,7 @@ class UsbProbe(Base):
         self.assertEqual(self.usb.resets, [])
 
     def test_no_second_flowgraph_on_a_radio_in_use(self) -> None:
-        self.usb.plug("1-1", self.ID, 5, held=True)
+        self.usb.plug("1-1", self.ID, 5, held=0)
         self.assertEqual(self.main("run", self.TEXT), svc.EXIT_UNAVAILABLE)
         self.execv.assert_not_called()
 
@@ -347,6 +357,19 @@ class NetProbe(Base):
         a = run_oob_tx.parse(self.launched())
         self.assertEqual((a.sink, a.uri, a.closed_plant), ("pluto", f"ip:127.0.0.1:{port}", True))
 
+    def test_an_iiod_that_hangs_does_not_hang_the_check(self) -> None:
+        # Accepts, reads, and never answers or closes.
+        with socket.create_server(("127.0.0.1", 0)) as srv, \
+                mock.patch.object(svc, "NET_TIMEOUT_S", 0.2):
+            port = srv.getsockname()[1]
+            done: list[int] = []
+            t = threading.Thread(target=lambda: done.append(self.main("run", self.text(port))),
+                                 daemon=True)
+            t.start()
+            t.join(10)
+            self.assertEqual(done, [svc.EXIT_UNAVAILABLE])
+        self.assertTrue(0 < svc.NET_TIMEOUT_S <= 10)
+
     def test_a_port_that_accepts_but_is_not_iiod(self) -> None:
         for reply in (None, b"SSH-2.0-dropbear\r\n"):
             port = self.serve(reply)
@@ -366,18 +389,81 @@ class NetProbe(Base):
 
 
 class Launch(Base):
-    def test_systemd_hears_ready_only_once_the_radio_answers(self) -> None:
-        path = str(self.tmp / "n")
-        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
-            s.bind(path)
-            s.setblocking(False)
-            svc.os.environ["NOTIFY_SOCKET"] = path
-            self.assertEqual(self.main("run", UsbProbe.TEXT), svc.EXIT_UNAVAILABLE)
-            with self.assertRaises(BlockingIOError):
-                s.recv(64)
-            self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
-            self.assertEqual(self.main("run", UsbProbe.TEXT), 0)
-            self.assertEqual(s.recv(64), b"READY=1")
+    """R208-Q1: what an automatic restart may key. The runtime directory is
+    there from the second launch on, as systemd keeps it."""
+
+    TEXT = UsbProbe.TEXT
+
+    def setUp(self) -> None:
+        super().setUp()
+        (self.tmp / "run").mkdir()
+        svc.os.environ["RUNTIME_DIRECTORY"] = str(self.tmp / "run")
+
+    def manual_start(self) -> None:
+        shutil.rmtree(self.tmp / "run")
+        (self.tmp / "run").mkdir()
+
+    def run_unit(self, text: str) -> bool:
+        """Did this launch key the radio?"""
+        self.execv.reset_mock()
+        status = self.main("run", text)
+        self.assertEqual(status, 0 if self.execv.called else svc.EXIT_UNAVAILABLE)
+        return self.execv.called
+
+    def test_a_radio_plugged_in_later_is_never_keyed(self) -> None:
+        self.assertFalse(self.run_unit(self.TEXT))
+        self.assertEqual(self.now, 0.0)  # and it was not waited for
+
+    def test_the_same_radio_is_restarted_a_limited_number_of_times(self) -> None:
+        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
+        for _ in range(1 + svc.MAX_RESTARTS):
+            self.assertTrue(self.run_unit(self.TEXT))
+        self.now += 1e6  # a total, not a rate
+        self.assertFalse(self.run_unit(self.TEXT))
+        self.manual_start()
+        self.assertTrue(self.run_unit(self.TEXT))
+        self.assertLessEqual(svc.MAX_RESTARTS, 5)
+
+    def test_a_replugged_or_swapped_radio_needs_a_manual_start(self) -> None:
+        for port, devnum in (("1-1", 6), ("1-2", 5)):
+            with self.subTest(port=port, devnum=devnum):
+                self.manual_start()
+                self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
+                self.assertTrue(self.run_unit(self.TEXT))
+                self.usb.unplug("1-1")
+                self.usb.plug(port, svc.USB_IDS["hackrf"], devnum)
+                self.assertFalse(self.run_unit(self.TEXT))
+                self.manual_start()
+                self.assertTrue(self.run_unit(self.TEXT))
+                self.usb.unplug(port)
+
+    def test_a_radio_that_returns_from_a_reset_as_new_is_not_keyed(self) -> None:
+        # Whether it was the reset or a hand on the cable cannot be told.
+        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5, silent=True)
+
+        def on_reset() -> None:
+            self.usb.unplug("1-1")
+            self.usb.plug("1-1", svc.USB_IDS["hackrf"], 6)
+        self.usb.on_reset = on_reset
+        self.assertFalse(self.run_unit(self.TEXT))
+
+    def test_a_radio_that_answers_after_a_reset_is_keyed(self) -> None:
+        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5, silent=True)
+        self.usb.on_reset = self.usb.silent.clear
+        self.assertTrue(self.run_unit(self.TEXT))
+
+    def test_a_config_edited_meanwhile_needs_a_manual_start(self) -> None:
+        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
+        for before, after in ((self.TEXT, self.TEXT + "\ngain = 20.0"),
+                              ('device = "none"', self.TEXT)):
+            self.manual_start()
+            self.assertTrue(self.run_unit(before))
+            self.assertFalse(self.run_unit(after))
+
+    def test_no_launch_without_a_record_of_it(self) -> None:
+        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
+        shutil.rmtree(self.tmp / "run")
+        self.assertFalse(self.run_unit(self.TEXT))
 
     def test_run_becomes_the_runner(self) -> None:
         self.main("run", 'device = "none"')
@@ -389,7 +475,8 @@ class Launch(Base):
 class AfterExit(Base):
     TEXT = RF["hackrf"] + "\nclosed_plant = true"
 
-    def after(self, text: str, **env: str) -> int:
+    def after(self, text: str, EXIT_CODE: str = "exited", **env: str) -> int:
+        env["EXIT_CODE"] = EXIT_CODE
         svc.os.environ.clear()
         svc.os.environ.update(env)
         before = len(self.usb.resets)
@@ -399,15 +486,22 @@ class AfterExit(Base):
     def test_only_an_unclean_end_resets_the_radio(self) -> None:
         self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
         self.assertEqual(self.after(self.TEXT, SERVICE_RESULT="success", EXIT_STATUS="0"), 0)
-        for result, status in (("signal", "KILL"), ("timeout", "KILL"), ("exit-code", "1")):
-            self.assertEqual(self.after(self.TEXT, SERVICE_RESULT=result, EXIT_STATUS=status), 1, result)
+        # R208-Q2: systemd calls death by HUP, INT or TERM a success
+        for result, code, status in (
+            ("success", "killed", "HUP"), ("success", "killed", "TERM"),
+            ("signal", "killed", "KILL"), ("signal", "killed", "ALRM"),
+            ("timeout", "killed", "KILL"), ("core-dump", "dumped", "SEGV"),
+            ("exit-code", "exited", "1"), ("exit-code", "exited", "4"),
+        ):
+            self.assertEqual(self.after(self.TEXT, SERVICE_RESULT=result, EXIT_CODE=code,
+                                        EXIT_STATUS=status), 1, (result, status))
         for status in svc.NOTHING_RAN:
             self.assertEqual(self.after(self.TEXT, SERVICE_RESULT="exit-code", EXIT_STATUS=status), 0)
 
     def test_leaves_everything_else_alone(self) -> None:
-        env = {"SERVICE_RESULT": "signal", "EXIT_STATUS": "KILL"}
+        env = {"SERVICE_RESULT": "signal", "EXIT_CODE": "killed", "EXIT_STATUS": "KILL"}
         self.assertEqual(self.after(self.TEXT, **env), 0)  # not attached
-        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5, held=True)
+        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5, held=0)
         self.assertEqual(self.after(self.TEXT, **env), 0)
         for text in ('device = "none"', RF["libresdr"], "broken"):
             self.assertEqual(self.after(text, **env), 0, text)
@@ -424,7 +518,7 @@ class HostFiles(unittest.TestCase):
         cls.unit.optionxform = str
         cls.unit.read_string(cls.unit_text)
         cls.service = cls.unit["Service"]
-        cls.rules = [ln for ln in (HOST / "70-oob-tx.rules").read_text("utf-8").splitlines()
+        cls.rules = [ln for ln in (HOST / "72-oob-tx.rules").read_text("utf-8").splitlines()
                      if ln and not ln.startswith("#")]
 
     def test_the_unit_states_nothing_about_the_plant_and_never_autostarts(self) -> None:
@@ -440,26 +534,43 @@ class HostFiles(unittest.TestCase):
         self.assertEqual(self.service["ExecStopPost"].split(), [*cmd[:2], "after-exit"])
         self.assertTrue((Path(FG) / Path(cmd[1]).name).is_file())
 
-    def test_a_refusal_is_not_retried_and_a_lost_radio_is(self) -> None:
+    def test_only_a_flowgraph_that_died_is_restarted(self) -> None:
         self.assertEqual(self.service["Restart"], "on-failure")
-        prevent = self.service["RestartPreventExitStatus"].split()
-        self.assertIn(str(svc.EXIT_CONFIG), prevent)
-        for status in (svc.EXIT_UNAVAILABLE, 1, 3):
-            self.assertNotIn(str(status), prevent)
-        # five starts that each wait out the probe must fit in the window
-        window = int(self.unit["Unit"]["StartLimitIntervalSec"])
-        burst = int(self.unit["Unit"]["StartLimitBurst"])
-        self.assertLess(burst * (2 * svc.WAIT_S + int(self.service["RestartSec"])), window)
-        self.assertLess(2 * svc.WAIT_S, int(self.service["TimeoutStartSec"]))
+        self.assertEqual(
+            {int(s) for s in self.service["RestartPreventExitStatus"].split()},
+            {2, run_oob_tx.EXIT_STOPPED, svc.EXIT_UNAVAILABLE, svc.EXIT_CONFIG})
+        # what allow_launch() needs to tell a restart from a manual start
+        self.assertEqual(self.service["RuntimeDirectory"], "oob-tx")
+        self.assertEqual(self.service["RuntimeDirectoryPreserve"], "restart")
+        # its limit is the one that counts, not systemd's
+        self.assertGreater(int(self.unit["Unit"]["StartLimitBurst"]), 1 + svc.MAX_RESTARTS)
+
+    def test_systemd_waits_for_the_open_radio_and_no_longer(self) -> None:
+        self.assertEqual(self.service["Type"], "notify")
+        self.assertLess(svc.WAIT_S + run_oob_tx.OPEN_S, int(self.service["TimeoutStartSec"]))
         self.assertLess(run_oob_tx.TEARDOWN_S, int(self.service["TimeoutStopSec"]))
+
+    def test_the_sandbox_lets_the_radios_through(self) -> None:
+        self.assertEqual(self.service["DevicePolicy"], "closed")
+        self.assertEqual(self.service["DeviceAllow"], "char-usb_device rw")
+        # the seam; a LibreSDR by either protocol; libusb's hotplug
+        self.assertEqual(set(self.service["RestrictAddressFamilies"].split()),
+                         {"AF_UNIX", "AF_INET", "AF_INET6", "AF_NETLINK"})
 
     def test_udev_rules_cover_the_ids_the_probe_looks_for(self) -> None:
         ids = {(re.search(r'ATTR\{idVendor\}=="(\w+)"', r)[1],
                 re.search(r'ATTR\{idProduct\}=="(\w+)"', r)[1]) for r in self.rules}
         self.assertEqual(ids, set(svc.USB_IDS.values()))
         for r in self.rules:
-            self.assertIn(f'OWNER="{self.service["User"]}"', r)
-            self.assertIn('MODE="0660"', r)
+            self.assertIn('ENV{DEVTYPE}=="usb_device"', r)
+            # R208-Q4: nobody else, whatever Debian's later rules say
+            self.assertIn(f'OWNER:="{self.service["User"]}"', r)
+            self.assertIn('MODE:="0600"', r)
+            self.assertIn('TAG-="uaccess"', r)
+
+    def test_the_rules_sort_where_the_uaccess_tag_can_be_taken_off(self) -> None:
+        name, = (p.name for p in HOST.glob("*.rules"))
+        self.assertTrue("70-uaccess.rules" < name < "73-seat-late.rules", name)
 
     def test_sysusers_creates_the_units_user(self) -> None:
         lines = (HOST / "oob-tx.sysusers.conf").read_text("utf-8").splitlines()
@@ -476,7 +587,7 @@ class HostFiles(unittest.TestCase):
     @unittest.skipUnless(shutil.which("udevadm"), "no udev here")
     def test_udev_accepts_the_rules(self) -> None:
         r = subprocess.run(["udevadm", "verify", "--resolve-names=never", "--no-style",
-                            str(HOST / "70-oob-tx.rules")], capture_output=True, text=True)
+                            str(HOST / "72-oob-tx.rules")], capture_output=True, text=True)
         if "unrecognized" in r.stderr or "Unknown command" in r.stderr:
             self.skipTest("this udevadm has no verify")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

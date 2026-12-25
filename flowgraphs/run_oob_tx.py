@@ -53,12 +53,15 @@ driver underflows are not in the verdict (see
 log.
 
 **Unattended runs.** ``--watchdog SECONDS`` (off by default; the host
-service sets it) ends the run as ``FAIL`` when the sink stops taking
-packets for that long, or takes them faster than the carrier can air them.
-A dead radio shows up as one or the other, depending on its SoapySDR
-driver, and without this an open-ended run would sit on it for ever. It
-does not fire when the seam endpoint goes away: the pull source null-fills
-and packets keep moving.
+service sets it) ends the run as ``FAIL`` when the sink falls that far
+behind the carrier (stopped, or too slow to keep up: ``Watchdog``), or takes
+packets faster than the carrier can air them. A dead radio shows up as one
+or the other, depending on its SoapySDR driver, and without this an
+open-ended run would sit on it for ever. It does not fire when the seam
+endpoint goes away: the pull source null-fills and packets keep moving.
+Opening the radio is bounded too, by ``OPEN_S``. A signal (HUP, INT, TERM)
+then exits 4 where it would have been ``FAIL``, so a supervisor can tell
+someone's stop from a dead radio.
 
 **Hypothesized PHY.** Symbol rate and QPSK are documented (1.024 Msym/s,
 2 bits/symbol). Gray mapping, no differential coding, RRC alpha 0.5
@@ -72,13 +75,14 @@ import argparse
 import math
 import os
 import signal
+import socket
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import oob_pull_source as ps  # noqa: E402
-from run_verdict import EXIT, RunFacts, result_line, verdict  # noqa: E402
+from run_verdict import EXIT, FAIL, RATE_FLOOR, RunFacts, result_line, verdict  # noqa: E402
 
 # Defaults; mirrored in qpsk_oob_tx.grc (checked by the consistency test).
 DEFAULTS = {
@@ -250,8 +254,9 @@ def parse(argv=None):
     ap.add_argument("--allow-underruns", action="store_true",
                     help="absence or stall drill: underruns do not fail the run")
     ap.add_argument("--watchdog", type=float, default=0.0, metavar="SECONDS",
-                    help="end the run (FAIL) when the sink takes no packets for this long, or "
-                         "takes them faster than the carrier airs them; 0 = off")
+                    help="end the run (FAIL) when the sink is this far behind the carrier, or "
+                         "takes packets faster than it airs them; also bounds opening the "
+                         "radio; 0 = off")
     ap.add_argument("--log-every", type=float, default=10.0)
     a = ap.parse_args(argv)
     check(a)
@@ -289,6 +294,12 @@ def main(argv=None) -> int:
         f"sps={a.sps} samp_rate={a.symbol_rate * a.sps:.0f} packet_rate={rate:.2f}/s",
         file=sys.stderr, flush=True,
     )
+    if a.watchdog > 0:
+        # A driver can hang for ever opening a radio that still answers on
+        # USB, where no Python handler runs. The default action of SIGALRM
+        # ends the process even so.
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(OPEN_S)
     tb, src = build(a)
     stop = {"now": False, "by": None}
 
@@ -298,16 +309,22 @@ def main(argv=None) -> int:
 
     signal.signal(signal.SIGINT, on_signal)
     signal.signal(signal.SIGTERM, on_signal)
+    # Its default action would end the process without the driver's shutdown.
+    signal.signal(signal.SIGHUP, on_signal)
     tb.start()
+    if a.watchdog > 0:
+        signal.alarm(0)
+    notify_ready()
     t0 = time.monotonic()
     progress = ProgressTracker(t0)
+    watchdog = Watchdog(a.watchdog, rate, a.n)
     fault = None
     while not stop["now"] and (a.duration <= 0 or time.monotonic() - t0 < a.duration):
         time.sleep(0.2)
         now, packets = time.monotonic(), src.packets()
         progress.sample(now, packets)
         if a.watchdog > 0:
-            fault = radio_fault(a, progress.open_gap_s, now - t0, packets, rate)
+            fault = watchdog.sample(now - t0, packets)
             if fault:
                 break
     # The last sample is the measurement cutoff, before tb.stop(), so a
@@ -338,7 +355,20 @@ def main(argv=None) -> int:
     if a.sink not in ("null", "file"):
         print("qpsk_oob_tx: note: SDR driver underflows are not in this verdict; "
               "check the driver's log", flush=True)
+    if a.watchdog > 0 and stop["by"] and v == FAIL:
+        return EXIT_STOPPED
     return EXIT[v]
+
+
+def notify_ready() -> None:
+    """Tell systemd the flowgraph is running (sd_notify READY=1); a no-op
+    when nothing asked for it."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if addr:
+        if addr.startswith("@"):
+            addr = "\0" + addr[1:]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.sendto(b"READY=1", addr)
 
 
 #: The chain may run this far ahead of airtime (pull-to-RF-port lead, about
@@ -363,30 +393,35 @@ STALL_BOUND_S = 2.0
 #: ends the process.
 TEARDOWN_S = 10
 
+#: Seconds ``--watchdog`` allows for opening the radio and starting the
+#: flowgraph. Not measured on a radio yet; the drivers' own scans and
+#: timeouts are a few seconds.
+OPEN_S = 60
+
+#: Exit status of a ``--watchdog`` run that a signal ended and whose verdict
+#: is FAIL.
+EXIT_STOPPED = 4
+
 
 class ProgressTracker:
     """The stall watchdog: the longest time without packet progress.
 
     ``sample(t, count)`` takes a monotonic time and the cumulative packet
     count; ``max_gap_s`` is the longest interval seen with no change in the
-    count, including one still open at the latest sample; ``open_gap_s`` is
-    that open one (0 when the latest sample moved). It keeps four numbers,
-    however long the run (24 h soaks, open-ended runs).
+    count, including one still open at the latest sample. It keeps three
+    numbers, however long the run (24 h soaks, open-ended runs).
     """
 
     def __init__(self, start_t: float, start_count: int = 0) -> None:
         self._progress_t = start_t
         self._count = start_count
         self.max_gap_s = 0.0
-        self.open_gap_s = 0.0
 
     def sample(self, t: float, count: int) -> None:
-        self.open_gap_s = t - self._progress_t
-        self.max_gap_s = max(self.max_gap_s, self.open_gap_s)
+        self.max_gap_s = max(self.max_gap_s, t - self._progress_t)
         if count != self._count:
             self._progress_t = t
             self._count = count
-            self.open_gap_s = 0.0
 
 
 def max_packets(elapsed: float, rate: float, n: int) -> float:
@@ -394,16 +429,37 @@ def max_packets(elapsed: float, rate: float, n: int) -> float:
     return elapsed * rate * (1.0 + RATE_PPM_TOLERANCE * 1e-6) + MAX_LEAD_S * rate + n
 
 
-def radio_fault(a, open_gap_s: float, elapsed: float, packets: int, rate: float) -> str | None:
-    """Why ``--watchdog`` ends the run now, or None. A driver that blocks or
-    errors on a lost radio stops the packets; one that drops samples on a
-    failed write (SoapyPlutoSDR) lets them run far ahead of airtime."""
-    if open_gap_s >= a.watchdog:
-        return f"the sink took no packets for {open_gap_s:.1f} s"
-    limit = max_packets(elapsed, rate, a.n)
-    if packets > limit:
-        return f"the sink took {packets} packets, more than the {limit:.0f} the carrier can air"
-    return None
+class Watchdog:
+    """``--watchdog``: says why the run must end, or None.
+
+    A driver that blocks or errors on a lost radio stops the packets; one
+    that drops samples on a failed write (SoapyPlutoSDR) lets them run far
+    ahead of airtime.
+
+    ``behind_s`` is how much airtime the sink owes against the verdict's
+    floor (``RATE_FLOOR``, 98 % of the carrier rate), never below zero. A
+    stopped sink owes about a second per second and one at 90 % a second
+    every 12.5 s, so any lasting rate under the floor ends the run in the
+    end. At the carrier rate the 2 % allowance pays the debt back. That is
+    100 times the clock tolerance and buffering moves at most ``MAX_LEAD_S``,
+    so jitter cannot add up over a long run.
+    """
+
+    def __init__(self, limit_s: float, rate: float, n: int) -> None:
+        self.limit_s, self.rate, self.n = limit_s, rate, n
+        self.behind_s = 0.0
+        self._elapsed, self._packets = 0.0, 0
+
+    def sample(self, elapsed: float, packets: int) -> str | None:
+        owed = RATE_FLOOR * (elapsed - self._elapsed) - (packets - self._packets) / self.rate
+        self.behind_s = max(0.0, self.behind_s + owed)
+        self._elapsed, self._packets = elapsed, packets
+        if self.behind_s >= self.limit_s:
+            return f"the sink is {self.behind_s:.1f} s behind the carrier"
+        limit = max_packets(elapsed, self.rate, self.n)
+        if packets > limit:
+            return f"the sink took {packets} packets, more than the {limit:.0f} the carrier can air"
+        return None
 
 
 def runner_facts(a, elapsed, interrupted, packets, connects, underruns, rate,

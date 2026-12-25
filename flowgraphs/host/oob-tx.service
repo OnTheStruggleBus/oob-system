@@ -12,28 +12,33 @@
 [Unit]
 Description=Oob OOB TX flowgraph
 After=network.target
-# Five failed starts in ten minutes and the unit stays failed.
+# A backstop for a unit that cannot even run the script below, which has its
+# own limit: five automatic restarts in all after a manual start.
 StartLimitIntervalSec=600
-StartLimitBurst=5
+StartLimitBurst=20
 
 [Service]
-# "Active" means the config passed and the radio answered.
+# "Active" means the radio is open and the flowgraph is running.
 Type=notify
 User=oob-tx
 Group=oob-tx
 WorkingDirectory=/var/lib/oob-tx
 StateDirectory=oob-tx
+# Tells the script an automatic restart from a manual start.
+RuntimeDirectory=oob-tx
+RuntimeDirectoryPreserve=restart
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py run
 ExecStopPost=/usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py after-exit
-TimeoutStartSec=90
+TimeoutStartSec=120
 TimeoutStopSec=20
 
-# Restart after a lost radio, not after a refused config (78) or a host
-# without GNU Radio (2), which a restart cannot fix.
+# Restart a flowgraph that died. Stay off after a signal from someone (4), a
+# failed radio check (69) or a refused config (78), and on a host without
+# GNU Radio (2).
 Restart=on-failure
 RestartSec=5
-RestartPreventExitStatus=2 78
+RestartPreventExitStatus=2 4 69 78
 
 StandardOutput=journal
 StandardError=journal
