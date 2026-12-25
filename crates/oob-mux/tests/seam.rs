@@ -167,6 +167,9 @@ fn nominal_loopback_has_zero_underruns() {
     let ratio = p.null_ratio();
     assert!((ratio - 0.4).abs() < 0.02, "null ratio {ratio}");
 
+    // The endpoint counts a reply after sending it, so the last one may
+    // still be uncounted here. Joining its thread makes the counts final.
+    ep.stop().unwrap_or_else(|e| panic!("{e}"));
     let s = ep.stats.snapshot();
     assert_eq!(s.requests, requests);
     assert_eq!(s.packets, requests * 8);
@@ -175,7 +178,6 @@ fn nominal_loopback_has_zero_underruns() {
     assert_eq!(s.pacer_nulls, p.pacer_nulls());
     assert!((s.null_ratio() - ratio).abs() < 1e-9);
     eprintln!("nominal loopback: {}", s.log_line());
-    ep.stop().unwrap_or_else(|e| panic!("{e}"));
 }
 
 /// A source that blocks on chosen calls until the test lets it go.
@@ -244,6 +246,45 @@ fn starvation_nulls_only_the_starved_requests_and_discards_late_replies() {
     // The request after each starvation carried the cumulative count.
     assert_eq!(ep.stats.snapshot().puller_underruns, 2);
     assert_eq!(ep.stats.snapshot().puller_nulls, 8);
+}
+
+#[test]
+fn a_reply_that_cannot_be_sent_is_not_counted() {
+    // A zero-capacity channel: `send` returns only once the source is
+    // inside the blocked pull.
+    let (release, gate) = mpsc::sync_channel(0);
+    let source = SlowSource {
+        inner: stub(0.4),
+        calls: 0,
+        block_on: vec![2],
+        gate,
+    };
+    let mut ep = Endpoint::start(socket_path("gone"), source);
+    let mut conn = None;
+    wait_until("the endpoint to listen", || {
+        conn = UnixStream::connect(&ep.path).ok();
+        conn.is_some()
+    });
+    let mut s = conn.unwrap_or_else(|| unreachable!());
+    s.set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let request = good_request().encode();
+    s.write_all(&request).unwrap_or_else(|e| panic!("{e}"));
+    let mut hb = [0u8; RESPONSE_HEADER_LEN];
+    s.read_exact(&mut hb).unwrap_or_else(|e| panic!("{e}"));
+    let h = ResponseHeader::decode(&hb).unwrap_or_else(|e| panic!("{e}"));
+    let mut body = vec![0u8; h.body_len(PACKET_SIZE_V1)];
+    s.read_exact(&mut body).unwrap_or_else(|e| panic!("{e}"));
+
+    // The puller leaves while its second request is being pulled.
+    s.write_all(&request).unwrap_or_else(|e| panic!("{e}"));
+    drop(s);
+    release.send(()).unwrap_or_else(|e| panic!("{e}"));
+    ep.stop().unwrap_or_else(|e| panic!("{e}"));
+
+    let s = ep.stats.snapshot();
+    assert_eq!((s.requests, s.packets), (1, 4));
+    assert_eq!(s.pacer_nulls, u64::from(h.pacer_nulls));
 }
 
 #[test]
