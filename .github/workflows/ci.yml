@@ -132,6 +132,23 @@ jobs:
               --sink null --duration 30 --log-every 10
           wait
 
+  # #190 scaffold (G0.5): the capture/canary harness, box-free. Stdlib
+  # unittest only, same pin as the other Python jobs. Non-required
+  # check at scaffold time (AGENTS.md §6 rule 6: a required check is
+  # added in the PR that lands the feature it guards; the harness is
+  # a scaffold, not a gate). The G1 real-box experiment follow-up is
+  # #191.
+  harness:
+    name: lab/harness (python)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: unit tests (box-free, no RF, mocks only)
+        run: python3 --version && python3 -m unittest discover -s lab/harness/tests -v
+
   doc:
     name: cargo doc (warnings denied)
     runs-on: ubuntu-latest
