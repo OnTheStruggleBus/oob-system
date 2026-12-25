@@ -52,6 +52,14 @@ driver underflows are not in the verdict (see
 ``run_verdict.py``): a bench run must capture and check the driver's own
 log.
 
+**Unattended runs.** ``--watchdog SECONDS`` (off by default; the host
+service sets it) ends the run as ``FAIL`` when the sink stops taking
+packets for that long, or takes them faster than the carrier can air them.
+A dead radio shows up as one or the other, depending on its SoapySDR
+driver, and without this an open-ended run would sit on it for ever. It
+does not fire when the seam endpoint goes away: the pull source null-fills
+and packets keep moving.
+
 **Hypothesized PHY.** Symbol rate and QPSK are documented (1.024 Msym/s,
 2 bits/symbol). Gray mapping, no differential coding, RRC alpha 0.5
 (chosen to fit the documented 1.5 MHz bandwidth) and the coding slot's
@@ -241,6 +249,9 @@ def parse(argv=None):
                     help="seconds; 0 = until Ctrl-C (open-ended: a signal ends it normally)")
     ap.add_argument("--allow-underruns", action="store_true",
                     help="absence or stall drill: underruns do not fail the run")
+    ap.add_argument("--watchdog", type=float, default=0.0, metavar="SECONDS",
+                    help="end the run (FAIL) when the sink takes no packets for this long, or "
+                         "takes them faster than the carrier airs them; 0 = off")
     ap.add_argument("--log-every", type=float, default=10.0)
     a = ap.parse_args(argv)
     check(a)
@@ -261,6 +272,8 @@ def check(a) -> None:
         raise SystemExit("qpsk_oob_tx: --coded-packet-bytes must be >= 188")
     if a.sps < 2:
         raise SystemExit("qpsk_oob_tx: --sps must be >= 2")
+    if a.watchdog != 0 and not a.watchdog > STALL_BOUND_S:
+        raise SystemExit(f"qpsk_oob_tx: --watchdog must be 0 (off) or over {STALL_BOUND_S:.0f} s")
 
 
 def main(argv=None) -> int:
@@ -288,14 +301,27 @@ def main(argv=None) -> int:
     tb.start()
     t0 = time.monotonic()
     progress = ProgressTracker(t0)
+    fault = None
     while not stop["now"] and (a.duration <= 0 or time.monotonic() - t0 < a.duration):
         time.sleep(0.2)
-        progress.sample(time.monotonic(), src.packets())
+        now, packets = time.monotonic(), src.packets()
+        progress.sample(now, packets)
+        if a.watchdog > 0:
+            fault = radio_fault(a, progress.open_gap_s, now - t0, packets, rate)
+            if fault:
+                break
     # The last sample is the measurement cutoff, before tb.stop(), so a
     # stall running into the end counts and teardown time does not.
     now = time.monotonic()
     elapsed = now - t0
     progress.sample(now, src.packets())
+    if fault:
+        print(f"qpsk_oob_tx: watchdog: {fault}; ending the run", file=sys.stderr, flush=True)
+        # A driver blocked on a dead radio can hang the teardown, or its own
+        # destructor at exit. The default SIGALRM action ends the process
+        # even then; it stays armed until the process is gone.
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(TEARDOWN_S)
     tb.stop()
     tb.wait()
     if stop["by"]:
@@ -303,6 +329,8 @@ def main(argv=None) -> int:
     facts = runner_facts(a, elapsed, stop["by"] is not None, src.packets(),
                          src.connects(), src.underruns(), rate,
                          max_stall_s=progress.max_gap_s)
+    if fault:
+        facts.failures["watchdog"] = 1
     v, reasons = verdict(facts)
     ppm_extra = f"surplus_ppm={facts.measured_ppm:+.1f}" if facts.measured_ppm != 0.0 else ""
     print(result_line(v, reasons, facts,
@@ -331,32 +359,58 @@ RATE_PPM_TOLERANCE = 200
 STALL_BOUND_S = 2.0
 
 
+#: Seconds a run ended by ``--watchdog`` gets to tear down before SIGALRM
+#: ends the process.
+TEARDOWN_S = 10
+
+
 class ProgressTracker:
     """The stall watchdog: the longest time without packet progress.
 
     ``sample(t, count)`` takes a monotonic time and the cumulative packet
     count; ``max_gap_s`` is the longest interval seen with no change in the
-    count, including one still open at the latest sample. It keeps three
-    numbers, however long the run (24 h soaks, open-ended runs).
+    count, including one still open at the latest sample; ``open_gap_s`` is
+    that open one (0 when the latest sample moved). It keeps four numbers,
+    however long the run (24 h soaks, open-ended runs).
     """
 
     def __init__(self, start_t: float, start_count: int = 0) -> None:
         self._progress_t = start_t
         self._count = start_count
         self.max_gap_s = 0.0
+        self.open_gap_s = 0.0
 
     def sample(self, t: float, count: int) -> None:
-        self.max_gap_s = max(self.max_gap_s, t - self._progress_t)
+        self.open_gap_s = t - self._progress_t
+        self.max_gap_s = max(self.max_gap_s, self.open_gap_s)
         if count != self._count:
             self._progress_t = t
             self._count = count
+            self.open_gap_s = 0.0
+
+
+def max_packets(elapsed: float, rate: float, n: int) -> float:
+    """The most packets the chain can have pulled after ``elapsed`` seconds."""
+    return elapsed * rate * (1.0 + RATE_PPM_TOLERANCE * 1e-6) + MAX_LEAD_S * rate + n
+
+
+def radio_fault(a, open_gap_s: float, elapsed: float, packets: int, rate: float) -> str | None:
+    """Why ``--watchdog`` ends the run now, or None. A driver that blocks or
+    errors on a lost radio stops the packets; one that drops samples on a
+    failed write (SoapyPlutoSDR) lets them run far ahead of airtime."""
+    if open_gap_s >= a.watchdog:
+        return f"the sink took no packets for {open_gap_s:.1f} s"
+    limit = max_packets(elapsed, rate, a.n)
+    if packets > limit:
+        return f"the sink took {packets} packets, more than the {limit:.0f} the carrier can air"
+    return None
 
 
 def runner_facts(a, elapsed, interrupted, packets, connects, underruns, rate,
                  max_stall_s: float = 0.0) -> RunFacts:
     """The verdict inputs for one runner run (pure: unit-tested)."""
     expected = elapsed * rate
-    max_items = expected * (1.0 + RATE_PPM_TOLERANCE * 1e-6) + MAX_LEAD_S * rate + a.n
+    max_items = max_packets(elapsed, rate, a.n)
     stall_bound = STALL_BOUND_S
     failures: dict[str, int] = {}
     if not a.allow_underruns:

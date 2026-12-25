@@ -350,8 +350,9 @@ class _FakeRun:
     RATE = ps.packet_rate(1.024e6, 188)
 
     def __init__(self, clock: _Clock, freeze=(0.0, 0.0), teardown_s=0.0,
-                 slow_poll=(None, 0.0)) -> None:
+                 slow_poll=(None, 0.0), surge_at=None) -> None:
         self.clock, self.freeze, self.teardown_s = clock, freeze, teardown_s
+        self.surge_at = surge_at
         self.slow_poll_at, self.slow_poll_s = slow_poll
         self.t0 = self.stopped_at = None
 
@@ -372,6 +373,8 @@ class _FakeRun:
         t = end - self.t0
         lo, hi = self.freeze
         count = int((lo if lo <= t < hi else t) * self.RATE)
+        if self.surge_at is not None and t > self.surge_at:
+            count += int((t - self.surge_at) * 50 * self.RATE)
         if self.slow_poll_at is not None and t >= self.slow_poll_at:
             # this poll returns, then time passes before the next one
             self.slow_poll_at = None
@@ -391,17 +394,17 @@ class _FakeRun:
 class RunnerMainWatchdog(unittest.TestCase):
     """QA4-1: the watchdog as main() runs it, without GNU Radio or a clock."""
 
-    def run_main(self, duration: str, **fake) -> tuple[int, str]:
-        clock = _Clock()
+    def run_main(self, duration: str, *argv: str, **fake) -> tuple[int, str]:
+        clock = self.clock = _Clock()
         run = _FakeRun(clock, **fake)
         out = io.StringIO()
         with mock.patch.object(run_oob_tx.ps, "HAVE_GR", True), \
                 mock.patch.object(run_oob_tx, "build", lambda a: (run, run)), \
                 mock.patch.object(run_oob_tx, "time", clock), \
-                mock.patch.object(run_oob_tx, "signal"), \
+                mock.patch.object(run_oob_tx, "signal") as self.signal, \
                 contextlib.redirect_stdout(out), \
                 contextlib.redirect_stderr(io.StringIO()):
-            code = run_oob_tx.main(["--duration", duration])
+            code = run_oob_tx.main(["--duration", duration, *argv])
         return code, out.getvalue()
 
     def assert_only_stall(self, code: int, out: str) -> None:
@@ -425,6 +428,35 @@ class RunnerMainWatchdog(unittest.TestCase):
     def test_slow_teardown_is_not_a_stall(self) -> None:
         code, out = self.run_main("10", teardown_s=5.0)
         self.assertEqual(code, rv.EXIT[rv.PASS], out)
+
+    # --watchdog: how the host service's open-ended run ends (#37)
+
+    def test_open_ended_run_ends_when_the_sink_stops(self) -> None:
+        code, out = self.run_main("0", "--watchdog", "10", freeze=(60.0, 1e9))
+        self.assertEqual(code, rv.EXIT[rv.FAIL], out)
+        self.assertIn("watchdog=1", out)
+        self.assertAlmostEqual(self.clock.now - 1000.0, 70.0, delta=1.0)
+        # the teardown is bounded, by the default action of SIGALRM
+        self.signal.signal.assert_called_with(self.signal.SIGALRM, self.signal.SIG_DFL)
+        self.signal.alarm.assert_called_once_with(run_oob_tx.TEARDOWN_S)
+
+    def test_open_ended_run_ends_when_the_sink_runs_away(self) -> None:
+        code, out = self.run_main("0", "--watchdog", "10", surge_at=3600.0)
+        self.assertEqual(code, rv.EXIT[rv.FAIL], out)
+        self.assertIn("watchdog=1", out)
+        self.assertLess(self.clock.now - 1000.0, 3602.0)
+
+    def test_watchdog_rides_out_a_shorter_stall(self) -> None:
+        code, out = self.run_main("60", "--watchdog", "10", freeze=(20.0, 25.0))
+        self.assert_only_stall(code, out)
+        self.assertNotIn("watchdog=", out)
+        self.signal.alarm.assert_not_called()
+
+    def test_watchdog_is_off_by_default_and_bounded_below(self) -> None:
+        self.assertEqual(run_oob_tx.parse([]).watchdog, 0.0)
+        for bad in ("1", "2", "-5", "nan"):
+            with self.assertRaises(SystemExit):
+                run_oob_tx.parse(["--watchdog", bad])
 
 
 if __name__ == "__main__":

@@ -258,6 +258,18 @@ recorded as open). SDR driver underflows are
 **not** in the verdict: a bench log captures the driver's output and
 checks it separately.
 
+**Open-ended runs** (`--duration 0`, how the
+host service of #37 runs) add `--watchdog
+SECONDS`, off by default. It ends the run as `FAIL` when the sink takes no
+packets for that long, or takes more than the upper bound above allows, so
+the supervisor can check the radio and restart. Both signs are needed
+because the SoapySDR drivers fail differently: a sink whose write times out
+or errors consumes nothing, while SoapyPlutoSDR drops the samples of a
+failed buffer push and keeps accepting more (read from the driver source,
+not yet seen on a radio). A lost seam endpoint does not trip it, since the
+pull source null-fills. After it fires, teardown has 10 s before `SIGALRM`
+ends the process.
+
 The representative runs, the absence drill and what broke are in the
 runbook entry for #36
 ([2026-11-28 — OOB TX pull source](../runbook/2026-11-28-oob-tx-pull-source.md)).
