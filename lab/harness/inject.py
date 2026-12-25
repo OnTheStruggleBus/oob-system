@@ -7,8 +7,9 @@ Both are **stubs** for the #190 scaffold. The architect note
   needs — ``POST /units/{serial}/auth``, ``GET /units/{serial}/state``,
   ``GET /audit?op=auth&since=...``. The real client reads
   ``OOB_HARNESS_ADMIN_BASE_URL`` and talks REST once #27 lands; until
-  then it falls back to :class:`MockAdminApi` which returns canned
-  responses sufficient to drive the fixtures.
+  then it refuses. :class:`MockAdminApi` returns canned responses
+  sufficient to drive the fixtures, and is used only when the caller
+  asks for a mock run (R207-1) — never as a fallback.
 * :class:`SeamClient` for the #15 AF_UNIX pull seam. Lab-mode-only: it
   refuses to open unless ``OOB_HARNESS_LAB_MODE=1`` AND the experiment
   declares the pull seam. The scaffold ships a refusing stub — real seam
@@ -20,8 +21,8 @@ oob-dac's command layer. The harness never dials around it.
 
 from __future__ import annotations
 
+import http.client
 import os
-import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
@@ -84,7 +85,10 @@ class MockAdminApi:
 
 
 class AdminApiClient:
-    """Thin REST client that falls back to the mock when offline.
+    """Thin REST client; injects into ``mock`` only when given one.
+
+    Without a mock it refuses whenever the message cannot really be sent
+    (R207-1): a run that injected nothing must not reach the predicate.
 
     The admin API's shape is pinned to the architect note's three verbs
     only. When #27 lands we swap in codegen from its openapi.json
@@ -97,7 +101,7 @@ class AdminApiClient:
         mock: MockAdminApi | None = None,
     ) -> None:
         self.base_url = base_url or os.environ.get(ADMIN_BASE_ENV)
-        self._mock = mock if mock is not None else MockAdminApi()
+        self._mock = mock
 
     def _reachable(self) -> bool:
         # R192-A4: restrict the probe to http/https so a misconfigured
@@ -112,10 +116,24 @@ class AdminApiClient:
                 self.base_url, timeout=0.25
             ):
                 return True
-        except (urllib.error.URLError, OSError):
+        except (OSError, http.client.HTTPException, ValueError):
+            # URLError is an OSError; the other two are a malformed URL
+            # (bad port, bad IPv6 literal) or a non-HTTP answer (R207-2).
             return False
 
     def inject(self, serial: str, args: dict[str, object]) -> InjectResult:
+        if self._mock is not None:
+            res = self._mock.post_auth(serial, args)
+            return InjectResult(
+                submission_id=str(res["submission_id"]),
+                seam="admin-api",
+                detail={"mock": True, "serial": serial},
+            )
+        if not self.base_url:
+            raise InjectError(
+                f"no admin API: {ADMIN_BASE_ENV} is not set, so nothing was"
+                " injected (--mock-capture runs against the mock)"
+            )
         if self._reachable():  # pragma: no cover — no real server in CI
             # When #27 lands: POST f"{self.base_url}/units/{serial}/auth"
             # with JSON=args, parse submission_id, return InjectResult.
@@ -123,11 +141,9 @@ class AdminApiClient:
                 "real admin API reachable; the scaffold has no live client"
                 " (follow-up when #27 lands)"
             )
-        res = self._mock.post_auth(serial, args)
-        return InjectResult(
-            submission_id=str(res["submission_id"]),
-            seam="admin-api",
-            detail={"mock": True, "serial": serial},
+        raise InjectError(
+            f"admin API not reachable over http(s) at {ADMIN_BASE_ENV}, so"
+            " nothing was injected"
         )
 
 
@@ -186,10 +202,15 @@ class SeamClient:
         )
 
 
-def inject_for(experiment_seam: str) -> AdminApiClient | SeamClient:
-    """Pick the adapter for an experiment's declared seam."""
+def inject_for(
+    experiment_seam: str, *, mock: bool = False
+) -> AdminApiClient | SeamClient:
+    """Pick the adapter for an experiment's declared seam.
+
+    ``mock`` is the runner's explicit mock run; the pull seam has none.
+    """
     if experiment_seam == "admin-api":
-        return AdminApiClient()
+        return AdminApiClient(mock=MockAdminApi() if mock else None)
     if experiment_seam == "pull-seam":
         return SeamClient()
     raise InjectError(f"unknown seam {experiment_seam!r}")

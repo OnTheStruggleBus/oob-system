@@ -35,7 +35,7 @@ KIND_FILENAMES = {
 
 
 class CaptureError(RuntimeError):
-    """The expected capture outputs did not arrive within the timeout."""
+    """The expected capture outputs did not arrive, or cannot be read."""
 
 
 @dataclass
@@ -60,7 +60,7 @@ class CaptureReader:
         while missing and time.monotonic() < deadline:
             remaining: list[str] = []
             for kind in missing:
-                p = self._path_for(kind)
+                p = self._path_for(kind, self.run_dir)
                 if p is not None and p.exists():
                     out.append(self._read_one(kind, p))
                 else:
@@ -75,21 +75,25 @@ class CaptureReader:
             )
         return out
 
-    def _path_for(self, kind: str) -> Path | None:
+    @staticmethod
+    def _path_for(kind: str, root: Path) -> Path | None:
         filename = KIND_FILENAMES.get(kind)
         if filename is None:
             # Unknown kind: look for a .txt with the kind name, else the
             # raw kind name.
             for name in (f"{kind}.txt", kind):
-                p = self.run_dir / name
+                p = root / name
                 if p.exists():
                     return p
             return None
-        return self.run_dir / filename
+        return root / filename
 
     @staticmethod
     def _read_one(kind: str, p: Path) -> CaptureRead:
-        data = p.read_bytes()
+        try:
+            data = p.read_bytes()
+        except OSError as exc:
+            raise CaptureError(f"{kind} capture not readable: {exc}") from exc
         sha = hashlib.sha256(data).hexdigest()
         text: str | None
         try:
@@ -103,7 +107,9 @@ class MockCaptureReader(CaptureReader):
     """Copies pre-canned fixtures into the run directory before reading.
 
     The scaffold's worked example uses this so a box-free CI run can
-    produce a PASS verdict against known-good captures.
+    produce a PASS verdict against known-good captures. Every declared
+    kind must come from the fixtures: a file the real rig left in the run
+    directory never stands in for one (R207-1).
     """
 
     def __init__(
@@ -113,9 +119,26 @@ class MockCaptureReader(CaptureReader):
         self.fixtures_dir = fixtures_dir
 
     def read(self, kinds: tuple[str, ...]) -> list[CaptureRead]:
-        if self.fixtures_dir is not None and self.fixtures_dir.is_dir():
+        if self.fixtures_dir is None or not self.fixtures_dir.is_dir():
+            raise CaptureError(
+                "mock run has no fixtures directory (capture.fixtures: "
+                f"{self.fixtures_dir})"
+            )
+        missing = []
+        for kind in kinds:
+            p = self._path_for(kind, self.fixtures_dir)
+            if p is None or not p.is_file():
+                missing.append(kind)
+        if missing:
+            raise CaptureError(
+                f"mock run has no fixture for {missing!r} in "
+                f"{self.fixtures_dir}"
+            )
+        try:
             self.run_dir.mkdir(parents=True, exist_ok=True)
             for item in self.fixtures_dir.iterdir():
                 if item.is_file():
                     shutil.copy2(item, self.run_dir / item.name)
+        except OSError as exc:
+            raise CaptureError(f"fixtures not copied: {exc}") from exc
         return super().read(kinds)

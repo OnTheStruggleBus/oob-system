@@ -38,9 +38,15 @@ class MockAdminApiTests(unittest.TestCase):
 
 
 class AdminApiClientTests(unittest.TestCase):
-    def test_falls_back_to_mock_without_env(self) -> None:
+    def test_refuses_without_env(self) -> None:
+        # R207-1: no admin API and no mock asked for is a refusal.
         os.environ.pop("OOB_HARNESS_ADMIN_BASE_URL", None)
-        client = AdminApiClient()
+        with self.assertRaises(InjectError) as ctx:
+            AdminApiClient().inject("SIM-1", {"serial": "SIM-1"})
+        self.assertIn("OOB_HARNESS_ADMIN_BASE_URL", str(ctx.exception))
+
+    def test_explicit_mock_injects(self) -> None:
+        client = AdminApiClient(mock=MockAdminApi())
         res = client.inject("SIM-1", {"serial": "SIM-1"})
         self.assertEqual(res.seam, "admin-api")
         self.assertTrue(res.detail["mock"])
@@ -48,7 +54,7 @@ class AdminApiClientTests(unittest.TestCase):
 
     def test_reachable_rejects_non_http_scheme(self) -> None:
         # R192-A4: a misconfigured base URL (file://, ftp://, …) must
-        # not be probed by urllib. The client falls back to the mock.
+        # not be probed by urllib. The client refuses (R207-1).
         for bad in (
             "file:///etc/passwd",
             "ftp://example/",
@@ -57,8 +63,8 @@ class AdminApiClientTests(unittest.TestCase):
             with self.subTest(base_url=bad):
                 client = AdminApiClient(base_url=bad)
                 self.assertFalse(client._reachable())
-                res = client.inject("SIM", {})
-                self.assertTrue(res.detail["mock"])
+                with self.assertRaises(InjectError):
+                    client.inject("SIM", {})
 
 
 class SeamClientTests(unittest.TestCase):
@@ -84,6 +90,13 @@ class SeamClientTests(unittest.TestCase):
 class InjectForTests(unittest.TestCase):
     def test_admin_api(self) -> None:
         self.assertIsInstance(inject_for("admin-api"), AdminApiClient)
+
+    def test_mock_is_opt_in(self) -> None:
+        os.environ.pop("OOB_HARNESS_ADMIN_BASE_URL", None)
+        with self.assertRaises(InjectError):
+            inject_for("admin-api").inject("SIM", {})
+        res = inject_for("admin-api", mock=True).inject("SIM", {})
+        self.assertTrue(res.detail["mock"])
 
     def test_pull_seam(self) -> None:
         self.assertIsInstance(inject_for("pull-seam"), SeamClient)

@@ -12,8 +12,12 @@ exit code that matches ``flowgraphs/run_verdict.py``:
 
 * ``0`` — PASS
 * ``1`` — FAIL (predicate said no)
-* ``3`` — INCOMPLETE (inject failed, capture timeout, missing fixture
-  under the mock path, etc.)
+* ``3`` — INCOMPLETE (inject refused, capture timeout, missing fixture
+  under the mock path, unusable experiment file, internal error, etc.)
+
+``--mock-capture`` (or ``OOB_HARNESS_MOCK_CAPTURE=1``) makes the whole run
+a mock run: inject and capture are mocked together and ``verdict.json``
+says ``"mock": true``. Nothing else reaches a mock (R207-1).
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -28,7 +33,12 @@ from . import capture as cap_mod
 from . import inject as inj_mod
 from . import predicates as pred_mod
 from . import verdict as vd_mod
-from .models import SEAM_PULL, Experiment, ExperimentError
+from .models import (
+    SEAM_PULL,
+    STATUS_HYPOTHESIZED,
+    Experiment,
+    ExperimentError,
+)
 
 CAPTURES_ROOT_ENV = "OOB_HARNESS_CAPTURES_ROOT"
 MOCK_CAPTURE_ENV = "OOB_HARNESS_MOCK_CAPTURE"
@@ -66,6 +76,15 @@ def run(
     exp = Experiment.from_file(experiment_path)
     started = now or _utc_now()
 
+    # One switch for both halves, so a mocked inject can never be judged on
+    # real captures or the reverse (R207-1). The pull seam has no mock: it
+    # must exercise the real rig (G1 follow-up #191).
+    mock = (
+        mock_capture
+        if mock_capture is not None
+        else os.environ.get(MOCK_CAPTURE_ENV, "") == "1"
+    ) and exp.inject.seam != SEAM_PULL
+
     if captures_root is None:
         env = os.environ.get(CAPTURES_ROOT_ENV)
         captures_root = Path(env) if env else REPO_ROOT / DEFAULT_CAPTURES_ROOT
@@ -75,54 +94,60 @@ def run(
     verdict_path = run_dir / "verdict.json"
 
     commit = vd_mod.commit_sha_at_run_start(REPO_ROOT)
+    thash = "sha256:<unreadable>"
+    caps: list[cap_mod.CaptureRead] = []
+
+    def record(verdict: str, reason: str) -> tuple[str, Path, dict]:
+        """Write the verdict for the run as it stands."""
+        payload = vd_mod.write_verdict(
+            out_path=verdict_path,
+            experiment=exp.name,
+            commit_sha=commit,
+            template_hash_=thash,
+            seam=exp.inject.seam,
+            started_at=_iso_z(started),
+            finished_at=_iso_z(_utc_now()),
+            predicate_name=exp.predicate.name,
+            predicate_args=exp.predicate.args,
+            captures=[
+                vd_mod.CaptureRef(
+                    path=_repo_relative(c.path), kind=c.kind, sha256=c.sha256
+                )
+                for c in caps
+            ],
+            # Design note §4: a mock run is hypothesized at best (R207-3).
+            status_label=STATUS_HYPOTHESIZED if mock else exp.status_label,
+            verdict=verdict,
+            reason=reason,
+            mock=mock,
+        )
+        return verdict, verdict_path, payload
+
     try:
         thash = vd_mod.template_hash(exp.template_path())
     except OSError as exc:
-        return _incomplete(
-            exp=exp,
-            seam=exp.inject.seam,
-            verdict_path=verdict_path,
-            commit=commit,
-            thash="sha256:<unreadable>",
-            started=started,
-            finished=_utc_now(),
-            captures=[],
-            reason=f"template not readable: {exc}",
-        )
+        return record(vd_mod.INCOMPLETE, f"template not readable: {exc}")
 
     # Inject — the architect note is absolute: the harness never dials
     # around the policy layer. A pull-seam experiment must declare the
     # seam AND the environment must say lab mode is on (F6-11).
     try:
-        adapter = inj_mod.inject_for(exp.inject.seam)
+        adapter = inj_mod.inject_for(exp.inject.seam, mock=mock)
         serial = str(exp.inject.args.get("serial", "0000-000-0000"))
-        adapter.inject(serial, exp.inject.args)
+        injected = adapter.inject(serial, exp.inject.args)
     except inj_mod.InjectError as exc:
-        return _incomplete(
-            exp=exp,
-            seam=exp.inject.seam,
-            verdict_path=verdict_path,
-            commit=commit,
-            thash=thash,
-            started=started,
-            finished=_utc_now(),
-            captures=[],
-            reason=f"inject failed: {exc}",
+        return record(vd_mod.INCOMPLETE, f"inject failed: {exc}")
+    # Check what the adapter did, not only what it was asked for.
+    if bool(injected.detail.get("mock")) != mock:
+        return record(
+            vd_mod.INCOMPLETE,
+            f"inject and capture disagree: mock run is {mock}, but the inject"
+            f" detail is {injected.detail!r}",
         )
 
     # Capture.
-    use_mock = (
-        mock_capture
-        if mock_capture is not None
-        else os.environ.get(MOCK_CAPTURE_ENV, "") == "1"
-    )
-    # A pull-seam experiment can never use the mock capture — it must
-    # exercise the real rig (G1 follow-up #191). The admin-api scaffold
-    # path defaults to mock when fixtures are declared.
-    if exp.inject.seam == SEAM_PULL:
-        use_mock = False
-
-    if use_mock:
+    reader: cap_mod.CaptureReader
+    if mock:
         reader = cap_mod.MockCaptureReader(
             run_dir=run_dir,
             timeout_s=exp.capture.timeout_s,
@@ -132,96 +157,23 @@ def run(
         reader = cap_mod.CaptureReader(
             run_dir=run_dir, timeout_s=exp.capture.timeout_s
         )
-
     try:
         caps = reader.read(exp.capture.kinds)
     except cap_mod.CaptureError as exc:
-        return _incomplete(
-            exp=exp,
-            seam=exp.inject.seam,
-            verdict_path=verdict_path,
-            commit=commit,
-            thash=thash,
-            started=started,
-            finished=_utc_now(),
-            captures=[],
-            reason=str(exc),
-        )
+        return record(vd_mod.INCOMPLETE, str(exc))
 
     # Predicate.
     try:
-        fn = pred_mod.get(exp.predicate.name)
-        ok, reason = fn(caps, exp.predicate.args)
+        ok, reason = pred_mod.get(exp.predicate.name)(caps, exp.predicate.args)
     except pred_mod.PredicateError as exc:
-        return _incomplete(
-            exp=exp,
-            seam=exp.inject.seam,
-            verdict_path=verdict_path,
-            commit=commit,
-            thash=thash,
-            started=started,
-            finished=_utc_now(),
-            captures=[
-                vd_mod.CaptureRef(
-                    path=_repo_relative(c.path), kind=c.kind, sha256=c.sha256
-                )
-                for c in caps
-            ],
-            reason=str(exc),
+        return record(vd_mod.INCOMPLETE, str(exc))
+    except Exception as exc:  # noqa: BLE001 — registered code; a crash is not a "no"
+        return record(
+            vd_mod.INCOMPLETE,
+            f"predicate {exp.predicate.name!r} crashed: "
+            f"{type(exc).__name__}: {exc}",
         )
-
-    verdict = vd_mod.PASS if ok else vd_mod.FAIL
-    payload = vd_mod.write_verdict(
-        out_path=verdict_path,
-        experiment=exp.name,
-        commit_sha=commit,
-        template_hash_=thash,
-        seam=exp.inject.seam,
-        started_at=_iso_z(started),
-        finished_at=_iso_z(_utc_now()),
-        predicate_name=exp.predicate.name,
-        predicate_args=exp.predicate.args,
-        captures=[
-            vd_mod.CaptureRef(
-                path=_repo_relative(c.path), kind=c.kind, sha256=c.sha256
-            )
-            for c in caps
-        ],
-        status_label=exp.status_label,
-        verdict=verdict,
-        reason=reason,
-    )
-    return verdict, verdict_path, payload
-
-
-def _incomplete(
-    *,
-    exp: Experiment,
-    seam: str,
-    verdict_path: Path,
-    commit: str,
-    thash: str,
-    started: datetime,
-    finished: datetime,
-    captures: list[vd_mod.CaptureRef],
-    reason: str,
-) -> tuple[str, Path, dict]:
-    payload = vd_mod.write_verdict(
-        out_path=verdict_path,
-        experiment=exp.name,
-        commit_sha=commit,
-        template_hash_=thash,
-        seam=seam,
-        started_at=_iso_z(started),
-        finished_at=_iso_z(finished),
-        predicate_name=exp.predicate.name,
-        predicate_args=exp.predicate.args,
-        captures=captures,
-        status_label=exp.status_label,
-        verdict=vd_mod.INCOMPLETE,
-        reason=reason,
-    )
-    return vd_mod.INCOMPLETE, verdict_path, payload
+    return record(vd_mod.PASS if ok else vd_mod.FAIL, reason)
 
 
 def _main(argv: list[str] | None = None) -> int:
@@ -241,24 +193,34 @@ def _main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--mock-capture",
         action="store_true",
-        help="use the mock capture reader (admin-api seam only; "
-        "pull-seam experiments always use the real rig)",
+        help="mock run: mock both the inject and the capture, and record "
+        "it in verdict.json (admin-api seam only; pull-seam experiments "
+        "always use the real rig)",
     )
     args = parser.parse_args(argv)
 
     try:
-        v, vpath, _payload = run(
+        v, vpath, payload = run(
             args.experiment,
             captures_root=(
                 Path(args.captures_root) if args.captures_root else None
             ),
             mock_capture=args.mock_capture or None,
         )
-    except ExperimentError as exc:
+    except (ExperimentError, OSError) as exc:
+        # OSError: the run directory or verdict.json cannot be written.
         print(f"RESULT: INCOMPLETE ({exc})", file=sys.stderr)
         return vd_mod.EXIT[vd_mod.INCOMPLETE]
+    except Exception as exc:  # noqa: BLE001
+        # A harness bug would otherwise exit 1, which means FAIL (R207-2).
+        traceback.print_exc()
+        print(
+            f"RESULT: INCOMPLETE (internal error: {type(exc).__name__}: {exc})",
+            file=sys.stderr,
+        )
+        return vd_mod.EXIT[vd_mod.INCOMPLETE]
 
-    print(f"RESULT: {v} verdict={vpath}")
+    print(f"RESULT: {v} verdict={vpath}" + (" mock=true" if payload["mock"] else ""))
     return vd_mod.EXIT[v]
 
 
