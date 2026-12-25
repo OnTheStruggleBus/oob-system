@@ -286,26 +286,36 @@ DC-blocking.
   [4.5 V on the antenna port](https://www.rtl-sdr.com/rtl-sdr-blog-v-3-dongles-user-guide/),
   and legacy DVB-T drivers turn that on by default. Pads that pass DC could
   carry it toward the diplexer and box. Blacklist those drivers as well.
-- **Examples.** The
+  **Whatever the brand, check every pad with a meter before using it:** it
+  must read open circuit from center conductor to center conductor.
+- **Examples.** Extreme Broadband Engineering's
   [BDILA-PB series](https://www.hollandelectronics.com/wp-content/uploads/2020/03/BDILA_-_In-Line_Attenuators.pdf)
-  is specified as power blocking, 5–1002 MHz. It has no 10 dB value; use
-  12 dB in its place. Holland's FAM-* (catalog p. 34, linked below) covers
-  5 MHz–3 GHz in every value listed here, but the catalog does not say it
-  blocks DC: check for an open circuit from center pin to center pin before
-  using one. Not BDILA-PP or Holland FAMP-*, which pass DC. Stock and price
-  were not checked.
+  (the data sheet is hosted on Holland's site) covers 5–1002 MHz. The sheet
+  titles it "Power Blocking", but the same table has a row "Power Pass (max):
+  50V DC, 600mA", so it does not settle the DC question. It has no 10 dB
+  value; use 12 dB in its place. Holland's FAM-* (catalog p. 34, linked
+  below) covers 5 MHz–3 GHz in every value listed here, but the catalog does
+  not say whether it blocks DC. Not BDILA-PP or Holland FAMP-*, which pass
+  DC. Stock and price were not checked.
 
 **Levels**
 
-- **Return leg: fit all 60 dB of pads before the box is powered, then remove
-  down to 40 dB at the lowest.** Size the pads for the box's maximum output,
-  not for one reading, because the box can raise its level later. `d 09`
-  LEVEL spans 24–60 dBmV (±5), and dBm = dBmV − 48.75 in 75 Ω. With 40 dB
-  fitted, 60 dBmV reaches the dongle at about −29 dBm and 65 dBmV at about
-  −24 dBm, inside the −30 to −20 dBm target. A lower reading lands below the
-  target, which is the safe side. Re-read `d 09` after each change. The
-  target was not set for direct sampling; re-derive it on the bench if a V3
-  is used in that mode.
+- **Return leg: fit all 60 dB of pads before the box is powered, then set them
+  from the `d 09` readout.** Setting them from the readout is Marshal's
+  instruction; starting with all 60 dB is a #206 safety step. Remove pads from
+  the measured level and re-read `d 09` after each change. LEVEL spans 24–60
+  dBmV (±5), and dBm = dBmV − 48.75 in 75 Ω. The target at the dongle is about
+  −30 to −20 dBm. It was not set for the V3's direct-sampling input or the
+  V4's upconverter path: re-derive it on the bench for the model and mode in
+  use.
+- **Recommended floor on the return leg: keep at least 40 dB fitted.** This
+  document recommends it, worked out from the `d 09` maximum; it is not
+  Marshal's figure or a #206 requirement. The box can raise its level later,
+  and 40 dB keeps 60 / 65 dBmV at about −29 / −24 dBm. It guards against
+  overload; it is not a proven damage limit for the dongle. The cost is a
+  quieter signal, below the target: about −49 to −39 dBm for a box at 40–50
+  dBmV, and about −65 dBm at 24 dBmV. If the box cannot be received with 40 dB
+  fitted, log it and ask Marshal before going lower.
 - **QAM leg: start with all 39 dB fitted, then remove.** A 45 dBmV/ch SEM
   through a 3-way combiner (about 6 dB) and the diplexer (0.7 dB typical)
   then lands at about −0.7 dBmV at the box. A 35 dBmV/ch SEM gets there with
