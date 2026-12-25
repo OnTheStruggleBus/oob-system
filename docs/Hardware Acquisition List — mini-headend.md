@@ -41,12 +41,12 @@ Rev 5 adds no buy and no spend.
 
 **Rev 6 changes (Marshal's 2026-12-24 supply list and 2026-12-25 brief,
 #206):** the return-path bench parts are added as P2-4, with the diplexer
-and tuner decisions and the rejected parts. P2-1 keeps the RTL-SDR Blog V3
-first and gives the reason. Text that had the Pluto or LibreSDR receiving
-the 5–42 MHz return band is corrected: neither can. The LibreSDR is now
-listed as on the bench. Marshal allows buying the P2-4 parts now as
-opportunism; that changes no gate and no schedule. The P0-2 bandpass filter
-is unchanged and stays mandatory.
+and tuner decisions and the rejected parts. P2-1 supports two return
+receivers, the RTL-SDR Blog V3 and V4; the V3 is the one to buy new. Text
+that had the Pluto or LibreSDR receiving the 5–42 MHz return band is
+corrected: neither can. The LibreSDR is now listed as on the bench. Marshal
+allows buying the P2-4 parts now as opportunism; that changes no gate and no
+schedule. The P0-2 bandpass filter is unchanged and stays mandatory.
 
 **Already in the estate (no purchase):** Motorola SEM V8 P/N
 507199-001-00 (ACP confirmed — QAM + FPK encryption), ADALM-Pluto (OOB
@@ -196,27 +196,36 @@ without dropping samples, which fits a 192 kHz channel but not a full
 `rtl_test`. On the plant, the dongle connects only to the diplexer's SUB
 leg (P2-4), never to a combiner port.
 
-1. **RTL-SDR Blog V3 (~$45 with antennas)** — first choice because it can
-   direct-sample below ~24 MHz, where the R820T-family tuner (an R860 in
-   current units) stops. The upstream examples on record, 8.096 MHz (Capture
-   Rig Specification §4.1, an unchecked transcription) and 9.0 MHz
-   (Marshal), are both down there, so an R820T2 without direct sampling
-   misses them. Off the plant it doubles as the leakage-sweep spectrum
-   monitor for the closed-plant doctrine.
-   Direct sampling mirrors 0–14.4 MHz and 14.4–28.8 MHz onto each other:
-   pick a channel well clear of 14.4 MHz and check the mirror frequency.
-2. **Check the dongle already on the bench ($0) before buying.**
+**Supported return receivers: the RTL-SDR Blog V3 and V4.** Asked whether
+the V4 is acceptable, Marshal answered "Can we support both?" (2026-12-25),
+read as yes to both. That amends the tuner rule for the V4 only. Other R828D
+dongles and the V4L "Lite" are not ruled on. The V4 is supported by
+decision, not by a bench test.
+
+The upstream examples on record, 8.096 MHz (Capture Rig Specification §4.1,
+an unchecked transcription) and 9.0 MHz (Marshal), are below the ~24 MHz
+floor of an R820T-family tuner. The two units reach them differently:
+
+1. **RTL-SDR Blog V3 (~$45 with antennas; R860 tuner, R820T family) — the
+   one to buy new.** It uses direct sampling below ~24 MHz and its tuner
+   above. Direct sampling mirrors 0–14.4 MHz and 14.4–28.8 MHz onto each
+   other: pick a channel well clear of 14.4 MHz and check the mirror
+   frequency. Off the plant it doubles as the leakage-sweep spectrum monitor
+   for the closed-plant doctrine.
+2. **RTL-SDR Blog V4 (R828D tuner) — fine if already owned or found at a
+   fair price.** A built-in upconverter covers the low end, so tune to the
+   channel as normal and leave direct sampling off: it
+   [yields nothing on a V4](https://www.rtl-sdr.com/V4). It needs a V4-aware
+   driver, and an older one may give no signal or a wrong frequency. Confirm on
+   the bench that the driver in use handles it. Market note (2026-11): the
+   V4 went end-of-life (R828D stock exhausted) and remaining units were
+   climbing to ~$65 from $29.95 dongle-only / $39.95 with antennas. Marshal's
+   list has it at about $35.
+3. **Check the dongle already on the bench ($0) before buying.**
    `rtl_test` names the tuner but does not prove low-end coverage, so also
-   receive a known signal at the planned upstream frequency. Without direct
-   sampling, a box channel at about 24–40 MHz is the other way out.
-3. **V4: open question for Marshal, not a listed buy.** It is on his
-   optional list at about $35, but its tuner is an R828D, which the
-   R820T2/R820T rule excludes as worded. He has not ruled on it. Market note
-   (2026-11): the V4 went end-of-life (R828D stock exhausted) and remaining
-   units were climbing to ~$65 from $29.95 dongle-only / $39.95 with
-   antennas. The V4L "Lite" (first batch expected ~1–2 months from 2026-11)
-   shares the V4 architecture, including the HF upconverter, so it waits on
-   the same answer.
+   receive a known signal at the planned upstream frequency. An R828D reading
+   alone does not make it a V4. An R820T2/R820T dongle with no direct
+   sampling needs a box channel at about 24–40 MHz.
 
 **Not receivers for this band:** the ADALM-Pluto and LibreSDR (AD9361-family
 LO floor about 70 MHz), and E4000-tuner dongles (floor 52 MHz).
@@ -250,6 +259,7 @@ an addition and are not in it.
 
 | Item | Qty | Spec / notes |
 | --- | --- | --- |
+| Return receiver | 1 | RTL-SDR Blog V3 or V4, see P2-1 for prices (not in the estimate above). The supply list has only the V4, as optional; an RTL-SDR of unverified tuner is already on the bench |
 | Diplexer, Holland SBD class | 1 | Sub 5–40 MHz / forward 54–1000 MHz; splits TX from RX. Only its COMBINED port connects to the box. A second one is optional |
 | 10 dB inline pad | 2 | Return leg |
 | 20 dB inline pad | 2 | Return leg |
@@ -270,7 +280,7 @@ an addition and are not in it.
   dBm = dBmV − 48.75 in 75 Ω. Bringing 40 / 50 / 60 dBmV down to −20 dBm, the
   top of the −30 to −20 dBm target at the dongle, takes about 11 / 21 / 31 dB.
   That target was not set for direct sampling; re-derive it on the bench if
-  that mode is used.
+  a V3 is used in that mode.
 - **QAM leg: about 28–38 dB of pad.** A 35–45 dBmV/ch SEM through a 3-way
   combiner (about 6 dB) and the diplexer (0.7 dB typical) then lands near
   0 dBmV at the box. The brief's 20 dB pad would leave it above the
@@ -280,8 +290,10 @@ an addition and are not in it.
 **Diplexer isolation is typical, not guaranteed.** Holland's
 [catalog, p. 47](https://www.hollandelectronics.com/wp-content/uploads/2024/01/Holland-Catalog-LoRes.pdf)
 gives the SBD 25 dB of rejection each way, typical. Measure it at the bench.
-Marshal's rule is to assign upstream channels at or below 36–40 MHz; the
-catalog's silence on 40–54 MHz supports it.
+**40 MHz is the hard limit for upstream channels** (Marshal, 2026-12-25:
+"yes, 40 MHz is the hard limit"). The whole occupied channel must fit
+within it, not only its center (#210). The SBD's sub leg is specified to 40 MHz, and
+the catalog is silent on 40–54 MHz.
 
 **Rejected**
 

@@ -1194,11 +1194,11 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
   closed, terminated plant radiates nothing of consequence, but this is a
   third reason the dummy-load-first discipline and shielded passives in the
   F3-7 chain are policy, not preference.
-- **Upstream (M5 stretch):** STARVUE II RX at 5–42 MHz is out of Pluto
+- **Upstream (M5):** STARVUE II RX at 5–42 MHz is out of Pluto
   and LibreSDR range (AD9361-family LO floor about 70 MHz) → RTL-SDR-class
-  dongle first (Hardware Acquisition List P2-1), behind the diplexer and
-  pads in P2-4. HackRF One or SDRplay RSP1A only if the first capture shows
-  the dongle falls short; a HackRF is half-duplex, so one unit cannot be the
+  dongle first (RTL-SDR Blog V3 or V4, Hardware Acquisition List P2-1),
+  behind the diplexer and pads in P2-4. HackRF One or SDRplay RSP1A only if
+  the first capture shows the dongle falls short; a HackRF is half-duplex, so one unit cannot be the
   OOB TX and the receiver at once. STARFONE phone return unchanged (mgetty
   modem bank).
 
