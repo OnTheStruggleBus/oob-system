@@ -193,8 +193,10 @@ without dropping samples, which fits a 192 kHz channel but not a full
 3.2 MHz one. A receive-only dongle is the first receiver.
 
 **Marshal's rules (#206):** the tuner is an R820T2/R820T, confirmed with
-`rtl_test`. On the plant, the dongle connects only to the diplexer's SUB
-leg (P2-4), never to a combiner port.
+`rtl_test`. An R860 meets the rule: it is the
+[same part renamed](https://www.rtl-sdr.com/about-rtl-sdr/), and software
+reports it as an R820T. On the plant, the dongle connects only to the
+diplexer's SUB leg (P2-4), never to a combiner port.
 
 **Supported return receivers: the RTL-SDR Blog V3 and V4.** Asked whether
 the V4 is acceptable, Marshal answered "Can we support both?" (2026-12-25),
@@ -204,14 +206,14 @@ decision, not by a bench test.
 
 The upstream examples on record, 8.096 MHz (Capture Rig Specification §4.1,
 an unchecked transcription) and 9.0 MHz (Marshal), are below the ~24 MHz
-floor of an R820T-family tuner. The two units reach them differently:
+floor of an R820T2/R860 tuner. The two units reach them differently:
 
-1. **RTL-SDR Blog V3 (~$45 with antennas; R860 tuner, R820T family) — the
-   one to buy new.** It uses direct sampling below ~24 MHz and its tuner
-   above. Direct sampling mirrors 0–14.4 MHz and 14.4–28.8 MHz onto each
-   other: pick a channel well clear of 14.4 MHz and check the mirror
-   frequency. Off the plant it doubles as the leakage-sweep spectrum monitor
-   for the closed-plant doctrine.
+1. **RTL-SDR Blog V3 (~$45 with antennas; R860 tuner, which meets the
+   rule as written) — the one to buy new.** It uses direct sampling below
+   ~24 MHz and its tuner above. Direct sampling mirrors 0–14.4 MHz and
+   14.4–28.8 MHz onto each other: pick a channel well clear of 14.4 MHz and
+   check the mirror frequency. Off the plant it doubles as the leakage-sweep
+   spectrum monitor for the closed-plant doctrine.
 2. **RTL-SDR Blog V4 (R828D tuner) — fine if already owned or found at a
    fair price.** A built-in upconverter covers the low end, so tune to the
    channel as normal and leave direct sampling off: it
@@ -261,10 +263,10 @@ an addition and are not in it.
 | --- | --- | --- |
 | Return receiver | 1 | RTL-SDR Blog V3 or V4, see P2-1 for prices (not in the estimate above). The supply list has only the V4, as optional; an RTL-SDR of unverified tuner is already on the bench |
 | Diplexer, Holland SBD class | 1 | Sub 5–40 MHz / forward 54–1000 MHz; splits TX from RX. Only its COMBINED port connects to the box. A second one is optional |
-| 10 dB inline pad | 2 | Return leg |
-| 20 dB inline pad | 2 | Return leg |
-| 6 dB inline pad | 1 | Send leg, optional |
-| QAM-leg pads | to total about 28–38 dB | **Not on the supply list.** Final value set by metering, see below |
+| 10 dB inline pad | 2 | Return leg. Pad type below |
+| 20 dB inline pad | 2 | Return leg. Pad type below |
+| 6 dB inline pad | 1 | Send leg, optional. Pad type below |
+| QAM-leg inline pads: 20, 10, 6 and 3 dB | 1 of each (39 dB) | **Not on the supply list**, and in addition to the pads above. Start with all four fitted, see Levels |
 | RG6 F-male jumper, 3–6 ft | 6 | |
 | 75 Ω terminator, **F-male** | 3 | Splitter and diplexer ports are F-female (the supply list said F-female terminators). For unused ports, and for COMBINED whenever the box is off the bench |
 | F-female → SMA-male adapter | 1 | Dongle; plugs straight into its SMA jack. Check first that the dongle has one |
@@ -273,27 +275,56 @@ an addition and are not in it.
 | F-female barrel | 2 | |
 | 2-way splitter | 1, optional | Forward sniff tap. The return dongle does not go on it (P2-1) |
 
+**Pad type, for every pad above:** 75 Ω F-type, flat across 5–1000 MHz, and
+DC-blocking.
+
+- **Flat from 5 MHz.** Buy only a pad whose data sheet gives its attenuation
+  down to 5 MHz. Band-selective types ("forward path" or "return path"
+  attenuators) are the wrong part: one that works only on the forward band
+  could leave the dongle with far less than the 60 dB counted on.
+- **DC-blocking.** The V3 and V4 can put
+  [4.5 V on the antenna port](https://www.rtl-sdr.com/rtl-sdr-blog-v-3-dongles-user-guide/),
+  and legacy DVB-T drivers turn that on by default. Pads that pass DC could
+  carry it toward the diplexer and box. Blacklist those drivers as well.
+- **Examples.** The
+  [BDILA-PB series](https://www.hollandelectronics.com/wp-content/uploads/2020/03/BDILA_-_In-Line_Attenuators.pdf)
+  is specified as power blocking, 5–1002 MHz. It has no 10 dB value; use
+  12 dB in its place. Holland's FAM-* (catalog p. 34, linked below) covers
+  5 MHz–3 GHz in every value listed here, but the catalog does not say it
+  blocks DC: check for an open circuit from center pin to center pin before
+  using one. Not BDILA-PP or Holland FAMP-*, which pass DC. Stock and price
+  were not checked.
+
 **Levels**
 
-- **Return leg: start with all 60 dB of pads fitted, then remove** from the
-  measured level. Box TX reads 24–60 dBmV (±5) on `d 09`, and
-  dBm = dBmV − 48.75 in 75 Ω. Bringing 40 / 50 / 60 dBmV down to −20 dBm, the
-  top of the −30 to −20 dBm target at the dongle, takes about 11 / 21 / 31 dB.
-  That target was not set for direct sampling; re-derive it on the bench if
-  a V3 is used in that mode.
-- **QAM leg: about 28–38 dB of pad.** A 35–45 dBmV/ch SEM through a 3-way
-  combiner (about 6 dB) and the diplexer (0.7 dB typical) then lands near
-  0 dBmV at the box. The brief's 20 dB pad would leave it above the
-  −10…+5 dBmV window. Trim and log into a dummy load before the box is
-  connected.
+- **Return leg: fit all 60 dB of pads before the box is powered, then remove
+  down to 40 dB at the lowest.** Size the pads for the box's maximum output,
+  not for one reading, because the box can raise its level later. `d 09`
+  LEVEL spans 24–60 dBmV (±5), and dBm = dBmV − 48.75 in 75 Ω. With 40 dB
+  fitted, 60 dBmV reaches the dongle at about −29 dBm and 65 dBmV at about
+  −24 dBm, inside the −30 to −20 dBm target. A lower reading lands below the
+  target, which is the safe side. Re-read `d 09` after each change. The
+  target was not set for direct sampling; re-derive it on the bench if a V3
+  is used in that mode.
+- **QAM leg: start with all 39 dB fitted, then remove.** A 45 dBmV/ch SEM
+  through a 3-way combiner (about 6 dB) and the diplexer (0.7 dB typical)
+  then lands at about −0.7 dBmV at the box. A 35 dBmV/ch SEM gets there with
+  the 10 dB pad removed. The brief's 20 dB pad alone would leave both above
+  the −10…+5 dBmV window.
+- **OOB leg: about −5 dBmV at the box** (−5 dBc against the QAM). Set it with
+  TX gain, starting at minimum, and the P0-2 step attenuators, with the
+  bandpass filter in line. The optional 6 dB pad does not replace metering.
+- **Dummy load first.** Meter and log the QAM and OOB legs at COMBINED into a
+  75 Ω dummy load before the box is connected.
 
 **Diplexer isolation is typical, not guaranteed.** Holland's
 [catalog, p. 47](https://www.hollandelectronics.com/wp-content/uploads/2024/01/Holland-Catalog-LoRes.pdf)
 gives the SBD 25 dB of rejection each way, typical. Measure it at the bench.
 **40 MHz is the hard limit for upstream channels** (Marshal, 2026-12-25:
 "yes, 40 MHz is the hard limit"). The whole occupied channel must fit
-within it, not only its center (#210). The SBD's sub leg is specified to 40 MHz, and
-the catalog is silent on 40–54 MHz.
+within it, not only its center (#210). The SBD's specification table ends the
+sub leg at 40 MHz and gives nothing for 40–54 MHz, although the catalog's
+description says 1–42 MHz.
 
 **Rejected**
 
