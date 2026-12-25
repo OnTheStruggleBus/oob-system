@@ -259,7 +259,7 @@ recorded as open). SDR driver underflows are
 checks it separately.
 
 **Open-ended runs** (`--duration 0`, how the
-host service of #37 runs) add `--watchdog
+[host service](../runbook/oob-tx-host-service.md) runs) add `--watchdog
 SECONDS`, off by default. It ends the run as `FAIL` when the sink takes no
 packets for that long, or takes more than the upper bound above allows, so
 the supervisor can check the radio and restart. Both signs are needed

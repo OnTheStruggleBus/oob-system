@@ -1,0 +1,53 @@
+# Oob OOB TX flowgraph as a host service (#37; ADR-002 decision 6, r6 F6-9).
+# Install: docs/runbook/oob-tx-host-service.md.
+#
+# The radio and the closed-plant statement come from /etc/oob/oob-tx.toml.
+# Never put --closed-plant here: it is the operator's statement about the
+# plant, and a unit file cannot know what the TX port is connected to.
+#
+# There is no [Install] section on purpose. `systemctl enable` has nothing to
+# do, so a reboot never keys a transmitter: someone starts this by hand after
+# looking at the plant (AGENTS.md §7).
+
+[Unit]
+Description=Oob OOB TX flowgraph
+After=network.target
+# Five failed starts in ten minutes and the unit stays failed.
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+# "Active" means the config passed and the radio answered.
+Type=notify
+User=oob-tx
+Group=oob-tx
+WorkingDirectory=/var/lib/oob-tx
+StateDirectory=oob-tx
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py run
+ExecStopPost=/usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py after-exit
+TimeoutStartSec=90
+TimeoutStopSec=20
+
+# Restart after a lost radio, not after a refused config (78) or a host
+# without GNU Radio (2), which a restart cannot fix.
+Restart=on-failure
+RestartSec=5
+RestartPreventExitStatus=2 78
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=oob-tx
+
+# USB device nodes only; which ones the user may open is up to udev.
+DevicePolicy=closed
+DeviceAllow=char-usb_device rw
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

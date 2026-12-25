@@ -12,8 +12,10 @@ contract it pulls against is [the pull seam](../docs/protocol/seam.md).
 | `run_oob_tx.py` | The same chain as a headless runner with `--sink null\|file\|hackrf\|pluto\|uhd\|osmosdr\|iio` (`--uri ip:<address>` for a LibreSDR on Ethernet); RF sinks need `--closed-plant` |
 | `seam_loopback.py` | GR-free loopback: `SeamPuller` inside a model of the flowgraph clock (bounded buffer + sink clock); counts underruns and carrier gaps |
 | `run_verdict.py` | The PASS / FAIL / INCOMPLETE verdict both harnesses print: full duration, carrier-rate throughput, endpoint connected, threads alive, zero failures |
+| `oob_tx_service.py` | The host service's side (#37): config check, radio check (USB, or `iiod` for a LibreSDR), launch, and the restart canary's `probe` step |
+| `host/` | What the Debian 13 host installs: the `oob-tx.service` unit, udev rules, service user, example config. Procedure: [the runbook](../docs/runbook/oob-tx-host-service.md) |
 | `grc/*.block.yml` | GRC definitions for the two Oob blocks |
-| `tests/` | stdlib `unittest`: protocol, failure paths, harness verdicts, `.grc` ↔ runner consistency; `test_gnuradio_blocks.py` runs the GR blocks when `gnuradio` imports (CI job `flowgraphs (gnuradio)`) |
+| `tests/` | stdlib `unittest`: protocol, failure paths, harness verdicts, `.grc` ↔ runner consistency, the host service; `test_gnuradio_blocks.py` runs the GR blocks when `gnuradio` imports (CI job `flowgraphs (gnuradio)`) |
 
 ## Run
 
@@ -47,3 +49,7 @@ RF sinks are disabled in the `.grc` and refused by `run_oob_tx.py` without
 `--closed-plant`. Enable one only with the TX port into a 75 Ω dummy load
 or a terminated loopback RX, the level log committed first. OOB carriers
 sit in the FM broadcast band.
+
+The host service adds no way around that: `--closed-plant` reaches the
+runner only from `closed_plant = true` in the operator's config, the shipped
+config is the null sink, and the unit cannot be enabled at boot.

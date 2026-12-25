@@ -71,8 +71,9 @@ long Control Channel Timeout during development); no capture shows that yet.
 
 ### Deployment split
 
-This is the decided split; none of it is built yet (#37 covers the host
-side).
+This is the decided split. The host side is built
+([OOB TX host service](../runbook/oob-tx-host-service.md), #37) but has not
+run on the lab host or with a radio yet; the container side is not built.
 
 - The flowgraph runs on the host. A USB-attached radio (HackRF One clone,
   ADALM-Pluto) gets a udev rule; a network-attached LibreSDR gets a
@@ -205,7 +206,8 @@ that changes it.
 | `oob-msg` message catalog (the crate is empty) | not built | #19 |
 | Flowgraph pull source block, OOB TX flowgraph (`.grc` + runner) and box-free loopbacks | built (box-free, null sink; no RF) | #36 |
 | The 24 h RF loopback into a dummy load (G0.5 evidence) | not done (bench hardware) | #36 |
-| Flowgraph host `systemd` unit, radio udev rule or reachability check, restart canary | not built | #37 |
+| Flowgraph host `systemd` unit, udev rules, radio check (USB or LibreSDR reachability) | built (checked in a Debian 13 container, no radio) | #37 |
+| Restart canary that calls the radio check | not built (no canary runner yet) | — |
 | Container build and run files for the daemons and Console | not built | — |
 | Pacer control channel and carousel statistics | not built | #49 |
 | E1 capture rig and lab harness | not built | #45 |
