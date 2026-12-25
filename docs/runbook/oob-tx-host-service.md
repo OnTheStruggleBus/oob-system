@@ -119,8 +119,11 @@ These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
    is your statement that step 1 is true. The service cannot check it.
 4. `systemctl start oob-tx`. Meter the level at the load, step the gain up
    if the plan needs it, and add each reading to the log.
-5. `systemctl stop oob-tx`. Commit the metered log. Only then can the plant
-   be connected, and a **leakage sweep** comes before prolonged running.
+5. Commit the metered log.
+6. **Leakage sweep, before the plant is connected.** With the carrier still
+   going into the load, sweep the radio, the cables and every connector.
+   Log the result and commit it. Anything that radiates gets shut down.
+7. `systemctl stop oob-tx`. Only now can the plant be connected.
 
 Take `closed_plant = true` out again whenever you change the radio or its
 cabling. Without it an RF device is refused on every start, including an
