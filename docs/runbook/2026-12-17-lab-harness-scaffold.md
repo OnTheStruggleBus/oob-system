@@ -83,6 +83,41 @@ codes shared with `flowgraphs/run_verdict.py` (#36), not re-invented.
   captures live under `lab/captures/` (box-identifying subtrees in
   the git-crypt tier, AGENTS.md §5).
 
+## Correction, 2026-12-25 (harness 0.2.0)
+
+The rollup review on PR #207 found three faults in the scaffold described
+above. The log stays as written; where it differs from this section, this
+section is current.
+
+- **A run without `--mock-capture` could PASS without injecting
+  (R207-1).** The admin API client fell back to its mock when the API was
+  unset or unreachable, and the runner did not record it. With capture
+  files showing `AUTH` in the run directory, the verdict was PASS for a
+  message never sent. Now the mock inject is used only on an explicit mock
+  run (`--mock-capture` or `OOB_HARNESS_MOCK_CAPTURE=1`), which mocks
+  inject and capture together. Any other run without a live admin API is
+  INCOMPLETE.
+- **A broken experiment file exited 1, the FAIL code (R207-2).** Invalid
+  TOML, a missing `inject.template`, a path that does not exist and an
+  invalid regex all escaped as tracebacks. The same class turned up in
+  wrong types, unreadable captures, a malformed admin URL, an unwritable
+  captures root, and predicates whose capture was absent or not text. All
+  are now INCOMPLETE, exit 3, with a reason. Exit 1 means only that the
+  predicate looked and said no. Review of the fix found two more routes to
+  a wrong code (R211-Q1): a closed console pipe exited 1 or 120 whatever
+  the verdict, and a `python3` without `tomllib` exited 1. The verdict's
+  code now survives the first, and the second exits 3.
+- **A mock run could be labelled `documented` (R207-3).** Mock runs now
+  always write `hypothesized`, as the #190 design note §4 requires.
+
+**Verdict format:** `verdict.json` gained `mock` (`true` or `false`), and
+`harness_version` went to `0.2.0`. A verdict with `"mock": true` is never
+box evidence. A `0.1.0` verdict cannot show whether its inject was mocked,
+so it is not box evidence either. No real-box run was made with `0.1.0`.
+
+**Lesson:** a fallback to a mock is a silent change of what the run
+proves. Refuse instead, and make the mock something the operator asks for.
+
 ## Open items this hands off
 
 - **#191** — G1 real-box experiment, once #45 (capture rig) and #37
