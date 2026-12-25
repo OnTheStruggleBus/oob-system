@@ -107,6 +107,28 @@ NXP TDA10026HN (<https://www.nxp.com/products/TDA10026HN>) — period silicon: "
 
 **Scope.** The page has no CA-defeat, PID or OOB content. Its note about removing the CATV cable to program reliably concerns programming reliability, not live-plant use; Oob's closed-plant stance (§7, §11) means no live plant regardless. Social and credential links were not followed.
 
+### 3.5 Griffiths DCT2000 CRC-16 calculator (2003) — community-tier wire-format reference
+
+A single-purpose Python CRC calculator attributed to Chris Griffiths, June 8th 2003 (dct2000@y-fronts.com), surfaced via a MythTV-site mirror of the period DCT2000 mailing-list material. It self-describes as a "CRC calculator preset for CRC-CCIT suitable for a Motorola DCT2000" and credits the TU Dresden crctester (rcswww.urz.tu-dresden.de/~sr21/crc.html) for the parameter-set semantics. The mirror URL is not recorded; the in-script attribution is the provenance.
+
+**Parameter set:** order 16, poly 0x1021, refin 1, refout 1, crcinit 0x0000, crcxor 0x0000 (direct form of the crctester; the reflect-then-MSB-shift construction is the standard crctester shape, not a different CRC).
+
+**Characterization (recomputed 2026-12-21).** The preset is bit-exact with **CRC-16/KERMIT** on every test vector run against an independent table-driven implementation, including the catalogue check value `calcrc("123456789") = 0x2189`. It is *not* any of the other CCITT-family variants a naive reading of "CRC-CCIT" suggests — CCITT-FALSE (init 0xFFFF, non-reflected), AUG-CCITT (init 0x1D0F) and IBM-SDLC (init/xorout 0xFFFF) all disagree on the same inputs. The concrete citable fact: the era's DCT2000 community preset for "the CRC the box wants" = poly 0x1021, reflected in and out, init and xorout 0.
+
+**Which layer it belongs to.** The script does not say. The two candidates in this project are the GI downstream OOB frame CRC (the future body of the `oob_coding_slot`, F6-2) and the KLS/DLS code-download image CRC (oob-cdl, W4/G4). Community usage of the period treated it as the OOB/DAVIC frame CRC.
+
+**Trust level: community-tier** (ADR-001 §4 — the lowest discovery tier, and here it is a tool reference, not a capture: peer-used since 2003 but with no published box-capture trail). Nothing below is `verified`.
+
+| Fact | Source claim | Trust | Where it lands |
+| --- | --- | --- | --- |
+| DCT2000 CRC preset | poly 0x1021, reflected in/out, init 0, xorout 0 (bit-exact CRC-16/KERMIT), presented as the box-suitable CRC-CCIT | community, unverified; the characterization of the *script itself* is recomputed and exact | Test-vector source for the oob-msg frame builder and the `oob_coding_slot` body; candidate CRC for the .obj/.dat loader in oob-cdl. Any implementation landed from this source starts `hypothesized`; promotion needs the box-as-oracle capture (AGENTS.md §2) |
+| TU Dresden crctester basis | parameter-set semantics per sr21's crc.html | tool provenance | Same construction family as our own probe; no design weight |
+| Check vector | `calcrc("123456789") = 0x2189` | recomputed and confirmed | Seed vector for oob-msg CRC tests when the frame builder lands (#19) |
+
+**Cross-check note.** When SCTE 55-1 is acquired (§2.4), its CRC convention must be compared against this preset. If 55-1 specifies a different convention (e.g., init 0xFFFF, non-reflected), the box decides between them — this entry defers, it does not pre-empt.
+
+**Scope.** A CRC calculator carries no CA, key or live-plant content; nothing to exclude beyond the standing stance (AGENTS.md §7, §11).
+
 ## 4. Adjacent scenes (technique donors, not attempts)
 
 - gr-qam (Clayton Smith; merged into GNU Radio 3.7.10: <https://github.com/argilo/gr-qam>) — SCTE 07 64/256-QAM transmitter, HackRF-based, webcam-to-QAM example. Precedent for the Interconnect hub-fallback "GNU Radio QAM on a second SDR" (Appendix A of the Hardware Acquisition List).
@@ -138,6 +160,7 @@ As far as the public record shows, Oob is the first attempt at any of these — 
 - Research desk: cromwell-intl write-up (§3.2) logged as community-tier. Its Message Types PIDs and message IDs are hypothesized leads for #19 and #17, to be cross-checked per Reproduction Plan §3; the 19-screen list is to be checked against the Capture Rig d-screen map. Live-network actions are out of scope (§7, §11).
 - Research desk: drew1440 index (§3.3) logged as secondary and lowest authority; model lineage and middleware names are context for #30 and W8, to be verified against primary material.
 - Research desk: usbjtag DCT700 page (§3.4) logged as vendor-stated and unverified; it hints at a Broadcom MIPS family and informs D0 recovery planning and #33. Flash write-back stays a destructive operation under §7.
+- Research desk: Griffiths CRC calculator (§3.5) logged as community-tier and fully characterized (bit-exact CRC-16/KERMIT; check vector `0x2189` for "123456789" recomputed against an independent implementation); no further hunt. Standing item: seed oob-msg's CRC tests from the catalogue vectors and open the frame-CRC family as `hypothesized` when the frame builder lands (#19).
 - Citations into oob-msg: CableLabs R-OOB Appendix I (§2.3) is citable corroboration for the stream inventory when the protocol document grows its references section.
 
 Cross-references: Oob Reproduction Plan (methodology), Milestones & Stage Gates (G0.5 research-desk duties), Hardware Acquisition List (standards/textbook purchases are not on it — see item 4 above), Sci-Atlanta Ecosystem Specification (the 55-2 world §2.1 lives in).
@@ -204,4 +227,3 @@ is what lets it become `documented`.
 **Open tension (flagged, not resolved).** The G5 note in §6 calls the
 Sci-Atlanta second front "far-future". The expansion-lane order in the Overview,
 §7.1, sequences SciAtl first. Both statements stand until Marshal decides.
-

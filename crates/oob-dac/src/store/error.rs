@@ -114,7 +114,10 @@ impl From<rusqlite::Error> for StoreError {
             return Self::Sqlite(e);
         };
         let msg = msg.clone().unwrap_or_default();
-        match ffi_err.extended_code {
+        // rusqlite 0.44 / libsqlite3-sys 0.41: `extended_code` is `NonZeroI32`
+        // rather than `c_int`. The SQLITE_CONSTRAINT_* constants are still
+        // `c_int`, so match on the underlying integer to keep the arms unchanged.
+        match ffi_err.extended_code.get() {
             ffi::SQLITE_CONSTRAINT_TRIGGER => {
                 if let Some(rest) = msg.strip_prefix("append-only: ")
                     && let Some(table) = APPEND_ONLY.iter().find(|t| **t == rest)
