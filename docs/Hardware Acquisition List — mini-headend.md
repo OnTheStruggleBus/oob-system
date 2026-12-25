@@ -1,6 +1,6 @@
 # Hardware Acquisition List — mini-headend
 
-*2026-11-23, rev 5. Consolidates the Reproduction Plan §8 buy list, the
+*2026-12-25, rev 6. Consolidates the Reproduction Plan §8 buy list, the
 r3/r4 review deltas (F3-2 capture rig, F3-3/F4-3 D0 tooling, F4-1 radio
 roles, F4-4 batteries, F4-7 networking), and the Milestones & Stage Gates
 §6 tool stack into one prioritized list. Priority follows the gate plan:
@@ -39,11 +39,22 @@ rev 2 Pluto-first ordering is history. The capture-rig kit (P0-3) is now specifi
 in the [Capture Rig Specification](Capture%20Rig%20Specification%20—%20mini-headend.md).
 Rev 5 adds no buy and no spend.
 
+**Rev 6 changes (Marshal's 2026-12-24 supply list and 2026-12-25 brief,
+#206):** the return-path bench parts are added as P2-4, with the diplexer
+and tuner decisions and the rejected parts. P2-1 keeps the RTL-SDR Blog V3
+first and gives the reason. Text that had the Pluto or LibreSDR receiving
+the 5–42 MHz return band is corrected: neither can. The LibreSDR is now
+listed as on the bench. Marshal allows buying the P2-4 parts now as
+opportunism; that changes no gate and no schedule. The P0-2 bandpass filter
+is unchanged and stays mandatory.
+
 **Already in the estate (no purchase):** Motorola SEM V8 P/N
 507199-001-00 (ACP confirmed — QAM + FPK encryption), ADALM-Pluto (OOB
-TX candidate and upstream monitor), the DCT fleet (DCT2000 + DCT2500 +
-DVR models), Debian 13 host, analog plant (IAD2432 + Asterisk + mgetty
-NAS) for STARFONE.
+TX candidate; it cannot receive the 5–42 MHz return band), the DCT fleet
+(DCT2000 + DCT2500 + DVR models), Debian 13 host, analog plant (IAD2432 +
+Asterisk + mgetty NAS) for STARFONE. On the bench per Marshal's 2026-12-24
+list: a LibreSDR (OOB TX candidate, P3-4), an RTL-SDR whose tuner is not
+yet verified (P2-1), and an Antop 3-way splitter used as the combiner.
 
 ---
 
@@ -72,7 +83,9 @@ history.
      carrier into a filter + attenuator, clone phase noise is not the
      bottleneck. Bare clone board (no PortaPack), listing with returns,
      metered before entering the chain. Covers the whole hunt table in
-     spec, no hack; doubles as the STARVUE upstream receiver later.
+     spec, no hack. It also covers the upstream band, but it is
+     half-duplex: one unit cannot be the OOB TX and the STARVUE receiver
+     at once. The upstream receiver is the P2-1 dongle.
    - **LibreSDR (~$120–180 at the logged AliExpress listing; other
      sellers up to ~$260–320 — verify seller and price).** PlutoSDR-
      firmware-compatible clone (AD9363 + Zynq 7020): **native
@@ -154,8 +167,8 @@ The chain between SDR and plant, bought as one kit:
 - Between playout host and SEM to keep GigE multicast clean (IGMP
   behavior with the SEM's GigE port is untested — the switch is the
   controlled environment for that test). Small 5–8 port managed unit is
-  sufficient. (If a LibreSDR ever joins the bench, its native Ethernet
-  lands on this switch too.)
+  sufficient. (The LibreSDR's native Ethernet lands on this switch
+  too.)
 
 ### P1-2. Copper 1000BASE-T SFP — *conditional*
 
@@ -175,27 +188,43 @@ The chain between SDR and plant, bought as one kit:
 ### P2-1. Upstream RX SDR — RTL-SDR class (~$30–45)
 
 **Cost-optimized plan (rev 2):** the STARVUE window (5–42 MHz) carries
-narrow channels (192 kHz / 3.2 MHz plan); 2.4–3.2 Msps capture
-bandwidth is ample, so a receive-only dongle does the G5 job.
+narrow channels (192 kHz / 3.2 MHz plan). A dongle holds about 2.56 Msps
+without dropping samples, which fits a 192 kHz channel but not a full
+3.2 MHz one. A receive-only dongle is the first receiver.
 
-1. **RTL-SDR Blog V3 (~$45 with antennas)** — direct-sampling for the
-   HF end + R860 tuner above ~24 MHz covers the full window; doubles as
-   the leakage-sweep spectrum monitor for the closed-plant doctrine.
-   Market note (2026-11): the better V4 went end-of-life (R828D stock
-   exhausted); remaining V4 units are climbing (~$65) and the V3
-   returns as the volume model.
-2. **Or wait for the V4L "Lite"** (same V4 architecture incl. the HF
-   upconverter; first batch expected ~1–2 months from 2026-11). G5 is a
-   post-G4 stretch, so waiting costs nothing; the V4's street price was
-   $29.95 dongle-only / $39.95 with antennas.
-3. **$0 interim:** the Pluto can monitor the upstream window at the
-   bench (r4 F4-1) — evaluate before buying anything. If a LibreSDR
-   joins the estate (P3-4) it is also a competent full-duplex upstream
-   receiver in this window.
+**Marshal's rules (#206):** the tuner is an R820T2/R820T, confirmed with
+`rtl_test`. On the plant, the dongle connects only to the diplexer's SUB
+leg (P2-4), never to a combiner port.
+
+1. **RTL-SDR Blog V3 (~$45 with antennas)** — first choice because it can
+   direct-sample below ~24 MHz, where the R820T-family tuner (an R860 in
+   current units) stops. The upstream examples on record, 8.096 MHz (Capture
+   Rig Specification §4.1, an unchecked transcription) and 9.0 MHz
+   (Marshal), are both down there, so an R820T2 without direct sampling
+   misses them. Off the plant it doubles as the leakage-sweep spectrum
+   monitor for the closed-plant doctrine.
+   Direct sampling mirrors 0–14.4 MHz and 14.4–28.8 MHz onto each other:
+   pick a channel well clear of 14.4 MHz and check the mirror frequency.
+2. **Check the dongle already on the bench ($0) before buying.**
+   `rtl_test` names the tuner but does not prove low-end coverage, so also
+   receive a known signal at the planned upstream frequency. Without direct
+   sampling, a box channel at about 24–40 MHz is the other way out.
+3. **V4: open question for Marshal, not a listed buy.** It is on his
+   optional list at about $35, but its tuner is an R828D, which the
+   R820T2/R820T rule excludes as worded. He has not ruled on it. Market note
+   (2026-11): the V4 went end-of-life (R828D stock exhausted) and remaining
+   units were climbing to ~$65 from $29.95 dongle-only / $39.95 with
+   antennas. The V4L "Lite" (first batch expected ~1–2 months from 2026-11)
+   shares the V4 architecture, including the HF upconverter, so it waits on
+   the same answer.
+
+**Not receivers for this band:** the ADALM-Pluto and LibreSDR (AD9361-family
+LO floor about 70 MHz), and E4000-tuner dongles (floor 52 MHz).
 
 (A HackRF or an SDRplay RSP1A remains the buy only if upstream
-bursts prove to need better dynamic range than a dongle provides —
-decide from the first STARVUE capture, not before.)
+bursts prove to need better dynamic range than a dongle provides, or the
+box uses the 3.2 MHz channel — decide from the first STARVUE capture, not
+before. A HackRF in use as the OOB TX cannot also be the receiver.)
 
 - **Unblocks:** G5 (stretch) entry.
 
@@ -213,6 +242,63 @@ decide from the first STARVUE capture, not before.)
   object doesn't run on a DCT2000). Cheap by design; buy when the census
   says what's short, not before.
 
+### P2-4. Return-path bench parts (W7, #206)
+
+From Marshal's 2026-12-24 supply list, with corrections from #206. Parts are
+75 Ω F-type unless noted. His estimate is about $45–70; the QAM-leg pads are
+an addition and are not in it.
+
+| Item | Qty | Spec / notes |
+| --- | --- | --- |
+| Diplexer, Holland SBD class | 1 | Sub 5–40 MHz / forward 54–1000 MHz; splits TX from RX. Only its COMBINED port connects to the box. A second one is optional |
+| 10 dB inline pad | 2 | Return leg |
+| 20 dB inline pad | 2 | Return leg |
+| 6 dB inline pad | 1 | Send leg, optional |
+| QAM-leg pads | to total about 28–38 dB | **Not on the supply list.** Final value set by metering, see below |
+| RG6 F-male jumper, 3–6 ft | 6 | |
+| 75 Ω terminator, **F-male** | 3 | Splitter and diplexer ports are F-female (the supply list said F-female terminators). For unused ports, and for COMBINED whenever the box is off the bench |
+| F-female → SMA-male adapter | 1 | Dongle; plugs straight into its SMA jack. Check first that the dongle has one |
+| RG174 SMA male-male pigtail, 6–12 in | 1 | Does not mate with the adapter above. To use it, buy an F-female → SMA-female adapter as well |
+| SMA-male → F-female adapter | 2 | LibreSDR TX, plus a spare |
+| F-female barrel | 2 | |
+| 2-way splitter | 1, optional | Forward sniff tap. The return dongle does not go on it (P2-1) |
+
+**Levels**
+
+- **Return leg: start with all 60 dB of pads fitted, then remove** from the
+  measured level. Box TX reads 24–60 dBmV (±5) on `d 09`, and
+  dBm = dBmV − 48.75 in 75 Ω. Bringing 40 / 50 / 60 dBmV down to −20 dBm, the
+  top of the −30 to −20 dBm target at the dongle, takes about 11 / 21 / 31 dB.
+  That target was not set for direct sampling; re-derive it on the bench if
+  that mode is used.
+- **QAM leg: about 28–38 dB of pad.** A 35–45 dBmV/ch SEM through a 3-way
+  combiner (about 6 dB) and the diplexer (0.7 dB typical) then lands near
+  0 dBmV at the box. The brief's 20 dB pad would leave it above the
+  −10…+5 dBmV window. Trim and log into a dummy load before the box is
+  connected.
+
+**Diplexer isolation is typical, not guaranteed.** Holland's
+[catalog, p. 47](https://www.hollandelectronics.com/wp-content/uploads/2024/01/Holland-Catalog-LoRes.pdf)
+gives the SBD 25 dB of rejection each way, typical. Measure it at the bench.
+Marshal's rule is to assign upstream channels at or below 36–40 MHz; the
+catalog's silence on 40–54 MHz supports it.
+
+**Rejected**
+
+| Part | Why |
+| --- | --- |
+| Satellite/OTA diplexer (e.g. MIXER CS-101UV, 5–800 / 950–2050 MHz) | Crosses over near 900 MHz, so it gives no TX/RX isolation here |
+| Holland SBD-88 / SBD-204 (DOCSIS variants) | Forward passbands start at 102 / 258 MHz and would reject the 70–100 MHz hunt carriers. Those two figures are from Marshal's brief; no source has been found for them |
+
+**Return-leg filters: conditional only.** A 42 MHz F-type low-pass if FM
+overload shows on the return capture; an AM-broadcast reject filter if AM
+images show. This covers the return leg alone. The transmit bandpass filter
+(P0-2) is mandatory: it sits on the OOB leg before the combiner, and the OOB
+level log is taken with it in line.
+
+- **Serves:** G5 (W7). Buying these parts is opportunism. It passes no gate
+  entry criterion and schedules no work.
+
 ---
 
 ## P3 — Optional / escalation only
@@ -222,7 +308,7 @@ decide from the first STARVUE capture, not before.)
 - Only if d 02 ever shows carrier drift (F4 escalation path, not a
   default buy). A TCXO-upgraded radio is the first remedy — note the
   LibreSDR (P3-4) already ships a 0.5 ppm-class VCTCXO, which may
-  retire this item entirely if one joins the estate.
+  retire this item entirely if it is the radio in use.
 
 ### P3-2. Extra capture-rig units
 
@@ -236,7 +322,7 @@ decide from the first STARVUE capture, not before.)
   clear-tier redundancy, r4 F4-2) or another -001 (full redundancy).
   Logged by the research desk; buy on sight, plan on nothing.
 
-### P3-4. LibreSDR — eventual option (logged 2026-11-22, Marshal's direction)
+### P3-4. LibreSDR — on the bench (logged 2026-11-22, status updated 2026-12-25)
 
 - **Source listing:** AliExpress item 3256807990830574 (~$120–180 class
   at logging; other sellers list up to ~$260–320 — verify seller,
@@ -251,19 +337,22 @@ decide from the first STARVUE capture, not before.)
   Ethernet (network-attached like the SEM — the flowgraph host reaches it
   over the network with no USB passthrough, and it can be racked away from
   the host);
-  second RF channel accessible for a future TX/RX split.
+  second RF channel accessible for a future TX/RX split above ~70 MHz (it
+  cannot receive the 5–42 MHz return band, P2-1).
 - **Caveats (bench before trust):** a review observed a TX center (LO)
   spike in DATV testing absent on a genuine Pluto — for our narrowband
   QPSK carrier that spike sits mid-channel, so the P0-1 metering rule
   (dummy load, spectrum + level log) applies in full; seller variance
   and a thinner support trail than genuine Analog hardware; Ethernet
   support varies by software stack (verify SoapyPlutoSDR and gr-iio over
-  the network, `run_oob_tx.py --sink pluto --uri ip:<address>`, on
-  arrival).
-- **Status:** eventual option, not an immediate buy. Enters through
-  one of three doors: (a) the P0-1 supported set, if its level log and
-  flowgraph/Ethernet fit make it the bench-chosen primary;
-  (b) a second-radio need where full-duplex + Ethernet beats a dongle;
+  the network, `run_oob_tx.py --sink pluto --uri ip:<address>`, before
+  relying on it).
+- **Status:** on the bench per Marshal's 2026-12-24 list; no further buy
+  is implied. It is the bench TX in the #206 brief, which does not make it
+  the primary. Possible roles: (a) the P0-1 supported set, if its level log
+  and flowgraph/Ethernet fit make it the bench-chosen primary;
+  (b) a second radio where full-duplex + Ethernet is worth having above
+  ~70 MHz, never the upstream receiver;
   (c) the Interconnect hub radio (Appendix A), where its Ethernet
   native placement is the best fit of any radio on this list.
 
