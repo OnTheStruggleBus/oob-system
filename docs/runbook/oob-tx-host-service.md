@@ -140,6 +140,8 @@ python3 /opt/oob/flowgraphs/oob_tx_service.py check
 - Attach only one radio of the configured USB kind. With two, the check
   fails rather than guess which TX port you terminated.
 - `sample_rate` must be a multiple of the 1.024 MHz symbol rate.
+- The file belongs to this host. `oob-dac` does not store it or back it up;
+  see [configuration layers](../architecture/runtime-architecture.md#configuration-layers).
 
 ## First key on a new TX path
 

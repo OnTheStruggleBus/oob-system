@@ -183,13 +183,32 @@ three layers of change are not the three layers of `oob-mux` above.
   `ops/units.yaml` are to be seed data and the box-type catalog. No box
   instance is committed to git.
 
+**One file sits outside these layers: `/etc/oob/oob-tx.toml`** on the PHY
+host ([OOB TX host service](../runbook/oob-tx-host-service.md)). It is host
+bootstrap, like the seam socket path, and not a Layer 1 object: the store
+keeps no revisions of it, and its backup and export do not cover it. Back it
+up with the host.
+
+- **It owns** which radio is attached and how to reach it (`device`, `uri`),
+  the sample rate, the seam socket path and the closed-plant statement.
+- **`closed_plant` stays on the host.** It is the operator's statement about
+  one physical TX port, made by someone who has looked at it. No API or
+  Console control sets it.
+- **`freq_mhz` and `gain` are there for now.** They are operating settings,
+  and the Console's PHY page is meant to control them (Console spec §4.10).
+  This file is their only write path until that is designed, and the design
+  must again leave exactly one (r6 F6-4, ADR-003): either the store takes
+  them over and they leave this file, or they stay here.
+- **The unit never starts at boot.** Someone starts it by hand after looking
+  at the plant, so neither a reboot nor a saved setting keys a transmitter.
+
 Detail: [the store](oob-dac-store.md) and
 [the configuration store](oob-dac-config.md).
 
 ## Built and not yet built
 
-State of `main` on 2026-11-28, with #36 (PR #91) merged. "Built" means code with box-free tests; no
-gate has passed on any of it (G0.5 is open). Update this table in the commit
+State of `dev` on 2026-12-25, with #37 (PR #208) added. "Built" means code
+with box-free tests; no gate has passed on any of it (G0.5 is open). Update this table in the commit
 that changes it.
 
 | Piece | State | Issue |
@@ -210,6 +229,7 @@ that changes it.
 | Restart canary that calls the radio check | not built (no canary runner yet) | — |
 | Container build and run files for the daemons and Console | not built | — |
 | Pacer control channel and carousel statistics | not built | #49 |
-| E1 capture rig and lab harness | not built | #45 |
+| E1 capture rig | not built | #45 |
+| Lab harness: inject, capture, verdict | built (scaffold; mock injection and capture, no box) | #190 |
 | Seed data and box-type catalog under `ops/` | not built | #30 |
 | `oob-cdl`, `oob-guide`, `oob-playout`, `oob-starfone` crates; Oob Console | not started | — |
