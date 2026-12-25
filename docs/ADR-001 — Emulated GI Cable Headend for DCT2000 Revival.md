@@ -171,8 +171,8 @@ Radio, SDR-transmitted at the fleet's carrier frequency into a closed coax
 plant. tsduck is bench scaffolding and an independent check of the stream in
 CI, not the production mux (ADR-002 Option C, r6 F6-15). In-band: Annex B
 64/256-QAM playout; **one lineup as single source of truth** (in oob-dac's
-store at runtime, seeded from `lineup.yaml` — ADR-003). Return path: STARVUE II upstream demod (M6); STARFONE modem-bank
-emulation via the mgetty NAS (M5, stretch). Admin API adopts the WireLink
+store at runtime, seeded from `lineup.yaml` — ADR-003). Return path: STARVUE II upstream demod (M5); STARFONE modem-bank
+emulation via the mgetty NAS (stretch S1). Admin API adopts the WireLink
 600/700 verbs and codes (660/662/663/664/666/680/684/685/688/694/720–726/
 760/770/794).
 
@@ -228,8 +228,8 @@ mini-headend."
 | M3 | Retired (ADR-007, 2026-12-09) | No committed encrypted-tier exit criteria |
 | M3b | ~~Full Encryption~~ | **Removed (rev 5)** — needs defunct ECC keylist chain; superseded by FPK |
 | M4 | Code download | DLS-equivalent carousel from .obj/.dat; sacrificial box completes a module download (d 10 `DOWNLD → ENABLED`); flash recovery verified first |
-| M5 | STARFONE modem bank (stretch) | Box dials provisioned number → mgetty NAS; poll req/ack advances on-box; purchases ingested |
-| M6 | Parity polish | Guide grid (per below), EAS, NC stubs, STARVUE II upstream demod |
+| M5 | STARVUE II return path (Marshal, 2026-12-25) | As Stage Gates §3 G5: a real box burst decoded; a poll answered end-to-end and in the ledger; d 12 states and power leveling observed |
+| M6 | Parity polish | Guide grid (per below), EAS, NC stubs |
 
 **Guide (rev 7, workstream W8):** exit criteria = the resident guide grid
 renders on ≥1 box and populates from our synthesized listings feed — fidelity
@@ -358,3 +358,13 @@ The former FPK kill criterion is retired by ADR-007 (2026-12-09). The committed 
 ## Addendum — 2026-12-09 (scope correction, ADR-007)
 
 Marshal's 2026-12-09 direction retires M3/G3 (the DCII FPK tier) from committed scope. This addendum supersedes Rev 8's M3 milestone, R10 encrypted-tier risk, O3/O11 discovery routes, and §11 FPK kill criterion. M2 + M4 + M5 is the committed definition of done. CA crypto, FPK extraction, encrypted-tier captures, and SEM ACP parity are not required; clear-tier PSI/SI structural validation remains in scope per ADR-007 D5. Historical revision notes above remain as historical records.
+
+## Addendum — 2026-12-25 (return path, Marshal)
+
+Marshal committed the return path in the orchestrator session of 2026-12-25; his words are in Stage Gates §2.1. This ADR had M5 as the STARFONE modem bank (stretch) and placed the STARVUE II upstream demod in M6. Now:
+
+- **M5 is the STARVUE II RF return**, committed and part of the definition of done (M2 + M4 + M5). The §4 return-path sentence and the M5 and M6 rows in §6 were changed in place.
+- **STARFONE is stretch goal S1**, with no milestone. By Marshal's account no box in the fleet uses the phone modem; the census (E3) has not confirmed that yet. The old M5 exit, "Box dials provisioned number → mgetty NAS; poll req/ack advances on-box; purchases ingested", is kept here as the starting point if S1 is taken up.
+- M6 does not wait for M5.
+
+R6 and the closed-items note in §10 stand as written; the "M5" tag on O5 there means the former STARFONE milestone.
