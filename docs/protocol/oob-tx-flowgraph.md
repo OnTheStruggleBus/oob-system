@@ -292,21 +292,14 @@ runbook entry for #36
 
 The G0.5 exit evidence is a **24 h loopback with zero pull underruns and
 the null ratio logged** (F6-2), with the SDR named. It runs on the bench
-host once the SDR and the F3-7 chain are there: the real block through
-`run_oob_tx.py --sink <hackrf|pluto> --closed-plant --duration 86400` (the supported-set
-radio the F4-1 level log picks) into a 75 Ω dummy load or a
+host once the SDR and the F3-7 chain are there: the real block on the
+supported-set radio the F4-1 level log picks, into a 75 Ω dummy load or a
 terminated loopback RX, pulling from `seam_serve` (or the daemon), both
 logs committed under `lab/captures/` and referenced from the gate.
 
-On a host with the [service](../runbook/oob-tx-host-service.md) installed,
-stop the service first and run the command as its user, never as root. The
-udev rule lets nobody else open a USB radio:
+Run it as the [host service](../runbook/oob-tx-host-service.md#the-24-h-run),
+never by hand: `systemctl stop` does not stop a `run_oob_tx.py` that someone
+started, so the service could read "off" while the radio transmits.
 
-```text
-systemctl stop oob-tx
-runuser -u oob-tx -- python3 /opt/oob/flowgraphs/run_oob_tx.py --sink <hackrf|pluto> --closed-plant --duration 86400
-```
-
-The seam socket has mode 0660, so run `seam_serve` as `oob-tx` too, or give
-the socket to its group. The box-free runs here are not that evidence; they prove the software ahead
-of it.
+The box-free runs here are not that evidence; they prove the software
+ahead of it.

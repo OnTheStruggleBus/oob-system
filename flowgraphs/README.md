@@ -52,6 +52,9 @@ or a terminated loopback RX, the level log committed first. The closed,
 terminated plant comes only after a logged leakage sweep of that path. OOB
 carriers sit in the FM broadcast band.
 
-The host service adds no way around that: `--closed-plant` reaches the
+On a host with the service, transmit only through the service:
+`systemctl stop` does not stop a `run_oob_tx.py` started by hand.
+
+The host service adds no way around the refusal: `--closed-plant` reaches the
 runner only from `closed_plant = true` in the operator's config, the shipped
 config is the null sink, and the unit cannot be enabled at boot.

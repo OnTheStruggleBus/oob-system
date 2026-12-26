@@ -20,6 +20,7 @@ import tempfile
 import textwrap
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -508,15 +509,26 @@ class RunnerProcess(unittest.TestCase):
             print(place, flush=True)
             if place == {hang!r}: hang()
         at("python up")
-        if {importing}: time.sleep(1)
+        if {when!r} == "python up": time.sleep(1)
         sys.path.insert(0, sys.argv[1])
-        import run_oob_tx, stop_signals
+        import run_oob_tx, signal, stop_signals
         run_oob_tx.ps.HAVE_GR = True
         run_oob_tx.OPEN_S = {open_s}
         run_oob_tx.TEARDOWN_S = 1
+        class Catcher(stop_signals.Catcher):
+            def __init__(self, limit_s):
+                super().__init__(limit_s)
+                at("catching")
+                while {when!r} == "catching" and not self.by: time.sleep(0.01)
+        run_oob_tx.stop_signals.Catcher = Catcher
         class Fake:
             t0 = 0
-            def start(self): at("start"); Fake.t0 = time.monotonic()
+            def start(self):
+                at("start")
+                # return only after the signal has cut the time limit
+                while {when!r} == "start" and signal.getitimer(signal.ITIMER_REAL)[0] > 1:
+                    time.sleep(0.01)
+                Fake.t0 = time.monotonic()
             def stop(self): at("stop")
             def wait(self): at("wait")
             def packets(self): return int((time.monotonic() - Fake.t0) * 1361.7 * {pace})
@@ -539,7 +551,7 @@ class RunnerProcess(unittest.TestCase):
             notify.bind(path)
             notify.settimeout(20)
             code = textwrap.dedent(self.CODE).format(
-                hang=hang, open_s=open_s, pace=pace, importing=when == "python up")
+                hang=hang, open_s=open_s, pace=pace, when=when)
             p = subprocess.Popen([sys.executable, "-c", code, FG], text=True,
                                  env={**os.environ, "NOTIFY_SOCKET": path},
                                  preexec_fn=stop_signals.hold,
@@ -583,11 +595,30 @@ class RunnerProcess(unittest.TestCase):
             self.assertEqual((code, out), (-sig, "python up\nbuild\n"), sig)
             self.assertLess(self.took_s, 5)
 
-    def test_a_signal_while_the_flowgraph_starts(self) -> None:
+    def test_after_a_signal_the_flowgraph_does_not_start(self) -> None:
+        # R208-Q13: it came after the open and before the start
         for sig in self.SIGNALS:
-            code, _ = self.run_it(sig, "start", hang="start")
-            self.assertEqual((code, self.ready), (-signal.SIGALRM, False), sig)
-            self.assertLess(self.took_s, 5)
+            code, out = self.run_it(sig, "catching")
+            self.assertEqual((code, out), (rv.EXIT[rv.FAIL], "python up\nbuild\ncatching\n"), sig)
+            self.assertFalse(self.ready)
+
+    def test_a_signal_while_the_flowgraph_starts(self) -> None:
+        # Also when start() returns, which lifts the signal's own time limit,
+        # and only the teardown blocks (R208-Q13).
+        for sig in self.SIGNALS:
+            for place in ("start", "stop", "wait"):
+                code, _ = self.run_it(sig, "start", hang=place)
+                self.assertEqual((code, self.ready), (-signal.SIGALRM, place != "start"), (sig, place))
+                self.assertLess(self.took_s, 5)
+
+    def test_hold_blocks_the_signals(self) -> None:
+        # R208-Q13. A thread has a mask of its own, so this one stays as it was.
+        with ThreadPoolExecutor(1) as thread:
+            def mask(how, signals):
+                return thread.submit(signal.pthread_sigmask, how, signals).result()
+            mask(signal.SIG_UNBLOCK, self.SIGNALS)
+            thread.submit(stop_signals.hold).result()
+            self.assertLessEqual(set(self.SIGNALS), mask(signal.SIG_BLOCK, ()))
 
     def test_a_signal_stops_the_radio(self) -> None:
         # R208-Q2: HUP too. FAIL, because the endpoint never connected.

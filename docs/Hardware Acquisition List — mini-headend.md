@@ -403,8 +403,9 @@ level log is taken with it in line.
   (dummy load, spectrum + level log) applies in full; seller variance
   and a thinner support trail than genuine Analog hardware; Ethernet
   support varies by software stack (verify SoapyPlutoSDR and gr-iio over
-  the network, `run_oob_tx.py --sink pluto --uri ip:<address>`, before
-  relying on it).
+  the network before relying on it; SoapyPlutoSDR through the
+  [host service](runbook/oob-tx-host-service.md) with
+  `device = "libresdr"`, dummy load first).
 - **Status:** on the bench per Marshal's 2026-12-24 list; no further buy
   is implied. It is the bench TX in the #206 brief, which does not make it
   the primary. Possible roles: (a) the P0-1 supported set, if its level log

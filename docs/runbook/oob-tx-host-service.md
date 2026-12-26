@@ -38,6 +38,10 @@ timer or other unit starts this one.
 radio, its cables or the load, every time. See
 [turning it off](#turning-it-off).
 
+**Every run that transmits goes through the service.** The mark and the off
+switch do not cover a flowgraph started by hand, so
+[start none](#never-transmit-by-hand).
+
 > **Not verified on hardware.** No radio has been attached to this service
 > yet. See [what was and was not checked](#what-was-checked).
 
@@ -245,7 +249,18 @@ every start.
 
 1. **`systemctl stop oob-tx` first**, before you unplug or replug the radio,
    change a cable or take off the load.
-2. Check that `systemctl is-active oob-tx` says `inactive` or `failed`.
+2. Check two things, as root:
+
+   ```text
+   systemctl is-active oob-tx     # must say inactive or failed
+   pgrep -af oob_tx               # must print nothing
+   ```
+
+   The second finds a flowgraph that somebody started by hand, which the
+   first knows nothing about. End it with `kill <pid>`, and if it is still
+   there 10 s later with `kill -KILL <pid>`. Then check again. Nothing resets
+   its radio, so point 3 applies. (`oob_tx_service.py probe` is only a radio
+   check.)
 3. **After any end but a clean stop, treat the radio as still transmitting**
    until you have looked at the load or cut the radio's power. That the unit
    is off does not prove that the carrier is gone: a process that crashed or
@@ -257,9 +272,14 @@ HUP, INT and TERM (`kill`, `systemctl kill`) also end the flowgraph, at
 whatever point they arrive. While the radio is being opened they end the
 process at once, without the driver's shutdown, so point 3 applies.
 
-The driver has 10 s to shut the radio down after a stop, a signal or a
-watchdog fault. If it does not return, the process is killed, and point 3
-applies.
+**The carrier can still come up for a moment after a stop or a signal** that
+arrives just as the flowgraph starts. The stream then opens and is closed
+again at once. That took about a millisecond with a stand-in driver; nobody
+has timed a real radio.
+
+**A driver that blocks is killed after about 10 s.** That is its limit for
+shutting the radio down after a stop, a signal or a watchdog fault. Until
+then the radio may still transmit, and afterwards point 3 applies.
 
 ## When it stops
 
@@ -282,9 +302,16 @@ It stays off in every case. Look at the plant before you start it again.
   one in never keys it.
 - **`systemctl restart` only stops it**, and so do `reload-or-restart` and
   `try-restart`: the stop removes any mark, and the start is refused. That is
-  the point, because tools such as `needrestart` can run it after a package
-  upgrade. Exclude `oob-tx` there if the host has it. Otherwise an upgrade can
-  take the transmitter off the air.
+  the point, because `needrestart` runs it, in automatic mode, after an upgrade
+  replaced a library that the flowgraph uses.
+- **So a package upgrade can end a run, a 24 h run too.** Nothing puts it back
+  on the air until someone starts it. To have `needrestart` leave it alone,
+  you can put this line in `/etc/needrestart/conf.d/oob-tx.conf`:
+
+  ```text
+  $nrconf{override_rc}{qr(^oob-tx)} = 0;
+  ```
+
 - If you set a mark and then do not start, remove it:
   `rm -f /run/oob-tx.armed`. A reboot removes it too.
 - `systemctl show -P Restart oob-tx` must say `no`. Anything else comes from a
@@ -297,18 +324,48 @@ two minutes. It also ends a run that gets more than 2 s ahead.
 Losing the seam endpoint is not a failure. The flowgraph fills with nulls
 and picks the endpoint up again when it returns (ADR-002).
 
-## Run the flowgraph by hand
+## The 24 h run
 
-For the 24 h loopback evidence
+The 24 h loopback evidence
 ([the bench step](../protocol/oob-tx-flowgraph.md#the-24-h-rf-loopback-is-a-bench-step))
-or any other run without the unit: `systemctl stop oob-tx` first, then start
-`run_oob_tx.py` **as `oob-tx`, not as root**. Only those two can open a USB
-radio here. Dummy load first, as [above](#first-key-on-a-new-tx-path).
+is an ordinary run of the service, so the off switch works on it.
 
-```text
-systemctl stop oob-tx
-runuser -u oob-tx -- python3 /opt/oob/flowgraphs/run_oob_tx.py --help
-```
+1. Take steps 1 to 5 of [the first key](#first-key-on-a-new-tx-path), dummy
+   load first. The TX port stays on the dummy load or the terminated loopback
+   for the whole run. Step 9 applies as well.
+2. Start the endpoint, [`seam_serve`](../protocol/seam.md), as `oob-tx`: only
+   that user and its group can open the socket. The socket must be the one in
+   the config, and not under `/tmp`, where the service cannot see it:
+
+   ```text
+   install -d -o oob-tx -g oob-tx -m 0750 /run/oob
+   runuser -u oob-tx -- /usr/local/bin/seam_serve --socket /run/oob/seam.sock --duration 1470m --log-every 5m
+   ```
+
+3. `touch /run/oob-tx.armed && systemctl start oob-tx`.
+4. After at least 24 h, `systemctl stop oob-tx`. The service has no end time
+   of its own.
+5. Save the log, which holds the driver's messages too:
+
+   ```text
+   journalctl -u oob-tx --invocation=0 -o short-iso --no-hostname > oob-tx-24h.log
+   ```
+
+   The run counts only if the `RESULT:` line says `PASS`, `elapsed` is at
+   least 86400 s **and** `puller_underruns=0`. The service rides out
+   underruns, so they do not turn its verdict to `FAIL`. Read the number.
+
+### Never transmit by hand
+
+On this host, do not key a radio with `run_oob_tx.py`, GNU Radio Companion or
+a radio's own tools. For a run started that way:
+
+- `systemctl stop oob-tx` does not stop it, and the unit says `inactive` or
+  `failed` while the radio transmits.
+- The start mark does not cover it.
+- Nothing resets the radio if it dies.
+
+[Turning it off](#turning-it-off) says how to find and end one.
 
 ## The radio check for the canaries
 
@@ -355,7 +412,13 @@ force.
 The start mark: every start without one was refused. `restart`,
 `reload-or-restart` and `try-restart` left the unit off, also with a mark set
 while it ran, and `restart` did so after `kill -9`, during a start and after a
-failed radio check.
+failed radio check. `needrestart` 3.11 in automatic mode, run by itself and by
+`apt`, stopped the flowgraph and could not start it again; with the exclusion
+it left the flowgraph running.
+
+The 24 h procedure, for 60 s and with a stand-in endpoint. The off check: a
+flowgraph started by hand was still there after `systemctl stop`, `pgrep`
+found it, and `kill`, or `kill -KILL` for a blocked one, ended it.
 
 **Not checked, and to be done at the bench:**
 
@@ -366,7 +429,7 @@ failed radio check.
 - the node's owner, mode and access list with a real HackRF One and a real
   Pluto, which `iio_info` in Debian's rule has to recognise
 - how long opening each radio takes, against the 60 s limit
-- a 24 h run with the watchdog on
+- a 24 h run with the watchdog on, and the real `seam_serve` with the service
 - how each driver really fails when its radio is unplugged; the watchdog's
   two signs come from reading the driver source
 - any RF at all

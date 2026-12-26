@@ -18,7 +18,8 @@ After=network.target
 # set it. So a tool's `systemctl restart` stops the transmitter and leaves it
 # off. No script may set the mark.
 AssertPathExists=/run/oob-tx.armed
-# systemd's own limit would refuse a start without using up the mark.
+# Off on purpose: systemd's limit on quick starts would refuse one without
+# using up its mark, and a tool's later `systemctl restart` would find it.
 StartLimitIntervalSec=0
 
 [Service]
