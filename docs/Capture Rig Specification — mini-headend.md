@@ -30,8 +30,9 @@ run. Without it, the connect-message search depends on a person reading the
 front panel after every injection (Hardware Acquisition List P0-3, r3 F3-2).
 
 E1 adds no RF path. The OOB carrier is still produced by the flowgraph into
-a terminated, dummy-load-first plant (AGENTS.md §7). The capture rig only
-reads the box.
+a terminated, dummy-load-first plant (AGENTS.md §7). The capture rig reads
+the box, and presses its remote-control buttons to open the screens it reads
+(§3.4).
 
 ## 2. Signal-source map on the box
 
@@ -46,6 +47,9 @@ Notes on the map:
 - The d-screens are rendered on video out. The brief's "composite/RF video
   out" is served here by composite. An RF-only path would need a tuner in
   front of the capture card, which is outside the P0-3 kit (open item CR-3).
+- The table lists what the rig reads. The rig also has one input to the box: an
+  **infrared remote sender** (§3.4), because the d-screens in (b) open only
+  after a button sequence.
 - The RS-232 console exists on DCT2500s. The Hardware Acquisition List
   records that the fleet includes DCT2500s. The per-box-type connector and
   RAC inventory is open (CR-2), so this spec does not claim the console on
@@ -88,6 +92,22 @@ CR-1 resolves (the serial console mirrors the LED).
   box's front panel (Hardware Acquisition List P0-3).
 - The region of interest is calibrated once per box type and stored with
   the box-type notes, not with the box instance.
+
+### 3.4 PC to infrared remote sender (opens the d-screens)
+
+Marshal approved adding an infrared remote sender to the rig on 2026-12-25
+(orchestrator session: "2 is a good idea", answering "May we add an infrared
+remote sender to the capture rig (#45)?"). Without it a person has to press the
+buttons that open the diagnostics, and the zero-interaction purpose (§1) is not
+met.
+
+- The harness sends the diagnostics entry sequence with it. §4.1 gives that as
+  POWER, then OK within 2 seconds. That is hypothesized until CR-5 confirms it.
+- Sending a button press proves nothing by itself. The harness checks the
+  **title** of the grabbed screen (§4.1). If the expected screen did not open,
+  the experiment fails; it is not skipped.
+- No model is chosen, and no remote code set has been checked against a box
+  (CR-7).
 
 ## 4. d-screen payload map
 
@@ -341,3 +361,6 @@ confirmation from Marshal (AGENTS.md §7).
 - **CR-6.** Many §4.1 values are words (status and state names), while the
   §5 whitelist covers E-codes and digits. Decide how the OCR pipeline reads
   them without letting a misread produce a plausible wrong value.
+- **CR-7 (bench-verify).** Choose the infrared sender (§3.4), and find the
+  remote codes each box type answers to. Confirm on the sacrificial box that the
+  entry sequence arrives inside its time window and opens the right screen.

@@ -120,7 +120,8 @@ From `Project Milestones & Stage Gates` §1 — all nine rules bind agent work:
    the box is the referee.**
 7. **Tiered exits where defined** (M1 core vs full tier).
 8. **Passed gates stay passed** — guarded by the nightly canary; >3
-   consecutive red nights reopens the highest affected milestone.
+   consecutive red nights reopens the highest affected milestone. A night
+   stopped by a bench problem is neither red nor green (Stage Gates §2.2).
 9. **No gate passes with stale docs** (see §3).
 
 Current gate state: G0 PASS (retroactive); G0.5 open — the r6 and r7
@@ -330,7 +331,9 @@ via Marshal.
   Agents prepare; they do not tag gates.
 - **Nightly canary** (post-M1): reboot box → assert `AUTH`/`E 00` → scrape
   d 02/d 15. Canary red >3 nights reopens a milestone; treat canary
-  failures as highest-priority work.
+  failures as highest-priority work. Marshal's 2026-12-25 rulings on
+  overnight transmission, the dummy-load test, bench-problem nights and
+  a box that loses its memory are in Stage Gates §2.2.
 
 ### Pull requests (mandatory for declared features)
 
