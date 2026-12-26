@@ -359,8 +359,10 @@ images show. This covers the return leg alone. The transmit bandpass filter
 (P0-2) is mandatory: it sits on the OOB leg before the combiner, and the OOB
 level log is taken with it in line.
 
-- **Serves:** G5 (W7). Buying these parts is opportunism. It passes no gate
-  entry criterion and schedules no work.
+- **Serves:** G5 (W7). Buying these parts is opportunism. The return receiver
+  (P2-1) meets one of the three G5 entry criteria, "upstream-RX SDR in hand".
+  That does not open the gate: G2 must still pass and the W7 work must be
+  scheduled. The other parts meet no entry criterion.
 
 ---
 
