@@ -203,7 +203,8 @@ These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
    systemctl start oob-tx
    ```
 
-   Add each reading to the log.
+   Add each reading to the log. systemd refuses a sixth start within 10 s;
+   wait and start again.
 5. Commit the metered log.
 6. **Leakage sweep, before the plant is connected.** With the carrier still
    going into the load, sweep the radio, the cables and every connector.
