@@ -76,6 +76,7 @@ impl Endpoint {
         let thread = thread::spawn(move || oob_mux::seam::serve(&cfg, source, s, &f));
         // The file appears before the endpoint listens, so its existence is
         // too early to connect. The endpoint sets mode 0660 once it listens.
+        // Only for these tests: a crashed endpoint leaves a 0660 file behind.
         wait_until("the endpoint to listen and set mode 0660", || {
             std::fs::metadata(&path).is_ok_and(|m| m.permissions().mode() & 0o777 == 0o660)
         });
@@ -287,7 +288,12 @@ fn a_reply_that_cannot_be_sent_is_not_counted() {
 #[test]
 fn absence_nulls_until_the_endpoint_appears_then_serves() {
     let path = socket_path("abs");
-    let mut p = Puller::new(puller_cfg(&path, 4, Duration::from_secs(5)));
+    // No reconnect interval: every pull tries to connect, so whether it is
+    // served depends only on the endpoint, not on the clock.
+    let mut p = Puller::new(PullerConfig {
+        reconnect_interval: Duration::ZERO,
+        ..puller_cfg(&path, 4, Duration::from_secs(5))
+    });
     let mut out = Vec::new();
     for _ in 0..5 {
         out.clear();
@@ -297,29 +303,22 @@ fn absence_nulls_until_the_endpoint_appears_then_serves() {
     assert_eq!(p.underruns(), 5);
     assert_eq!(p.puller_nulls(), 20);
 
-    let ep = Endpoint::start(path, stub(0.4));
-    let deadline = Instant::now() + Duration::from_secs(10);
-    let mut first_served = false;
-    while !first_served {
-        assert!(Instant::now() < deadline, "never connected");
+    // Returns once the endpoint is listening, so the next pull connects.
+    let mut ep = Endpoint::start(path, stub(0.4));
+    for i in 0..201 {
         out.clear();
-        match p.pull(&mut out) {
-            Delivery::Served { .. } => first_served = true,
-            Delivery::Absent => thread::sleep(Duration::from_millis(5)),
-            other => panic!("unexpected {other:?} while the endpoint was coming up"),
-        }
+        let d = p.pull(&mut out);
+        assert!(matches!(d, Delivery::Served { .. }), "request {i}: {d:?}");
     }
-    let underruns_at_connect = p.underruns();
-    for _ in 0..200 {
-        out.clear();
-        assert!(matches!(p.pull(&mut out), Delivery::Served { .. }));
-    }
-    assert_eq!(
-        p.underruns(),
-        underruns_at_connect,
-        "no underruns once connected"
-    );
-    assert_eq!(ep.stats.snapshot().requests, 201);
+    assert_eq!(p.underruns(), 5, "no underruns once connected");
+    assert_eq!(p.puller_nulls(), 20);
+
+    // Joining the endpoint's thread makes its counts final.
+    ep.stop().unwrap_or_else(|e| panic!("{e}"));
+    let s = ep.stats.snapshot();
+    assert_eq!(s.requests, 201);
+    assert_eq!((s.puller_underruns, s.puller_nulls), (5, 20));
+    assert_eq!(s.pacer_nulls, p.pacer_nulls());
 }
 
 #[test]
@@ -494,7 +493,8 @@ fn a_live_endpoint_blocks_a_second_bind_and_a_stale_socket_is_replaced() {
     assert!(matches!(second, Err(SeamError::Bind(_))), "{second:?}");
     drop(live);
 
-    // A crashed endpoint leaves its socket file behind.
+    // A crashed endpoint leaves its socket file behind. This stand-in keeps
+    // the default mode; at 0660, `Endpoint::start` would return too early.
     drop(UnixListener::bind(&path).unwrap_or_else(|e| panic!("{e}")));
     assert!(path.exists());
     let mut ep = Endpoint::start(path.clone(), stub(0.4));
