@@ -28,6 +28,15 @@ plant and runs, as root:
 touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed
 ```
 
+**Ctrl-C does not cancel a start, and neither does closing the terminal.** You
+get the prompt back, but the radio can still open, up to about a minute later,
+and transmit. To cancel a start, give this, and then do all the steps in
+[turning it off](#turning-it-off):
+
+```text
+systemctl stop oob-tx
+```
+
 The mark `/run/oob-tx.armed` is that person's word, for one start. Without it
 systemd refuses to start the unit. The start uses it up, even if the config
 check or the radio check then refuses.
@@ -37,8 +46,10 @@ check or the radio check then refuses.
 the mark after a start that failed before the unit could use it up, for example
 because the unit is masked or its user is missing. Otherwise a tool's later
 `systemctl restart` would find the mark and start the transmitter.
-`systemctl start` returns only when the start has succeeded or failed, so the
-`rm -f` never comes too early. Do not add `--no-block`.
+`systemctl start` waits until the start has succeeded or failed, so the `rm -f`
+comes after the unit has used the mark. Do not add `--no-block`. (If somebody
+gives `systemctl daemon-reexec` during a start, the `rm -f` can come too early.
+The start then fails and nothing transmits.)
 
 **Nobody may get round the mark**: no script or tool sets it, no drop-in adds
 `Restart=` or removes the check, and no timer or other unit starts this one.
@@ -426,61 +437,85 @@ is an ordinary run of the service, so the off switch works on it.
 4. **Check the leakage sweep.** The last logged one must stay at most seven days
    old until the run ends.
 
-5. **Stop the service** and make the directory for the socket. All commands from
-   here on are as root.
+5. **Stop the service.** All commands from here on are as root.
 
    ```text
    systemctl stop oob-tx
+   ```
+
+6. **Make the directory for the socket.** It should show nothing.
+
+   ```text
    install -d -o oob-tx -g oob-tx -m 0750 /run/oob
    ```
 
-6. **Start the endpoint** in a terminal that stays open for the whole run
-   (`tmux`, for example). It runs as `oob-tx`, because only that user and its
-   group can open [the socket](../protocol/seam.md#transport). The socket must be
-   the one in `/etc/oob/oob-tx.toml`, and not under `/tmp`, where the service
-   cannot see it.
+7. **Start the endpoint** in a terminal that stays open for the whole run
+   (`tmux`, for example). It runs for 28 h, so that you have time to stop the
+   transmitter first.
 
    ```text
-   runuser -u oob-tx -- /usr/local/bin/seam_serve --socket /run/oob/seam.sock --duration 1470m --log-every 5m > /root/seam-24h.log 2>&1
+   runuser -u oob-tx -- /usr/local/bin/seam_serve --socket /run/oob/seam.sock --duration 28h --log-every 5m > /root/seam-24h.log 2>&1
    ```
 
-   This terminal shows nothing, because the output goes to the file.
+   This terminal shows nothing, because the output goes to the file. The
+   endpoint runs as `oob-tx`, because only that user and its group can open
+   [the socket](../protocol/seam.md#transport). The socket must be the one in
+   `/etc/oob/oob-tx.toml`, and not under `/tmp`, where the service cannot see it.
 
-7. **Look at the plant, then start the transmitter** in a second terminal.
+8. **Look at the plant, then start the transmitter** in a second terminal, within
+   half an hour of step 7. Write down the time.
 
    ```text
    touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed
+   ```
+
+   It should show no message. Ctrl-C does not cancel it; `systemctl stop oob-tx`
+   does.
+
+9. **Wait a few seconds, then check that the packets arrive.** You should see a
+   line with `puller connected`.
+
+   ```text
    cat /root/seam-24h.log
    ```
 
-   You should see `puller connected` in the file.
+10. **Stop the transmitter between 24 h and 27 h after its start.** It has no end
+    time of its own. If you stop it earlier, the run is too short. If you stop it
+    after the endpoint has ended, the run has underruns. Neither counts.
 
-8. **After at least 24 h, stop the transmitter.** It has no end time of its own.
+    ```text
+    systemctl stop oob-tx
+    ```
 
-   ```text
-   systemctl stop oob-tx
-   ```
+    Then do the other steps in [turning it off](#turning-it-off).
 
-9. **Wait until the endpoint ends by itself**, 24 h 30 min after its start. Only
-   then does it write its last line, which should contain `FINAL`.
+11. **Wait until the endpoint ends by itself**, 28 h after its start: its
+    terminal gives the prompt back. Then look at its last line. It should contain
+    `FINAL`.
 
-   ```text
-   tail -n 1 /root/seam-24h.log
-   ```
+    ```text
+    tail -n 1 /root/seam-24h.log
+    ```
 
-10. **Save the service's log.** It holds the driver's messages too.
+12. **Save the service's log.** It holds the driver's messages too. It should
+    show nothing.
 
     ```text
     journalctl -u oob-tx --invocation=0 -o short-iso --no-hostname > /root/oob-tx-24h.log
+    ```
+
+13. **Read the result.**
+
+    ```text
     grep RESULT /root/oob-tx-24h.log
     ```
 
     The run counts only if that line says `RESULT: PASS`, `elapsed` is at least
-    86400 s **and** `puller_underruns=0`. An underrun is a moment when no packets
-    came from the endpoint in time. The service carries on through those, so
-    they do not turn its verdict to `FAIL`. Read the number.
+    86400 s (24 h) **and** `puller_underruns=0`. An underrun is a moment when no
+    packets came from the endpoint in time. The service carries on through those,
+    so they do not turn its verdict to `FAIL`. Read the number.
 
-11. **Commit both logs and the level log** under `lab/captures/`:
+14. **Commit both logs and the level log** under `lab/captures/`:
     `oob-tx-24h.log`, `seam-24h.log`, and the metered log from step 3.
 
 ### Never transmit by hand
@@ -549,7 +584,9 @@ On 2026-12-26: the start command cleared the mark after a start that failed on
 a masked unit, a missing user, a bad `ExecStart=` or a state directory that
 could not be made, and a later `systemctl restart` was refused each time. On
 starts held up for 8 s before the unit checked the mark, before the script ran
-or while the radio opened, it did not remove the mark too early.
+or while the radio opened, it did not remove the mark too early. After Ctrl-C
+during a slow opening the start went on and the stream opened; `systemctl stop
+oob-tx` cancelled such a start.
 
 The 24 h procedure, for 60 s and with the real `seam_serve`. The off check: a
 flowgraph started by hand was still there after `systemctl stop`, `pgrep`
