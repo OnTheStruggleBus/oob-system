@@ -336,6 +336,15 @@ via Marshal.
   `feat(oob-mux): …`, `fix(oob-msg): …`, `docs: …`, `lab(exp): …`,
   `ops(lineup): …`. Reference findings and open items by ID
   (`implements F4-6`, `refs O13`).
+- **Plain words first.** Pull request descriptions, review comments and
+  issue comments open with a short *In plain words* part, written for
+  someone at the bench: what changes for the reader, what they need to
+  do, whether it is safe, and whether it is ready. In a role review it
+  comes right after the heading line. Use short sentences and everyday
+  words, and explain a term or an ID the first time. The detail follows
+  below it. (Marshal, 2026-12-26: "make sure the PR and all comments are
+  more bench and human friendly and easier to understand".) This changes
+  no review requirement.
 - **Gate tags** `gate/gN` are created only by Marshal at gate review.
   Agents prepare; they do not tag gates.
 - **Nightly canary** (post-M1): reboot box → assert `AUTH`/`E 00` → scrape

@@ -135,6 +135,7 @@ The required CI jobs are the named checks in AGENTS.md §6, rule 6. They run on 
 
 Open a PR with base `OnTheStruggleBus/oob-system:dev` and your topic branch as the head. In the GitHub UI, use **compare across forks** for a fork branch. Put `Refs #123` or the upstream issue link in the description so the issue stays open for the roll-up and gate review. Fill in **all** of [`.github/pull_request_template.md`](.github/pull_request_template.md) (AGENTS.md §6, rule 4). Its sections include:
 
+- **In plain words**: what changes, what to do, whether it is safe and whether it is ready, for someone at the bench (AGENTS.md §6).
 - **Summary**: what the PR does, in operator-visible terms.
 - **Gate / Workstream**: the gate and workstream served, and the board item.
 - **Branch and integration**: the PR type and any shared files, interfaces or dependencies.

@@ -6,6 +6,15 @@ every section; an incomplete PR is not reviewable. Delete nothing from
 this template.
 -->
 
+## In plain words
+
+<!-- For someone at the bench (AGENTS.md §6). Short sentences, everyday words. -->
+
+- **What changes for you:**
+- **What you need to do:** <!-- or "nothing" -->
+- **Is it safe:** <!-- RF, boxes, data. Say plainly if nothing transmits. -->
+- **Is it ready:** <!-- yes, or what is still missing -->
+
 ## Summary
 
 <!-- What this PR does, in operator-visible terms. One paragraph. -->
@@ -20,7 +29,7 @@ this template.
 
 ## Branch and integration
 
-<!-- Feature work targets dev after cutover. Rollups target main.
+<!-- Feature work targets dev. Rollups target main.
 For feature and rollup PRs, use Refs #N for each canonical issue. -->
 
 - PR type: <!-- feature → dev / rollup → main / main → dev sync / direct → main -->
