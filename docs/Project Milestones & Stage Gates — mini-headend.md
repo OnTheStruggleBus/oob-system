@@ -123,8 +123,18 @@ accepted:
 
 **These settle the design, not the build.** The canary is still post-M1: the
 build waits for G1 to pass and for Marshal's separate authorization (#215).
-The closed-plant rules (AGENTS.md §7) are unchanged, and only a person starts
-the transmitter.
+The closed-plant rules (AGENTS.md §7) are unchanged.
+
+**From the #215 design, not a ruling:** the canary has no means of starting
+the transmitter; a person does that.
+
+**Open, for Marshal.** He was not asked either of these:
+
+- whether a bench-problem night between red nights breaks the run of more than
+  three consecutive red nights;
+- how a night that ends with lost box memory is counted.
+
+The #215 design note proposes an answer to each. Neither is decided.
 
 ## 3. Gate-by-gate detail
 
@@ -347,8 +357,12 @@ review**; **Done** stays gate-passed only (§1;
 ones included.
 
 **Sequencing (a recommendation, for after G1 entry opens).** The order follows
-the dependencies in the oob-architect design notes on the issues. The ordinary
-workstream limits apply (`.github/agents/README.md`):
+the dependencies in the oob-architect design notes on the issues.
+
+**Work limit.** Marshal's other ruling of 2026-11-23 still stands: "One Slice C
+(oob-mux/oob-msg) issue and one Slice D (oob-dac) issue may run in parallel;
+issues touching the same crate still run one at a time." It applies once G1
+entry opens and does not relax gate entry. The order:
 
 1. **#26** — the #25 note says #25 and #26 land back to back, with no
    adapter merging before #26. #26 also blocks #30's CI wiring.

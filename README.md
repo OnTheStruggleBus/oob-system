@@ -141,7 +141,7 @@ asset.
 
 - **G0 passed** (retroactive); **G0.5 open** (the PHY-ready gate; see
   the Milestones doc).
-- **Foundation ADR batch (ADR-006 through ADR-013) landing on PR #168**
+- **Foundation ADR batch (ADR-006 through ADR-013) landed in PR #168**
   — the scope correction, the Downlink seam, the modulator adapter
   trait, the virtual box subsystem, the homebrew firmware pipeline,
   the operator layer, the MCP host integration, and the theming

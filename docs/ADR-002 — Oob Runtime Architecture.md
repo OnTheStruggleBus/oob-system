@@ -176,13 +176,14 @@ the daemon disappears (boxes keep carrier lock and tolerate a long Control
 Channel Timeout, which the plan already sets during development), and alert
 on restarts.
 
-> **Clarification (2026-12-25).** This restart policy is for the control-plane
-> daemon (`oob-dac`), the single failure domain this paragraph is about. It
-> does not cover the flowgraph's host service, which keys the transmitter:
-> Marshal ruled on 2026-12-25 that the transmitter must not restart itself
-> after a crash while nobody is there
+> **Clarification (2026-12-25), oob-architect's reading.** This restart policy
+> is for the control-plane daemon (`oob-dac`), the single failure domain this
+> paragraph is about. It does not cover the flowgraph's host service, which
+> keys the transmitter: Marshal ruled on 2026-12-25 that the transmitter must
+> not restart itself after a crash while nobody is there
 > ([Stage Gates §2.2](Project%20Milestones%20&%20Stage%20Gates%20—%20mini-headend.md#22-nightly-canary-rulings-marshal-2026-12-25)).
-> The decision is unchanged.
+> The decision is unchanged. Marshal has not ruled on this reading separately;
+> his merge of the PR that carries it is the acceptance.
 
 ## Consequences
 
