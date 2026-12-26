@@ -64,6 +64,63 @@ Continue with [Rust](#rust-on-both-systems).
 
 ### On Debian 13
 
+**First, check that you can use `sudo`.** It runs one command with
+administrator rights, and the steps below need it.
+
+```sh
+sudo true
+```
+
+It may ask for your own password. If it then prints nothing, it works: go on
+to [the steps](#debian-the-steps).
+
+If it says `sudo: command not found` or `is not in the sudoers file`, it is not
+set up for you. That is normal if you chose a root password when you installed
+Debian. Set it up once:
+
+1. Become the administrator. Type the **root** password, not your own. The line
+   you type on now ends with `#`.
+
+   ```sh
+   su -
+   ```
+
+2. Refresh the package list.
+
+   ```sh
+   apt-get update
+   ```
+
+3. Install `sudo`. If it is already there, it says so.
+
+   ```sh
+   apt-get install -y sudo
+   ```
+
+4. Give yourself the right to use it, with your own user name in place of
+   `YOUR-NAME`. This may print nothing.
+
+   ```sh
+   adduser YOUR-NAME sudo
+   ```
+
+5. Stop being the administrator.
+
+   ```sh
+   exit
+   ```
+
+6. Log out of the computer and log in again. A new terminal alone is not
+   enough.
+
+7. Check again. After your own password, it should print nothing.
+
+   ```sh
+   sudo true
+   ```
+
+#### Debian: the steps
+
 1. Refresh the package list.
 
    ```sh
@@ -131,7 +188,9 @@ set up a fork as described in
 ## Install the check tools
 
 The version numbers matter: they are the ones the project's own checks use.
-Each command compiles the tool, so it takes a minute or two.
+Each command compiles the tool, so it takes a few minutes, and longer on a
+small or busy computer. The first one is the slowest. It is done when you see
+`Installed package`.
 
 1. The test runner:
 
@@ -262,7 +321,7 @@ last column is the name of the same check on a pull request.
 | `cargo nextest run --locked` | `Summary`, with everything passed | `nextest` |
 | `cargo test --doc --locked` | `test result: ok` | `nextest` |
 | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | `Finished`, then `Generated` | `cargo doc (warnings denied)` |
-| `cargo deny check` | `advisories ok, bans ok, licenses ok, sources ok` | `cargo-deny` |
+| `cargo deny check` | some warnings (a license that was not encountered, a yanked crate), then `advisories ok, bans ok, licenses ok, sources ok` | `cargo-deny` |
 | `python3 ops/docs-summary.py --check` | `matches the document map` | `mdbook (link check)` |
 | `mdbook build` | warnings about `[x]`, but no line with `ERROR` | `mdbook (link check)` |
 | `python3 ops/docs-anchors.py` (after `mdbook build`) | `links and anchors OK` | `mdbook (link check)` |
@@ -471,6 +530,7 @@ use that command.
 
 | What you see | What it means, and what to do |
 | --- | --- |
+| `sudo: command not found`, or `is not in the sudoers file` | `sudo` is not set up for you. Follow [the check at the start of the Debian steps](#on-debian-13) |
 | `cargo: command not found` | Run `. "$HOME/.cargo/env"`, or open a new terminal |
 | `No module named 'tomllib'` | Your `python3` is older than 3.11. On a Mac, run `brew install python` and open a new terminal |
 | `rustup could not choose a version of cargo to run`, or a Python file that cannot be found | You are not in the repository folder. Run `cd oob-system` |

@@ -31,7 +31,7 @@ gates can pass on evidence.
   status per item.
 - **The disposition ledger**: r3 (11), r4 (8), r5 (14) and r6 (16
   findings) all accepted 2026-11-22 (F6-4 amended via ADR-003); still
-  owed: ADR-001 approval (rev 8) — you track what's owed to Marshal and surface
+  owed: ADR-014 and ADR-015, both Proposed — you track what's owed to Marshal and surface
   it before every gate review.
 
 ## How you work
