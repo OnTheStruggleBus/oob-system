@@ -149,6 +149,13 @@ agents. On save it rejects at least:
 - an EMM provider ID other than 0x0000/0x0001 on the OOB stream;
 - traffic-class floors and caps that starve C0 system (F6-3).
 
+> **Note (2026-12-26), Marshal's ruling.** One more refusal joins this list: a
+> lineup with a **channel that overlaps the OOB carrier**. Asked in the
+> orchestrator session whether the headend should refuse to save such a
+> lineup, he said "yes, refuse to save it". Like the
+> other lineup checks here, it is not built yet; the details are being
+> designed on #26.
+
 Destructive operations need the F6-10 policy layer: owner role, a
 short-lived confirmation token bound to (operation, target serial),
 dry-run as the default for bulk operations, the sacrificial-only CDL

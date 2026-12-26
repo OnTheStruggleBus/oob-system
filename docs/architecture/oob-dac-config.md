@@ -207,8 +207,8 @@ touches:
 | `unit-ip-address` | no | an IP address that is not IPv4 or IPv6 |
 
 It checks **no guardrail and no consistency rule** (860 MHz, STD/HRC, EMM
-provider ID, C0 floor): that is #26. The configuration store has no front
-door until the REST adapter (#27), and #26 lands before it (design note §7),
+provider ID, C0 floor, overlap with the OOB carrier): that is #26. The
+configuration store has no front door until the REST adapter (#27), and #26 lands before it (design note §7),
 so the window in which only structural checks run has no exposure.
 
 ## Units
