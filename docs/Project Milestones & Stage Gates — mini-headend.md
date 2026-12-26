@@ -141,6 +141,10 @@ The closed-plant rules (AGENTS.md §7) are unchanged.
 **From the #215 design, not a ruling:** the canary has no means of starting
 the transmitter; a person does that.
 
+**Open, for Marshal:** whether a bench-problem or lost-memory night restarts
+the G6 run of seven green nights or only pauses it. Ruling 5 is about the red
+count only.
+
 ## 3. Gate-by-gate detail
 
 ### G0 — Foundations (M0) — PASSED

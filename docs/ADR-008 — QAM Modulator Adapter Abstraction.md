@@ -163,8 +163,7 @@ Forces:
    >
    > - **Unchanged:** the SEM, the lineup and the VCM must always agree, and a
    >   save that breaks that is refused.
-   > - **STD** is the default (Reproduction Plan §8), and it is the plan of
-   >   Marshal's own plant.
+   > - **STD** stays the default (Reproduction Plan §8).
    > - **Both plans on one cable at the same time** is not part of this. It
    >   stays possible later, and would need its own decision.
    > - **Not built yet.** The design is §2c of the
