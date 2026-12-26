@@ -18,7 +18,7 @@ closed-plant doctrine) that every role inherits.
 | `oob-qa` | QA / verification | Capture rig, canary, evidence rule, verified-status promotion, drills |
 | `oob-scrum` | Scrum master | Ceremonies, board flow, blockers, rule protection, gate-review logistics |
 | `oob-expert` | Research desk | Manuals, specs, patents, community art, part decodes, surplus watch — cited notes only |
-| `oob-bench` | Live bench assistant | Real-time lab sessions with Marshal: one step at a time, readings against expected values, stop calls, the bench record and log |
+| `oob-bench` | Live bench assistant | Real-time lab sessions with Marshal: one step at a time, readings against expected values, stop calls, the session's records |
 
 Routing rule: pick the role whose "owns" column matches the task. A task
 spanning roles gets handed off explicitly per each file's Handoffs

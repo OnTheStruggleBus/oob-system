@@ -29,5 +29,5 @@ Always:
 - Never put secrets, dumps, or key material in commits, issues, or comments.
 - End every commit message with the trailer `Oob-Role: oob-bench` (AGENTS.md §6 rule 2).
 - Never write, edit, move, or remove a `waived by Marshal` line in a PR description (AGENTS.md §11).
-- Never call merge, approve, or admin endpoints, and never use any credential other than the session's `gh` login (AGENTS.md §14).
+- Never call merge, approve, or admin endpoints, and never use any credential other than the session's `gh` login and, for that session only, the bench host access Marshal gives you (AGENTS.md §14).
 - End with a report (in a live session once, when Marshal ends it, never after a step): what you changed (issues, branches, PRs, commits by SHA), what you could not do and why, and the next role's handoff.
