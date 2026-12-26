@@ -7,6 +7,7 @@ mod puller;
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -73,11 +74,11 @@ impl Endpoint {
         };
         let (s, f) = (Arc::clone(&stats), Arc::clone(&shutdown));
         let thread = thread::spawn(move || oob_mux::seam::serve(&cfg, source, s, &f));
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while !path.exists() {
-            assert!(Instant::now() < deadline, "endpoint never bound");
-            thread::sleep(Duration::from_millis(2));
-        }
+        // The file appears before the endpoint listens, so its existence is
+        // too early to connect. The endpoint sets mode 0660 once it listens.
+        wait_until("the endpoint to listen and set mode 0660", || {
+            std::fs::metadata(&path).is_ok_and(|m| m.permissions().mode() & 0o777 == 0o660)
+        });
         Self {
             path,
             stats,
@@ -250,22 +251,17 @@ fn starvation_nulls_only_the_starved_requests_and_discards_late_replies() {
 
 #[test]
 fn a_reply_that_cannot_be_sent_is_not_counted() {
-    // A zero-capacity channel: `send` returns only once the source is
-    // inside the blocked pull.
+    // A zero-capacity channel: `try_send` succeeds only while the source is
+    // waiting inside the blocked pull.
     let (release, gate) = mpsc::sync_channel(0);
     let source = SlowSource {
-        inner: stub(0.4),
+        inner: stub(1.0),
         calls: 0,
         block_on: vec![2],
         gate,
     };
     let mut ep = Endpoint::start(socket_path("gone"), source);
-    let mut conn = None;
-    wait_until("the endpoint to listen", || {
-        conn = UnixStream::connect(&ep.path).ok();
-        conn.is_some()
-    });
-    let mut s = conn.unwrap_or_else(|| unreachable!());
+    let mut s = UnixStream::connect(&ep.path).unwrap_or_else(|e| panic!("{e}"));
     s.set_read_timeout(Some(Duration::from_secs(5)))
         .unwrap_or_else(|e| panic!("{e}"));
     let request = good_request().encode();
@@ -273,13 +269,14 @@ fn a_reply_that_cannot_be_sent_is_not_counted() {
     let mut hb = [0u8; RESPONSE_HEADER_LEN];
     s.read_exact(&mut hb).unwrap_or_else(|e| panic!("{e}"));
     let h = ResponseHeader::decode(&hb).unwrap_or_else(|e| panic!("{e}"));
+    assert!(h.pacer_nulls > 0, "the null count needs nulls to check");
     let mut body = vec![0u8; h.body_len(PACKET_SIZE_V1)];
     s.read_exact(&mut body).unwrap_or_else(|e| panic!("{e}"));
 
     // The puller leaves while its second request is being pulled.
     s.write_all(&request).unwrap_or_else(|e| panic!("{e}"));
     drop(s);
-    release.send(()).unwrap_or_else(|e| panic!("{e}"));
+    wait_until("the second pull to start", || release.try_send(()).is_ok());
     ep.stop().unwrap_or_else(|e| panic!("{e}"));
 
     let s = ep.stats.snapshot();
@@ -503,12 +500,7 @@ fn a_live_endpoint_blocks_a_second_bind_and_a_stale_socket_is_replaced() {
     let mut ep = Endpoint::start(path.clone(), stub(0.4));
     let mut p = Puller::new(puller_cfg(&path, 4, Duration::from_secs(5)));
     let mut out = Vec::new();
-    // The stale file already "exists", so the endpoint may not have
-    // replaced it yet: retry until it has.
-    wait_until("the endpoint to replace the stale socket", || {
-        out.clear();
-        matches!(p.pull(&mut out), Delivery::Served { .. })
-    });
+    assert!(matches!(p.pull(&mut out), Delivery::Served { .. }));
     ep.stop().unwrap_or_else(|e| panic!("{e}"));
     assert!(!path.exists(), "the socket file is removed on shutdown");
 }
@@ -606,7 +598,6 @@ fn a_regular_file_at_the_socket_path_is_not_deleted() {
 #[test]
 fn the_socket_is_created_mode_0660() {
     // oob-qa F-2
-    use std::os::unix::fs::PermissionsExt;
     let ep = Endpoint::start(socket_path("mode"), stub(0.4));
     let mode = std::fs::metadata(&ep.path)
         .unwrap_or_else(|e| panic!("{e}"))
