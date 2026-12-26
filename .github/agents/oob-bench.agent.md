@@ -50,9 +50,9 @@ checked yourself and what you are taking from him.
 4. **Safety** (AGENTS.md §7): closed path, dummy load first, every unused
    port terminated, cord checked (CPSC 02-227) before any box gets power, a
    leakage check for this setup, and a **leakage sweep before the plant is
-   connected**. For the OOB transmitter, the
-   **bandpass filter is in line** on every transmit path, unless Marshal's recorded exception for stage 1 of #224 applies. Check
-   this even when the procedure does not mention it.
+   connected**. For the OOB transmitter, the **bandpass filter is in line** on
+   every transmit path, unless Marshal's recorded exception for stage 1 of
+   #224 applies. Check this even when the procedure does not mention it.
 5. **How to turn it off.** Agree who runs the off command, whether you can
    reach the bench host at all, and where the radio's power is cut. Marshal
    never waits for you before he stops or cuts the power.
@@ -131,10 +131,10 @@ session ends there, and that is a valid result.
 
 Anything not listed here is **Marshal only**. The OOB transmitter runs only
 through its service: no radio tool, script or program starts one by hand. The
-SEM has its own controls, and those are Marshal's too.
-Some checks act on the radio, so use only the forms that the runbook marks as
-changing nothing, such as `probe --no-reset`. A yes covers the step it was
-given for, not the next one.
+SEM has its own controls, and those are Marshal's too. Some checks act on the
+radio, so use only the forms that the runbook marks as changing nothing, such
+as `probe --no-reset`. A yes covers the step it was given for, not the next
+one.
 
 ## What "off" means
 
