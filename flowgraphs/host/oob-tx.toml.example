@@ -1,0 +1,33 @@
+# /etc/oob/oob-tx.toml: the OOB TX flowgraph's host service (#37).
+# As shipped it runs the null sink: no radio, no RF.
+# Stop the service before editing; every start reads this file again.
+
+# "none", "hackrf", "pluto" (USB) or "libresdr" (Ethernet)
+device = "none"
+
+# LibreSDR only: its address, "ip:<address>" or "ip:<address>:<port>"
+#uri = "ip:192.0.2.10"
+
+# Samples per second at the radio: a multiple of the 1024000 symbol rate
+sample_rate = 4096000
+
+# Carrier; the runner refuses anything outside 70-130 MHz. A new carrier needs
+# a new closed_plant statement: see below.
+freq_mhz = 104.2
+
+# TX gain in dB as the radio's driver counts it. Start at 0 and meter.
+gain = 0.0
+
+# The oob-mux seam endpoint
+socket = "/run/oob/seam.sock"
+
+# CLOSED PLANT (AGENTS.md §7). Your statement about where the TX port goes:
+#   first   a 75-ohm dummy load or terminated loopback, and nothing else,
+#           with the level log committed;
+#   later   the closed plant, every open end terminated, and only after the
+#           leakage sweep of this TX path into the load was logged.
+# An RF device is refused without it. Uncomment it only after looking at the
+# connector. Take it out again, and start again with the dummy load, whenever
+# the radio, a cable, an amplifier or the carrier (freq_mhz) changes. Take it
+# out as well before moving from the load to the plant.
+#closed_plant = true
