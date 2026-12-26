@@ -121,7 +121,9 @@ From `Project Milestones & Stage Gates` §1 — all nine rules bind agent work:
 7. **Tiered exits where defined** (M1 core vs full tier).
 8. **Passed gates stay passed** — guarded by the nightly canary; >3
    consecutive red nights reopens the highest affected milestone. A night
-   stopped by a bench problem is neither red nor green (Stage Gates §2.2).
+   stopped by a bench problem, or by a box that lost its memory, is
+   neither red nor green: it pauses the red count and does not reset it
+   (Stage Gates §2.2).
 9. **No gate passes with stale docs** (see §3).
 
 Current gate state: G0 PASS (retroactive); G0.5 open — the r6 and r7
@@ -291,8 +293,10 @@ via Marshal.
   serials or Unit Addresses, or broadcaster content; community packs
   never contain them.
 - **Guardrails are server-side** for every client: oob-dac refuses a
-  lineup above 860 MHz, an STD/HRC mismatch, a wrong EMM provider ID, or
-  class budgets that starve C0; destructive operations need the F6-10
+  lineup above 860 MHz, an STD/HRC mismatch, a wrong EMM provider ID,
+  class budgets that starve C0, or a channel that overlaps the OOB
+  carrier (Marshal, 2026-12-26; like the other lineup checks, it is not
+  built yet, #26); destructive operations need the F6-10
   policy layer (owner role, confirmation token, dry-run default, audit).
   The **sacrificial-only CDL lock** is a per-install owner-role setting,
   ON by default; turning it off needs only the confirmation token
@@ -331,9 +335,10 @@ via Marshal.
   Agents prepare; they do not tag gates.
 - **Nightly canary** (post-M1): reboot box → assert `AUTH`/`E 00` → scrape
   d 02/d 15. Canary red >3 nights reopens a milestone; treat canary
-  failures as highest-priority work. Marshal's 2026-12-25 rulings on
-  overnight transmission, the dummy-load test, bench-problem nights and
-  a box that loses its memory are in Stage Gates §2.2.
+  failures as highest-priority work. Marshal's rulings of 2026-12-25 and
+  2026-12-26 on overnight transmission, the dummy-load test, how
+  bench-problem nights are counted and a box that loses its memory are
+  in Stage Gates §2.2.
 
 ### Pull requests (mandatory for declared features)
 
@@ -574,8 +579,10 @@ These are hard rules with legal weight:
 - **MPEG-2 MP@ML 480i only** for video (AC-3 192–384 kbps or MP2 audio);
   the fleet decodes nothing newer. ffmpeg lint runs in CI.
 - **J.83 Annex B** (DCII mode), 64/256-QAM; lineup ≤860 MHz (box tuner
-  ceiling; the SEM goes to 861). STD vs HRC is decided once and must agree
-  across SEM config, `lineup.yaml`, and the VCM (r4 F4-8).
+  ceiling; the SEM goes to 861). Each install runs one channel plan at a
+  time, STD or HRC, and can change it later (Marshal, 2026-12-25; ADR-008
+  decision 7). The plan must agree across SEM config, `lineup.yaml`, and
+  the VCM (r4 F4-8).
 - **DCII-flavored PSI/SI**, not vanilla MPEG: GI/Motorola PAT/PMT/CAT
   shape, validated box-side via d 15/d 16 (r4 F4-6). CA descriptors
   were stripped from PMT/CAT on 2026-12-09 (#118) with ADR-007's

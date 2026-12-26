@@ -250,12 +250,17 @@ architecture — period-faithful *and* proven. Top-level sections:
   (highlighted within the hunt table), guard bands; guardrails enforced
   in the editor (≤860 MHz lineup limit, STD/HRC consistency with the
   SEM's plan setting — r4 F4-8).
+- **Channel plan selector:** STD or HRC, one at a time, changeable later
+  (Marshal, 2026-12-25; ADR-008 decision 7). The server works out the new
+  frequencies and the Console shows them as a preview before the save. A
+  rollback undoes the switch. Not built yet (#26).
 - **Validation:** oob-dac validates every save (schema + lineup ↔ VCM ↔
   playout ↔ SEM consistency, moved from CI into the save path — ADR-003)
   and shows the result inline. The server refuses unsafe configuration
   for every client — lineup above 860 MHz, STD/HRC mismatch, wrong EMM
-  provider ID, class budgets that starve C0 — with no override; other
-  failed checks block the save and name the conflicting objects.
+  provider ID, class budgets that starve C0, a channel that overlaps the
+  OOB carrier (Marshal, 2026-12-26) — with no override; none of the lineup
+  checks is built yet (#26). Other failed checks block the save and name the conflicting objects.
 
 ### 4.6 Playout
 

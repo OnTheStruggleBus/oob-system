@@ -137,8 +137,10 @@ public upstream issue before claiming it.
    Marshal rules.
 4. Canary red >3 nights: scrum master files the reopen item against the
    highest affected milestone the same day. A night stopped by a bench
-   problem is not red and not green; more than three in a row are raised
-   with Marshal the same day (Stage Gates §2.2).
+   problem is not red and not green: it pauses the red count and does not
+   reset it. More than three in a row are raised with Marshal the same
+   day. A night when the box loses its memory is counted the same way, and
+   he is called at once (Stage Gates §2.2).
 5. Stretch columns (`post-G6`) hold Interconnect/S3 items with no
    schedule weight; they never enter `Ready` early.
 6. Marshal merges each feature PR to `dev` after required CI, current
