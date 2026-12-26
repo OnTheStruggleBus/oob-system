@@ -214,14 +214,27 @@ python3 /opt/oob/flowgraphs/oob_tx_service.py check
 
 ## First key on a new TX path
 
-These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
-§7 binds all of them.
+These steps are for every new radio, cable, filter, amplifier or carrier.
+AGENTS.md §7 binds all of them.
 
-1. **Dummy load first.** Put the TX port into the 75 Ω dummy load or the
-   terminated loopback. Nothing else is connected: no plant, no boxes.
+**The bandpass filter is mandatory.** It lets the carrier through and holds back
+the radio's unwanted signals, which would otherwise go into the FM broadcast
+band beside it (r4 F4-1, Hardware Acquisition List P0-2). Each filter is made
+for one carrier, so a new carrier can need a different filter.
+
+**There is one exception:** stage 1 of
+[#224](https://github.com/OnTheStruggleBus/oob-system/issues/224), which
+measures one radio at a time into the dummy load only, under the conditions
+written there (Marshal, 2026-12-26: "yes, part 1 only into the dummy load").
+Nothing else may transmit without the filter.
+
+1. **Dummy load first, with the filter in line.** Connect the TX port to the
+   bandpass filter for your carrier, and the filter's output to the 75 Ω dummy
+   load or the terminated loopback. Check that the filter's label covers the
+   carrier in `freq_mhz`. Nothing else is connected: no plant, no boxes.
 2. **Commit the level log before the first key.** Under `lab/captures/`:
-   radio, carrier, `gain`, what is fitted between the port and the load,
-   and the level you expect.
+   radio, carrier, `gain`, the bandpass filter, everything else fitted between
+   the port and the load, and the level you expect.
 3. Set `device`, keep `gain = 0.0`, and add `closed_plant = true`. For now
    that line is your statement that step 1 is true. The service cannot check
    it.
@@ -238,12 +251,16 @@ These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
    Add each reading to the log.
 5. Commit the metered log.
 6. **Leakage sweep, before the plant is connected.** With the carrier still
-   going into the load, sweep the radio, the cables and every connector.
+   going into the load, sweep the radio, the filter, the cables and every
+   connector.
    Log the result and commit it. Anything that radiates gets shut down.
 7. `systemctl stop oob-tx` and take `closed_plant = true` out. Only now can
-   the TX port move from the load to the closed plant.
-8. Look at the plant: every open end terminated, nothing leaving the lab.
-   Then put `closed_plant = true` back. From here on it states that, and that
+   the line move from the load to the closed plant. Take off the load, not the
+   filter.
+8. **Check that the bandpass filter for this carrier is still in line** between
+   the radio and the plant. If it is not, do not connect the plant: go back to
+   step 1. Then look at the plant: every open end terminated, nothing leaving
+   the lab. Then put `closed_plant = true` back. From here on it states that, and that
    the sweep in step 6 is logged. Then
    `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed`.
 9. **Before you leave it on unattended,** overnight for example, check the
@@ -251,15 +268,16 @@ These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
    old for as long as the transmitter stays on. Otherwise stop it, sweep
    again and log the result.
 
-Take `closed_plant = true` out again whenever you change the radio, a cable, an
-amplifier or the carrier (`freq_mhz`), and begin again at step 1. The statement
-holds for the one path and the one carrier that you metered and swept. Without
+Take `closed_plant = true` out again whenever you change the radio, a cable, the
+filter, an amplifier or the carrier (`freq_mhz`), and begin again at step 1. For
+a new carrier, first check that the filter covers it, and fit another if it does
+not. The statement holds for the one path and the one carrier that you metered and swept. Without
 it an RF device is refused on every start.
 
 ## Turning it off
 
-Do this before you unplug or replug the radio, change a cable or take off the
-load. Give all commands as root.
+Do this before you unplug or replug the radio, change a cable or the filter, or
+take off the load. Give all commands as root.
 
 1. **Stop the service.**
 
@@ -399,9 +417,11 @@ is an ordinary run of the service, so the off switch works on it.
    ls -l /usr/local/bin/seam_serve
    ```
 
-3. **Dummy load first.** Take steps 1 to 5 of
-   [the first key](#first-key-on-a-new-tx-path). Leave the TX port on the dummy
-   load or the terminated loopback for the whole run.
+3. **Dummy load first, with the bandpass filter in line.** Take steps 1 to 5 of
+   [the first key](#first-key-on-a-new-tx-path). Leave the filter in, and the
+   line on the dummy load or the terminated loopback, for the whole run. The
+   exception for stage 1 of #224 does not cover this run: without the filter for
+   your carrier, do not start it.
 
 4. **Check the leakage sweep.** The last logged one must stay at most seven days
    old until the run ends.
