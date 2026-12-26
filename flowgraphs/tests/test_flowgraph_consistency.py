@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from unittest import mock
 
@@ -27,6 +28,7 @@ sys.path.insert(0, FG)
 
 import oob_pull_source as ps  # noqa: E402
 import run_oob_tx  # noqa: E402
+import stop_signals  # noqa: E402
 import run_verdict as rv  # noqa: E402
 
 
@@ -410,8 +412,10 @@ class RunnerMainWatchdog(unittest.TestCase):
                 mock.patch.object(run_oob_tx, "build", lambda a: (run, run)), \
                 mock.patch.object(run_oob_tx, "time", clock), \
                 mock.patch.object(run_oob_tx, "signal") as self.signal, \
+                mock.patch.object(run_oob_tx, "stop_signals") as stop_signals, \
                 contextlib.redirect_stdout(out), \
                 contextlib.redirect_stderr(io.StringIO()):
+            stop_signals.Catcher.return_value.by = None
             code = run_oob_tx.main(["--duration", duration, *argv])
         return code, out.getvalue()
 
@@ -490,67 +494,119 @@ class RunnerMainWatchdog(unittest.TestCase):
 
 
 class RunnerProcess(unittest.TestCase):
-    """main() in a process of its own: real signals, a stand-in flowgraph."""
+    """main() in a process of its own: real signals, a stand-in flowgraph.
+    It starts as the unit starts it, with the stop signals blocked."""
 
     CODE = """
-        import sys, time
+        import ctypes, sys, time
+        def hang():  # as a driver does: in C, where no Python handler runs
+            c, m = ctypes.CDLL(None), ctypes.create_string_buffer(256)
+            c.pthread_mutex_init(m, None)
+            c.pthread_mutex_lock(m)
+            c.pthread_mutex_lock(m)
+        def at(place):  # tell the test, then maybe stay there
+            print(place, flush=True)
+            if place == {hang!r}: hang()
+        at("python up")
+        if {importing}: time.sleep(1)
         sys.path.insert(0, sys.argv[1])
-        import run_oob_tx
+        import run_oob_tx, stop_signals
         run_oob_tx.ps.HAVE_GR = True
-        run_oob_tx.OPEN_S = 1
+        run_oob_tx.OPEN_S = {open_s}
         run_oob_tx.TEARDOWN_S = 1
         class Fake:
             t0 = 0
-            def start(self): {start}; Fake.t0 = time.monotonic()
-            def stop(self): print("driver shut down", flush=True)
-            def wait(self): pass
-            def packets(self): return int((time.monotonic() - Fake.t0) * 1361.7)
+            def start(self): at("start"); Fake.t0 = time.monotonic()
+            def stop(self): at("stop")
+            def wait(self): at("wait")
+            def packets(self): return int((time.monotonic() - Fake.t0) * 1361.7 * {pace})
             def connects(self): return 0
             def underruns(self): return 0
             def log_line(self): return "fake"
         def build(a):
-            {build}
+            at("build")
             return Fake(), Fake()
         run_oob_tx.build = build
-        sys.exit(run_oob_tx.main(["--watchdog", "10"]))
+        sys.exit(run_oob_tx.main(["--watchdog", "2.5"]))
         """
 
-    def run_it(self, build="pass", start="pass", sig=None) -> tuple[int, str]:
+    def run_it(self, sig=None, when="", hang="", open_s=30, pace=1.0) -> tuple[int, str]:
+        """Sends ``sig`` once the process says ``when`` ("ready" is what
+        systemd hears). Sets ready and took_s."""
         with tempfile.TemporaryDirectory() as d, \
                 socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as notify:
             path = os.path.join(d, "n")
             notify.bind(path)
             notify.settimeout(20)
-            code = textwrap.dedent(self.CODE).format(build=build, start=start)
+            code = textwrap.dedent(self.CODE).format(
+                hang=hang, open_s=open_s, pace=pace, importing=when == "python up")
             p = subprocess.Popen([sys.executable, "-c", code, FG], text=True,
                                  env={**os.environ, "NOTIFY_SOCKET": path},
+                                 preexec_fn=stop_signals.hold,
                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            out = ""
             try:
-                if sig is not None:
+                if when == "ready":
                     self.assertEqual(notify.recv(64), b"READY=1")
+                while when not in ("", "ready") and f"{when}\n" not in out:
+                    line = p.stdout.readline()
+                    self.assertTrue(line, f"ended before {when!r}: {out}")
+                    out += line
+                sent = time.monotonic()
+                if sig is not None:
                     p.send_signal(sig)
-                out = p.communicate(timeout=20)[0]
+                out += p.communicate(timeout=20)[0]
+                self.took_s = time.monotonic() - sent
             finally:
                 p.kill()
                 p.wait()
-            if sig is None:
-                notify.setblocking(False)
-                with self.assertRaises(BlockingIOError):  # never said it was up
-                    notify.recv(64)
+            notify.setblocking(False)
+            self.ready = when == "ready"
+            with contextlib.suppress(BlockingIOError):
+                self.ready = bool(notify.recv(64))
             return p.returncode, out
 
     def test_a_radio_that_hangs_while_opening_ends_the_process(self) -> None:
         # R208-Q3
-        for where in ({"build": "time.sleep(60)"}, {"start": "time.sleep(60)"}):
-            self.assertEqual(self.run_it(**where), (-signal.SIGALRM, ""), where)
+        for place in ("build", "start"):
+            code, _ = self.run_it(hang=place, open_s=1)
+            self.assertEqual((code, self.ready), (-signal.SIGALRM, False), place)
 
-    def test_a_signal_stops_the_radio_and_is_told_from_a_dead_one(self) -> None:
-        # R208-Q2 (HUP) and Q1: this run would be FAIL (never connected)
-        for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
-            code, out = self.run_it(sig=sig)
-            self.assertEqual(code, run_oob_tx.EXIT_STOPPED, sig)
-            self.assertIn("driver shut down", out)
-            self.assertIn("RESULT: FAIL", out)
+    # R208-Q8: HUP, INT and TERM end the process at every point of the run
+    SIGNALS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
+
+    def test_a_signal_before_the_flowgraph_starts_ends_the_process(self) -> None:
+        for sig in self.SIGNALS:
+            code, out = self.run_it(sig, "python up")  # and still importing
+            self.assertEqual((code, out), (-sig, "python up\n"), sig)
+            code, out = self.run_it(sig, "build", hang="build")
+            self.assertEqual((code, out), (-sig, "python up\nbuild\n"), sig)
+            self.assertLess(self.took_s, 5)
+
+    def test_a_signal_while_the_flowgraph_starts(self) -> None:
+        for sig in self.SIGNALS:
+            code, _ = self.run_it(sig, "start", hang="start")
+            self.assertEqual((code, self.ready), (-signal.SIGALRM, False), sig)
+            self.assertLess(self.took_s, 5)
+
+    def test_a_signal_stops_the_radio(self) -> None:
+        # R208-Q2: HUP too. FAIL, because the endpoint never connected.
+        for sig in self.SIGNALS:
+            code, out = self.run_it(sig, "ready")
+            self.assertEqual(code, rv.EXIT[rv.FAIL], sig)
+            self.assertIn("stop\nwait\nRESULT: FAIL", out)
+
+    def test_a_signal_ends_the_run_even_if_the_driver_never_returns(self) -> None:
+        # R208-Q9; also after the watchdog gave up first
+        for place in ("stop", "wait"):
+            for pace, when in ((1.0, "ready"), (0.0, place)):
+                code, _ = self.run_it(signal.SIGTERM, when, hang=place, pace=pace)
+                self.assertEqual(code, -signal.SIGALRM, place)
+                self.assertLess(self.took_s, 5)
+
+    def test_the_watchdog_ends_the_run(self) -> None:
+        self.assertEqual(self.run_it(pace=0.0)[0], rv.EXIT[rv.FAIL])
+        self.assertEqual(self.run_it(pace=0.0, hang="wait")[0], -signal.SIGALRM)
 
 
 if __name__ == "__main__":

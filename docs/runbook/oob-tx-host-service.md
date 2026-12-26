@@ -10,9 +10,17 @@ and not in a container (ADR-002 decision 6, r6 F6-9).
 radio, no RF. A radio transmits only after you write `closed_plant = true`
 in the config *and* start the service by hand.
 
-**`systemctl stop oob-tx` is the only off switch.** Use it before you touch
-the radio, its cables or the load, every time, also when the flowgraph has
-already died. See [turning it off](#turning-it-off).
+**Nothing but a person starts it.** After any end, a crash included, the
+transmitter stays off until someone has looked at the plant and runs
+`systemctl start oob-tx`. It must not restart itself after a crash while
+nobody is there (Marshal's ruling, 2026-12-25,
+[#37](https://github.com/OnTheStruggleBus/oob-system/issues/37)), and the
+service cannot know who is there. **Nobody may override that**: no `Restart=`
+in a drop-in, and no timer, script or other unit that starts it.
+
+**`systemctl stop oob-tx` is the off switch.** Use it before you touch the
+radio, its cables or the load, every time. See
+[turning it off](#turning-it-off).
 
 > **Not verified on hardware.** No radio has been attached to this service
 > yet. See [what was and was not checked](#what-was-checked).
@@ -28,6 +36,7 @@ already died. See [turning it off](#turning-it-off).
 | `host/third-party/` | `/opt/oob/flowgraphs/host/third-party/` | licenses and notices of the software the install steps add |
 | `oob_tx_service.py` | `/opt/oob/flowgraphs/` | config check, radio check, launch; also the canary's step |
 | `run_oob_tx.py` | `/opt/oob/flowgraphs/` | the flowgraph the unit ends up running |
+| `stop_signals.py` | `/opt/oob/flowgraphs/` | makes HUP, INT and TERM turn it off at whatever point they arrive |
 
 ## Install
 
@@ -182,78 +191,97 @@ These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
 2. **Commit the level log before the first key.** Under `lab/captures/`:
    radio, carrier, `gain`, what is fitted between the port and the load,
    and the level you expect.
-3. Set `device`, keep `gain = 0.0`, and add `closed_plant = true`. That line
-   is your statement that step 1 is true. The service cannot check it.
+3. Set `device`, keep `gain = 0.0`, and add `closed_plant = true`. For now
+   that line is your statement that step 1 is true. The service cannot check
+   it.
 4. `systemctl start oob-tx`, and meter the level at the load. The gain is
    read only at a start, so each step up is a full cycle:
 
    ```text
    systemctl stop oob-tx
    # edit gain in /etc/oob/oob-tx.toml
-   systemctl reset-failed oob-tx
    systemctl start oob-tx
    ```
 
-   Add each reading to the log. `reset-failed` clears systemd's own start
-   count, which would otherwise refuse the 21st start in ten minutes. It
-   says "not loaded" when there is nothing to clear.
+   Add each reading to the log.
 5. Commit the metered log.
 6. **Leakage sweep, before the plant is connected.** With the carrier still
    going into the load, sweep the radio, the cables and every connector.
    Log the result and commit it. Anything that radiates gets shut down.
-7. `systemctl stop oob-tx`. Only now can the plant be connected.
+7. `systemctl stop oob-tx` and take `closed_plant = true` out. Only now can
+   the TX port move from the load to the closed plant.
+8. Look at the plant: every open end terminated, nothing leaving the lab.
+   Then put `closed_plant = true` back. From here on it states that, and that
+   the sweep in step 6 is logged. Start the service.
 
 Take `closed_plant = true` out again whenever you change the radio or its
-cabling. Without it an RF device is refused on every start, including an
-automatic restart.
+cabling, and begin again at step 1. Without it an RF device is refused on
+every start.
 
 ## Turning it off
 
 1. **`systemctl stop oob-tx` first**, before you unplug or replug the radio,
-   change a cable or take off the load. Do it after a failure too: while
-   `systemctl status` says `activating (auto-restart)`, the unit is about to
-   key again.
+   change a cable or take off the load.
 2. Check that `systemctl is-active oob-tx` says `inactive` or `failed`.
 3. **After any end but a clean stop, treat the radio as still transmitting**
-   until you have looked at the load or cut the radio's power. A process
-   that was killed never ran the driver's shutdown. The unit then resets a
-   USB radio, but nobody has seen that silence one, and nothing resets a
+   until you have looked at the load or cut the radio's power. That the unit
+   is off does not prove that the carrier is gone: a process that crashed or
+   was killed never ran the driver's shutdown. The unit then resets a USB
+   radio, but nobody has seen that silence one, and nothing resets a
    LibreSDR.
 
-`kill` and `systemctl kill` are not off switches. HUP, INT and TERM do stop
-the flowgraph and it stays off, but after `kill -9` it restarts.
+HUP, INT and TERM (`kill`, `systemctl kill`) also end the flowgraph, at
+whatever point they arrive. While the radio is being opened they end the
+process at once, without the driver's shutdown, so point 3 applies.
+
+The driver has 10 s to shut the radio down after a stop, a signal or a
+watchdog fault. If it does not return, the process is killed, and point 3
+applies.
 
 ## When it stops
 
-| What you see | Meaning | Restarted? |
-| --- | --- | --- |
-| `inactive` | the run's `RESULT` was `PASS`, or HUP, INT or TERM came before the flowgraph was running | no |
-| `failed`, status 4 | a stop or a signal ended the run, and its `RESULT` was `FAIL`; the line in the journal says why. "Endpoint never connected" is normal while there is no `oob-mux` endpoint | no |
-| status 78 | the config is refused: no closed-plant statement, a bad carrier, an unknown key | no; fix the file |
-| status 69 | the radio is missing, silent or used by another program, was unplugged, or has had its five restarts; or the config was edited; the journal says which | no |
-| status 2 | GNU Radio is not installed for `/usr/bin/python3` | no |
-| status 1 | the radio could not be opened, or the watchdog ended the run | **yes** |
-| killed by a signal (`KILL`, `ALRM`, `SEGV`) or `timeout` | the process died, or hung while opening or closing the radio | **yes** |
+It stays off in every case. Look at the plant before you start it again.
 
-**An automatic restart keys the radio again**, 5 s later. It happens only if
-the closed-plant statement still stands, the config is unchanged, and the
-same USB radio is still attached and was never unplugged. It happens at most
-five times after a start by hand, however far apart. In every other case the
-unit stays `failed` until you start it. The service cannot see that you moved
-a cable at the TX port, or that a LibreSDR was swapped or power-cycled, which
-is why the stop comes first.
+| What you see | Meaning |
+| --- | --- |
+| `inactive` | the run's `RESULT` was `PASS`, or it was stopped before the flowgraph was running |
+| `failed`, status 1 | the run's `RESULT` was `FAIL`, or the radio could not be opened; the journal says why. After a stop, "endpoint never connected" is normal while there is no `oob-mux` endpoint. `watchdog:` means that the radio died |
+| `failed`, status 69 | the radio is missing, silent, used by another program, or left the bus during the check; the journal says which |
+| `failed`, status 78 | the config is refused: no closed-plant statement, a bad carrier, an unknown key |
+| `failed`, status 2 | GNU Radio is not installed for `/usr/bin/python3` |
+| `failed`, killed by `ALRM` | the driver hung while opening the radio (60 s) or shutting it down (10 s) |
+| `failed`, killed by another signal | the process crashed, or somebody killed it |
 
-A radio that is not attached when you start is not waited for, so plugging
-one in never keys it. `systemctl restart` counts as an automatic restart
-here; after replugging or editing, use stop and start.
+- Every start reads the config again, checks the closed-plant statement and
+  checks the radio.
+- A radio that is not attached when you start is not waited for, so plugging
+  one in never keys it.
+- `systemctl restart` is a stop and a start: use it only at the plant, like
+  `start`. Do not let a tool run it. `needrestart`, for one, can restart
+  services after package upgrades; if the host has it, exclude `oob-tx`
+  there.
+- `systemctl show -P Restart oob-tx` must say `no`. Anything else comes from a
+  drop-in (`systemctl cat oob-tx` shows it); remove it before you key.
 
 The **watchdog** ends a run whose radio falls 10 s behind the carrier. A
 radio that stops is caught in about 10 s and one at 90 % of the rate in about
-two minutes. It also ends a run that gets more than 2 s ahead, and an opening
-that takes longer than 60 s.
+two minutes. It also ends a run that gets more than 2 s ahead.
 
 Losing the seam endpoint is not a failure. The flowgraph fills with nulls
 and picks the endpoint up again when it returns (ADR-002).
+
+## Run the flowgraph by hand
+
+For the 24 h loopback evidence
+([the bench step](../protocol/oob-tx-flowgraph.md#the-24-h-rf-loopback-is-a-bench-step))
+or any other run without the unit: `systemctl stop oob-tx` first, then start
+`run_oob_tx.py` **as `oob-tx`, not as root**. Only those two can open a USB
+radio here. Dummy load first, as [above](#first-key-on-a-new-tx-path).
+
+```text
+systemctl stop oob-tx
+runuser -u oob-tx -- python3 /opt/oob/flowgraphs/run_oob_tx.py --help
+```
 
 ## The restart canary's step
 
@@ -263,16 +291,14 @@ runuser -u oob-tx -- python3 /opt/oob/flowgraphs/oob_tx_service.py probe
 
 It reads the same config, checks the configured radio as in the table
 above, and exits 0 or 69 (78 if the config is unreadable). It opens no RF
-path and starts nothing. `--no-reset` only looks.
+path and never starts the transmitter. `--no-reset` only looks.
 
 - **It is safe while the flowgraph runs.** The USB check does not claim the
   radio. A radio that another program holds is never reset: if it has died,
-  the flowgraph's own watchdog ends the run and the unit recovers it.
+  the flowgraph's own watchdog ends the run, and the unit stays off.
 - **A radio that is missing from the bus cannot be reset**, because there is
   no device to send the reset to. The check waits 20 s for it, then fails.
 - With `device = "none"` it exits 0 without checking anything.
-- For restarts since the last manual start, read
-  `systemctl show -P NRestarts oob-tx`.
 
 **Wiring is pending.** No canary runner exists yet (the nightly canary is
 post-M1, and F6-8 decides its lab runner). Whoever builds it calls this step
@@ -282,22 +308,23 @@ after a container restart (r4 F4-7).
 
 On 2026-12-25, in a Debian 13 container (arm64, systemd 257, GNU Radio
 3.10.12, Python 3.13), **with no radio**: the install steps above; the null
-sink running as `oob-tx`; the refusal with no closed-plant statement; an
-absent radio, which is not retried; the five-restart limit after repeated
-`kill -9`; HUP, INT and TERM; a config edit between two launches; a real
+sink running as `oob-tx`; the refusal with no closed-plant statement, also
+when it was withdrawn between two starts; an absent radio; HUP, INT and TERM
+from the first instant of a start on, and while a driver call blocks; a real
 `iiod` answering the LibreSDR check; and the watchdog on the real flowgraph
 with a sink that hangs while opening, stops, crashes, blocks for ever, runs
-too slowly or runs away. On the virtual USB root hub, with its ID in place of
-a radio's: the descriptor request, and the node's owner and mode with Debian's
-rules in force.
+too slowly or runs away. After each of these the unit stayed off, for 60 s
+after `kill -9`, a watchdog fault and a hung opening, and a start by hand
+worked. On the virtual USB root hub, with its ID in place of a radio's: the
+descriptor request, and the node's owner and mode with Debian's rules in
+force.
 
 **Not checked, and to be done at the bench:**
 
 - any of this on a real Debian 13 host, or on amd64
 - a real HackRF One, Pluto or LibreSDR: detection, permissions, launch
 - a USB reset of a real radio, whether it comes back, and whether it stops
-  the transmitter; if it comes back as a new device, the unit will not
-  restart by itself
+  the transmitter
 - the node's owner, mode and access list with a real HackRF One and a real
   Pluto, which `iio_info` in Debian's rule has to recognise
 - how long opening each radio takes, against the 60 s limit
@@ -308,20 +335,21 @@ rules in force.
 
 ## What broke while building it
 
-- *The refusal looped.* The first plan ran the checks in `ExecStartPre=`.
-  systemd applies `RestartPreventExitStatus=` only to the main process, so a
-  refused config would have been retried. The checks now run in the main
-  process, before it becomes the flowgraph.
 - *An open-ended run could not fail.* `run_oob_tx.py` noticed a stall only
   when it was told to stop, so a dead radio would have left the unit
-  `active` for ever. `--watchdog` ends the run, and the restart policy has
-  something to act on.
+  `active` for ever. `--watchdog` ends the run.
 - *A dead Pluto can look too fast, not stalled.* SoapyPlutoSDR drops the
   samples of a failed write and accepts more, so the watchdog also ends a
   run that gets ahead of the carrier.
-- *An automatic restart could key a radio somebody had just plugged in.* It
-  waited 20 s for a radio to turn up, whichever it was. The service now keeps
-  a record of what the operator started and restarts nothing else (R208-Q1).
+- *Automatic restart was the wrong idea.* The first versions restarted the
+  flowgraph after a crash, which could key a radio somebody had just plugged
+  in (R208-Q1), and did so when someone's HUP, INT or TERM came during a start
+  (R208-Q8). Rules about when it was allowed kept growing holes. Marshal's
+  ruling removed it.
+- *An early INT was lost.* It reached Python during its imports and the start
+  went on. The signals now wait until the script is ready for them.
+- *A signal while a driver call was blocked* ended the watchdog and left the
+  teardown without a limit, so the radio stayed on (R208-Q9).
 - *systemd calls death by HUP a success*, so the unit looked cleanly stopped
   while the driver had never shut down (R208-Q2).
 - *The unit was `active` before the radio was open*, so a hang there went

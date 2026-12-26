@@ -12,10 +12,6 @@
 [Unit]
 Description=Oob OOB TX flowgraph
 After=network.target
-# A backstop for a unit that cannot even run the script below, which has its
-# own limit: five automatic restarts in all after a manual start.
-StartLimitIntervalSec=600
-StartLimitBurst=20
 
 [Service]
 # "Active" means the radio is open and the flowgraph is running.
@@ -24,21 +20,19 @@ User=oob-tx
 Group=oob-tx
 WorkingDirectory=/var/lib/oob-tx
 StateDirectory=oob-tx
-# Tells the script an automatic restart from a manual start.
-RuntimeDirectory=oob-tx
-RuntimeDirectoryPreserve=restart
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py run
+# HUP, INT and TERM wait until the script is ready for them: see
+# flowgraphs/stop_signals.py.
+ExecStart=/usr/bin/env --block-signal=HUP,INT,TERM /usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py run
 ExecStopPost=/usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py after-exit
 TimeoutStartSec=120
 TimeoutStopSec=20
 
-# Restart a flowgraph that died. Stay off after a signal from someone (4), a
-# failed radio check (69) or a refused config (78), and on a host without
-# GNU Radio (2).
-Restart=on-failure
-RestartSec=5
-RestartPreventExitStatus=2 4 69 78
+# Never restart. The transmitter must not restart itself after a crash while
+# nobody is there (Marshal's ruling, 2026-12-25, #37), and systemd cannot
+# know who is there. After any end it stays off until a person has looked at the plant
+# and starts it. Do not override this in a drop-in.
+Restart=no
 
 StandardOutput=journal
 StandardError=journal

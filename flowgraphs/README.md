@@ -13,6 +13,7 @@ contract it pulls against is [the pull seam](../docs/protocol/seam.md).
 | `seam_loopback.py` | GR-free loopback: `SeamPuller` inside a model of the flowgraph clock (bounded buffer + sink clock); counts underruns and carrier gaps |
 | `run_verdict.py` | The PASS / FAIL / INCOMPLETE verdict both harnesses print: full duration, carrier-rate throughput, endpoint connected, threads alive, zero failures |
 | `oob_tx_service.py` | The host service's side (#37): config check, radio check (USB, or `iiod` for a LibreSDR), launch, and the restart canary's `probe` step |
+| `stop_signals.py` | HUP, INT and TERM turn the flowgraph off at whatever point they arrive; used by the runner and the host service |
 | `host/` | What the Debian 13 host installs: the `oob-tx.service` unit, udev rules, service user, example config, third-party notices. Procedure: [the runbook](../docs/runbook/oob-tx-host-service.md) |
 | `grc/*.block.yml` | GRC definitions for the two Oob blocks |
 | `tests/` | stdlib `unittest`: protocol, failure paths, harness verdicts, `.grc` ↔ runner consistency, the host service; `test_gnuradio_blocks.py` runs the GR blocks when `gnuradio` imports (CI job `flowgraphs (gnuradio)`) |
@@ -47,8 +48,9 @@ the bench has (Marshal, 2026-11-28).
 
 RF sinks are disabled in the `.grc` and refused by `run_oob_tx.py` without
 `--closed-plant`. Enable one only with the TX port into a 75 Ω dummy load
-or a terminated loopback RX, the level log committed first. OOB carriers
-sit in the FM broadcast band.
+or a terminated loopback RX, the level log committed first. The closed,
+terminated plant comes only after a logged leakage sweep of that path. OOB
+carriers sit in the FM broadcast band.
 
 The host service adds no way around that: `--closed-plant` reaches the
 runner only from `closed_plant = true` in the operator's config, the shipped

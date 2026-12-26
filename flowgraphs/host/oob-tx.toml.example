@@ -1,6 +1,6 @@
 # /etc/oob/oob-tx.toml: the OOB TX flowgraph's host service (#37).
 # As shipped it runs the null sink: no radio, no RF.
-# Stop the service before editing; a restart reads this file again.
+# Stop the service before editing; every start reads this file again.
 
 # "none", "hackrf", "pluto" (USB) or "libresdr" (Ethernet)
 device = "none"
@@ -20,8 +20,12 @@ gain = 0.0
 # The oob-mux seam endpoint
 socket = "/run/oob/seam.sock"
 
-# CLOSED PLANT (AGENTS.md §7). Your statement that the TX port is in a
-# 75-ohm dummy load or terminated loopback and the level log is committed.
+# CLOSED PLANT (AGENTS.md §7). Your statement about where the TX port goes:
+#   first   a 75-ohm dummy load or terminated loopback, and nothing else,
+#           with the level log committed;
+#   later   the closed plant, every open end terminated, and only after the
+#           leakage sweep of this TX path into the load was logged.
 # An RF device is refused without it. Uncomment it only after looking at the
-# connector, and take it out again whenever the radio or its cabling changes.
+# connector, and take it out again whenever the radio or its cabling changes,
+# which includes moving from the load to the plant.
 #closed_plant = true

@@ -14,22 +14,22 @@ only. The radio is whatever ``/etc/oob/oob-tx.toml`` names
                 it answer? Opens no RF path. A USB radio that does not
                 answer is reset once before the probe fails.
 ``after-exit``  the unit's ExecStopPost: reset a USB radio whose flowgraph
-                did not end cleanly.
+                did not end cleanly. It starts nothing.
 
 **Closed plant (AGENTS.md §7).** Nothing here supplies ``--closed-plant``.
 It reaches the runner only from ``closed_plant = true`` in the config, which
-the operator writes, and the runner's own check decides. Every launch, a
-systemd restart included, reads the config again and goes through that check
-before the radio is touched, and once more in the runner itself.
+the operator writes, and the runner's own check decides. Every launch reads
+the config again and goes through that check before the radio is touched,
+and once more in the runner itself.
 
-**What an automatic restart may key.** Only what the operator started: the
-same radio, never unplugged since, with the same config, and at most
-``MAX_RESTARTS`` times. ``run`` does not wait for a radio to turn up. In
-every other case it exits 69 and the unit stays off until someone starts it.
+**Only a person starts it.** The transmitter must not restart itself after a
+crash while nobody is there (Marshal's ruling, 2026-12-25, #37), and a
+service cannot know who is there. So nothing here or in the unit starts it
+again after any end, and ``run`` does not wait for a radio to turn up:
+plugging one in never keys it.
 
-Exit status: 0; 69 the radio is missing, silent, in use, or not the one the
-operator started; 78 the config is refused. The unit restarts after neither.
-After ``run`` hands over, the runner's own statuses apply.
+Exit status: 0; 69 the radio is missing, silent or in use; 78 the config is
+refused. After ``run`` hands over, the runner's own statuses apply.
 """
 
 from __future__ import annotations
@@ -50,6 +50,8 @@ from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+
+import stop_signals  # noqa: E402
 
 RUNNER = os.path.join(HERE, "run_oob_tx.py")
 CONFIG = "/etc/oob/oob-tx.toml"
@@ -77,8 +79,6 @@ SYMBOL_RATE = 1_024_000
 #: How long ``probe`` waits for a radio to turn up, and how long a radio
 #: that was just reset gets to answer again.
 WAIT_S = 20.0
-#: Automatic restarts allowed after one manual start.
-MAX_RESTARTS = 5
 POLL_S = 0.5
 #: Seconds the sink may fall behind before the runner gives up on the radio.
 WATCHDOG_S = 10
@@ -89,7 +89,7 @@ def log(msg: str) -> None:
 
 
 class ConfigError(Exception):
-    """The config is refused; retrying cannot help."""
+    """The config is refused."""
 
 
 class ProbeError(Exception):
@@ -349,30 +349,6 @@ def probe(cfg: Config, *, reset: bool = True, wait_s: float = WAIT_S) -> UsbDevi
     return None
 
 
-def allow_launch(what: str) -> None:
-    """Refuse an automatic restart that would key something other than what
-    the operator started, or once too often.
-
-    systemd keeps RUNTIME_DIRECTORY over an automatic restart and removes it
-    when the unit stops or fails for good (RuntimeDirectoryPreserve=restart),
-    so the file holds one line per launch since the last manual start.
-    """
-    directory = os.environ.get("RUNTIME_DIRECTORY")
-    if not directory:
-        return  # not under systemd: every launch is by hand
-    path = Path(directory) / "launches"
-    try:
-        launches = path.read_text("utf-8").splitlines() if path.exists() else []
-        if any(line != what for line in launches):
-            raise ProbeError("the radio was unplugged or the config changed since the last manual "
-                             "start; look at the plant, then stop and start the service")
-        if len(launches) > MAX_RESTARTS:
-            raise ProbeError(f"restarted {MAX_RESTARTS} times since the last manual start")
-        path.write_text("".join(f"{line}\n" for line in [*launches, what]), "utf-8")
-    except (OSError, ValueError) as e:
-        raise ProbeError(f"cannot keep the launch record {path}: {e}") from None
-
-
 def run(cfg: Config) -> None:
     check(cfg)  # before the radio is touched
     radio = ""
@@ -381,7 +357,6 @@ def run(cfg: Config) -> None:
         if usb is None:
             raise ProbeError(missing(cfg.device))
         radio = usb.attachment()
-    allow_launch(f"{cfg} {radio}")
     usb = probe(cfg, wait_s=0)
     if usb is not None:
         if usb.attachment() != radio:
@@ -390,13 +365,14 @@ def run(cfg: Config) -> None:
             raise ProbeError(f"{usb} is in use by another program")
     argv = [sys.executable, RUNNER, *runner_argv(cfg, usb)]
     log("starting " + " ".join(argv[1:]))
+    stop_signals.hold()
     os.execv(sys.executable, argv)
 
 
 def after_exit(path: str) -> None:
     """Reset a USB radio left by a flowgraph that did not end cleanly. A
     killed process never ran the driver's own shutdown, so the radio may
-    still be in TX, and a wedged one would fail the restart too. systemd
+    still be in TX, and a wedged one would fail the next start too. systemd
     calls death by HUP, INT or TERM a success, so SERVICE_RESULT says
     nothing here; only an exit status does."""
     if (os.environ.get("EXIT_CODE") == "exited"
@@ -416,6 +392,7 @@ def after_exit(path: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    stop_signals.default()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("command", choices=("run", "check", "probe", "after-exit"))
     ap.add_argument("--config", default=CONFIG)

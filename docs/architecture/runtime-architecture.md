@@ -63,10 +63,12 @@ confirmation token. Detail: [the command layer](oob-dac-command.md) and
 
 ADR-002 chose one daemon over a service per crate and over a tsduck-paced
 stream. The price is that a daemon crash stops both the API and the message
-source. The decided mitigations are a `systemd` restart policy, the flowgraph
-emitting null packets while the daemon is gone so the carrier does not gap, an
-alert on restarts, and catching encoder panics per command rather than per
-process. The design expects boxes to ride out a restart (carrier lock, with a
+source. The decided mitigations are a `systemd` restart policy for the
+daemon, the flowgraph emitting null packets while the daemon is gone so the
+carrier does not gap, an alert on restarts, and catching encoder panics per
+command rather than per process. **The restart policy is the daemon's alone.
+The OOB transmitter's unit never restarts by itself:** after any end it stays
+off until [a person starts it](#configuration-layers). The design expects boxes to ride out a restart (carrier lock, with a
 long Control Channel Timeout during development); no capture shows that yet.
 
 ### Deployment split
@@ -199,10 +201,10 @@ up with the host.
   This file is their only write path until that is designed, and the design
   must again leave exactly one (r6 F6-4, ADR-003): either the store takes
   them over and they leave this file, or they stay here.
-- **The unit never starts at boot.** Someone starts it by hand after looking
-  at the plant, so neither a reboot nor a saved setting keys a transmitter.
-  An automatic restart keys only what was started that way: the same radio,
-  never unplugged, with the same file.
+- **The unit never starts by itself.** Someone starts it by hand after looking
+  at the plant, every time: not at boot, and not after a crash
+  (`Restart=no`, Marshal's ruling, 2026-12-25, #37). So neither a reboot, a
+  saved setting nor a fault keys a transmitter.
 
 Detail: [the store](oob-dac-store.md) and
 [the configuration store](oob-dac-config.md).

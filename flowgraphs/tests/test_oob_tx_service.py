@@ -106,6 +106,7 @@ class Base(unittest.TestCase):
         self.patch(svc, "log", self.log.append)
         self.execv = self.patch(svc.os, "execv", mock.Mock())
         self.patch(svc.os, "environ", {})
+        self.signals = self.patch(svc, "stop_signals", mock.Mock())
 
     def patch(self, target, name, value):
         p = mock.patch.object(target, name, value)
@@ -377,6 +378,12 @@ class NetProbe(Base):
             self.assertIn("no iiod", self.log[-1])
         self.execv.assert_not_called()
 
+    def test_a_launch_does_not_wait_for_the_radio(self) -> None:
+        with socket.create_server(("127.0.0.1", 0)) as s:
+            port = s.getsockname()[1]
+        self.assertEqual(self.main("run", self.text(port)), svc.EXIT_UNAVAILABLE)
+        self.assertEqual(self.now, 0.0)
+
     def test_unreachable_never_resets_anything(self) -> None:
         with socket.create_server(("127.0.0.1", 0)) as s:
             port = s.getsockname()[1]
@@ -389,53 +396,14 @@ class NetProbe(Base):
 
 
 class Launch(Base):
-    """R208-Q1: what an automatic restart may key. The runtime directory is
-    there from the second launch on, as systemd keeps it."""
+    """What a start may key. Only a person starts the unit (R208-Q1)."""
 
     TEXT = UsbProbe.TEXT
 
-    def setUp(self) -> None:
-        super().setUp()
-        (self.tmp / "run").mkdir()
-        svc.os.environ["RUNTIME_DIRECTORY"] = str(self.tmp / "run")
-
-    def manual_start(self) -> None:
-        shutil.rmtree(self.tmp / "run")
-        (self.tmp / "run").mkdir()
-
-    def run_unit(self, text: str) -> bool:
-        """Did this launch key the radio?"""
-        self.execv.reset_mock()
-        status = self.main("run", text)
-        self.assertEqual(status, 0 if self.execv.called else svc.EXIT_UNAVAILABLE)
-        return self.execv.called
-
     def test_a_radio_plugged_in_later_is_never_keyed(self) -> None:
-        self.assertFalse(self.run_unit(self.TEXT))
-        self.assertEqual(self.now, 0.0)  # and it was not waited for
-
-    def test_the_same_radio_is_restarted_a_limited_number_of_times(self) -> None:
-        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
-        for _ in range(1 + svc.MAX_RESTARTS):
-            self.assertTrue(self.run_unit(self.TEXT))
-        self.now += 1e6  # a total, not a rate
-        self.assertFalse(self.run_unit(self.TEXT))
-        self.manual_start()
-        self.assertTrue(self.run_unit(self.TEXT))
-        self.assertLessEqual(svc.MAX_RESTARTS, 5)
-
-    def test_a_replugged_or_swapped_radio_needs_a_manual_start(self) -> None:
-        for port, devnum in (("1-1", 6), ("1-2", 5)):
-            with self.subTest(port=port, devnum=devnum):
-                self.manual_start()
-                self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
-                self.assertTrue(self.run_unit(self.TEXT))
-                self.usb.unplug("1-1")
-                self.usb.plug(port, svc.USB_IDS["hackrf"], devnum)
-                self.assertFalse(self.run_unit(self.TEXT))
-                self.manual_start()
-                self.assertTrue(self.run_unit(self.TEXT))
-                self.usb.unplug(port)
+        self.assertEqual(self.main("run", self.TEXT), svc.EXIT_UNAVAILABLE)
+        self.assertEqual(self.now, 0.0)  # it was not waited for
+        self.execv.assert_not_called()
 
     def test_a_radio_that_returns_from_a_reset_as_new_is_not_keyed(self) -> None:
         # Whether it was the reset or a hand on the cable cannot be told.
@@ -445,25 +413,21 @@ class Launch(Base):
             self.usb.unplug("1-1")
             self.usb.plug("1-1", svc.USB_IDS["hackrf"], 6)
         self.usb.on_reset = on_reset
-        self.assertFalse(self.run_unit(self.TEXT))
+        self.assertEqual(self.main("run", self.TEXT), svc.EXIT_UNAVAILABLE)
+        self.execv.assert_not_called()
 
     def test_a_radio_that_answers_after_a_reset_is_keyed(self) -> None:
         self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5, silent=True)
         self.usb.on_reset = self.usb.silent.clear
-        self.assertTrue(self.run_unit(self.TEXT))
+        self.assertEqual(self.main("run", self.TEXT), 0)
+        self.execv.assert_called_once()
 
-    def test_a_config_edited_meanwhile_needs_a_manual_start(self) -> None:
-        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
-        for before, after in ((self.TEXT, self.TEXT + "\ngain = 20.0"),
-                              ('device = "none"', self.TEXT)):
-            self.manual_start()
-            self.assertTrue(self.run_unit(before))
-            self.assertFalse(self.run_unit(after))
-
-    def test_no_launch_without_a_record_of_it(self) -> None:
-        self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
-        shutil.rmtree(self.tmp / "run")
-        self.assertFalse(self.run_unit(self.TEXT))
+    def test_signals_are_ready_before_anything_else_and_held_over_the_exec(self) -> None:
+        self.signals.default.side_effect = lambda: self.execv.assert_not_called()
+        self.execv.side_effect = lambda *_: self.signals.hold.assert_called_once()
+        self.main("run", 'device = "none"')
+        self.execv.assert_called_once()
+        self.signals.default.assert_called_once()
 
     def test_run_becomes_the_runner(self) -> None:
         self.main("run", 'device = "none"')
@@ -481,6 +445,7 @@ class AfterExit(Base):
         svc.os.environ.update(env)
         before = len(self.usb.resets)
         self.assertEqual(self.main("after-exit", text), 0)
+        self.execv.assert_not_called()  # it never starts anything
         return len(self.usb.resets) - before
 
     def test_only_an_unclean_end_resets_the_radio(self) -> None:
@@ -530,20 +495,24 @@ class HostFiles(unittest.TestCase):
     def test_the_unit_runs_this_script_unprivileged(self) -> None:
         self.assertEqual(self.service["User"], "oob-tx")
         cmd = self.service["ExecStart"].split()
-        self.assertEqual(cmd, ["/usr/bin/python3", "/opt/oob/flowgraphs/oob_tx_service.py", "run"])
-        self.assertEqual(self.service["ExecStopPost"].split(), [*cmd[:2], "after-exit"])
-        self.assertTrue((Path(FG) / Path(cmd[1]).name).is_file())
+        self.assertEqual(cmd, ["/usr/bin/env", "--block-signal=HUP,INT,TERM", "/usr/bin/python3",
+                               "/opt/oob/flowgraphs/oob_tx_service.py", "run"])
+        self.assertEqual(self.service["ExecStopPost"].split(), [*cmd[2:-1], "after-exit"])
+        self.assertTrue((Path(FG) / Path(cmd[-2]).name).is_file())
 
-    def test_only_a_flowgraph_that_died_is_restarted(self) -> None:
-        self.assertEqual(self.service["Restart"], "on-failure")
-        self.assertEqual(
-            {int(s) for s in self.service["RestartPreventExitStatus"].split()},
-            {2, run_oob_tx.EXIT_STOPPED, svc.EXIT_UNAVAILABLE, svc.EXIT_CONFIG})
-        # what allow_launch() needs to tell a restart from a manual start
-        self.assertEqual(self.service["RuntimeDirectory"], "oob-tx")
-        self.assertEqual(self.service["RuntimeDirectoryPreserve"], "restart")
-        # its limit is the one that counts, not systemd's
-        self.assertGreater(int(self.unit["Unit"]["StartLimitBurst"]), 1 + svc.MAX_RESTARTS)
+    def test_nothing_but_a_person_starts_the_unit(self) -> None:
+        # Marshal's ruling of 2026-12-25 (#37): never by itself
+        self.assertEqual(re.findall(r"(?m)^\s*Restart\w*=.*", self.unit_text), ["Restart=no"])
+        self.assertEqual(set(self.unit.sections()), {"Unit", "Service"})
+        # no OnFailure=, Upholds= and the like, which could name this unit
+        self.assertEqual(set(self.unit["Unit"]), {"Description", "After"})
+        # and no timer, socket, drop-in or script next to it
+        self.assertEqual({p.name for p in HOST.iterdir()},
+                         {"oob-tx.service", "72-oob-tx.rules", "oob-tx.sysusers.conf",
+                          "oob-tx.toml.example", "third-party"})
+        others = [p for p in HOST.rglob("*") if p.is_file() and p.name != "oob-tx.service"]
+        for path in [*others, Path(svc.__file__), Path(svc.RUNNER)]:
+            self.assertNotRegex(path.read_text("utf-8"), r"systemctl (re)?start|SYSTEMD_WANTS", path)
 
     def test_systemd_waits_for_the_open_radio_and_no_longer(self) -> None:
         self.assertEqual(self.service["Type"], "notify")
