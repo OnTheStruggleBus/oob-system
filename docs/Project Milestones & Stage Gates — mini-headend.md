@@ -45,8 +45,9 @@ by Marshal; amendments noted per finding below.*
 8. **Passed gates stay passed.** The nightly canary (once it exists)
    guards regressions; canary red for >3 consecutive nights reopens the
    highest milestone the failure touches, and the fix goes through that
-   gate again. A night stopped by a bench problem is not red, and not green
-   either (§2.2).
+   gate again. A night stopped by a bench problem, or by a box that lost its
+   memory, is not red, and not green either. It pauses the red count and does
+   not reset it (§2.2).
 9. **No gate passes with stale docs.** Documentation is a build artifact
    (Marshal's directive, 2026-11-22 — see §8): every gate's evidence pack
    includes the updated human-readable documentation — mdBook build green,
@@ -121,20 +122,24 @@ accepted:
 4. **Lost memory.** If a box loses its memory, the check stops and calls him
    instead of repairing it.
 
+On 2026-12-26, also in the orchestrator session, he settled the two counting
+questions that were still open:
+
+5. **A bench problem between red nights: "pause".** The option as put to him:
+   "Pause: the count carries on where it left off". The night adds nothing to
+   the red count and does not reset it. Two red nights, a bench problem, then
+   two more red nights make four, so the milestone reopens.
+6. **A night when the box loses its memory: "bench problem".** The option as
+   put to him: "Treat it like a bench problem: it isn't a good night, but it
+   doesn't count toward reopening a milestone." It pauses the red count in the
+   same way. The check still stops and calls him (ruling 4).
+
 **These settle the design, not the build.** The canary is still post-M1: the
 build waits for G1 to pass and for Marshal's separate authorization (#215).
 The closed-plant rules (AGENTS.md §7) are unchanged.
 
 **From the #215 design, not a ruling:** the canary has no means of starting
 the transmitter; a person does that.
-
-**Open, for Marshal.** He was not asked either of these:
-
-- whether a bench-problem night between red nights breaks the run of more than
-  three consecutive red nights;
-- how a night that ends with lost box memory is counted.
-
-The #215 design note proposes an answer to each. Neither is decided.
 
 ## 3. Gate-by-gate detail
 
@@ -304,8 +309,8 @@ Downstream effects elsewhere in this document:
     G6 exit criterion**; demonstrated if discovered in time, carried
     otherwise.
   - All six Console operator journeys pass without SSH (Console spec §7).
-  - Canary green 7 consecutive nights. A night stopped by a bench problem is
-    not a green night (§2.2).
+  - Canary green 7 consecutive nights. A night stopped by a bench problem,
+    or by a box that lost its memory, is not a green night (§2.2).
   - Document set current: plan, protocol doc, runbook, this register.
 - **Evidence:** captures of the grid, journey walkthrough recordings, CI
   history, the gate tag.
