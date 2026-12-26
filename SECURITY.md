@@ -23,13 +23,30 @@ not put any of this in them, and check photos, screenshots and logs too:
 - network addresses from your lab
 
 **If something private was already posted,** deleting it is not enough, because
-copies and old versions stay. Change the password or token at once, and tell
-Marshal without repeating the content.
+copies and old versions stay. Change the password or token at once. Then tell
+Marshal through the [private form](#reporting-a-security-problem): say where it
+was posted, and do not repeat the content.
 
 ## Reporting a security problem
 
-**Do not describe an unfixed security problem in a public issue.** The private
-way to report one has not been decided yet; it will be named here.
+**Do not describe an unfixed security problem in a public issue.** Use GitHub's
+private form instead. A report stays private unless an advisory about it is
+published later.
+
+1. Sign in to GitHub.
+2. Open the repository's **Security** tab.
+3. Click **Report a vulnerability**. Steps 2 and 3 are also one link:
+   [open the private form](https://github.com/OnTheStruggleBus/oob-system/security/advisories/new).
+4. Fill in the form. Please include:
+   - what is wrong, and which file or tool it is in
+   - the branch and commit you looked at
+   - the steps or commands that show it
+   - what someone could do with it
+5. Check that nothing from
+   [Never post these in public](#never-post-these-in-public) is in your report.
+   Leave those things out here too. If the problem is about one of them, say
+   where it is and do not copy it.
+6. Submit the report.
 
 An ordinary bug with no security risk can go in a normal
 [issue](https://github.com/OnTheStruggleBus/oob-system/issues).
