@@ -258,8 +258,9 @@ architecture — period-faithful *and* proven. Top-level sections:
   playout ↔ SEM consistency, moved from CI into the save path — ADR-003)
   and shows the result inline. The server refuses unsafe configuration
   for every client — lineup above 860 MHz, STD/HRC mismatch, wrong EMM
-  provider ID, class budgets that starve C0 — with no override; other
-  failed checks block the save and name the conflicting objects.
+  provider ID, class budgets that starve C0, a channel that overlaps the
+  OOB carrier (Marshal, 2026-12-26) — with no override; none of the lineup
+  checks is built yet (#26). Other failed checks block the save and name the conflicting objects.
 
 ### 4.6 Playout
 

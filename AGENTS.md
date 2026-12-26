@@ -293,8 +293,10 @@ via Marshal.
   serials or Unit Addresses, or broadcaster content; community packs
   never contain them.
 - **Guardrails are server-side** for every client: oob-dac refuses a
-  lineup above 860 MHz, an STD/HRC mismatch, a wrong EMM provider ID, or
-  class budgets that starve C0; destructive operations need the F6-10
+  lineup above 860 MHz, an STD/HRC mismatch, a wrong EMM provider ID,
+  class budgets that starve C0, or a channel that overlaps the OOB
+  carrier (Marshal, 2026-12-26; like the other lineup checks, it is not
+  built yet, #26); destructive operations need the F6-10
   policy layer (owner role, confirmation token, dry-run default, audit).
   The **sacrificial-only CDL lock** is a per-install owner-role setting,
   ON by default; turning it off needs only the confirmation token
