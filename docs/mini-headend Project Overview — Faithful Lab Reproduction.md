@@ -389,8 +389,9 @@ get folded in at the next revision.
 ## 9. Status snapshot (2026-11-28; base 2026-11-22, post-dispositions)
 
 - **Progress since 2026-11-22 (status only; gate states are unchanged —
-  G0 PASS, G0.5 open):** Slices C and D are under way on the ADR-002
-  schedule Marshal ruled on 2026-11-23. Merged to `main`: #14 (PR #42),
+  G0 PASS, G0.5 open):** the core of Slices C and D landed under
+  Marshal's 2026-11-23 exception, which has since retired (AGENTS.md §1): the
+  rest waits for the normal G1-entry rule. Merged to `main`: #14 (PR #42),
   #21 (PR #43), #15 (PR #47), #22 (PR #51), #16 (PR #52), #17 (PR #55),
   #23 (PR #57), #18 (PR #60), the policy-layer fixes #59 (PR #64) and
   #25, the runtime configuration store (PR #87). None has passed a gate.
@@ -406,11 +407,12 @@ get folded in at the next revision.
   branch `docs/wirelink-v3-corpus`, not yet merged. Open item **O15** (the
   full WireLink 600/700 dialect reference) is therefore partly acquired;
   its §4 and §5 are still missing, and the O15 wording stays open.
-- **Next steps (recommended order; Marshal picks each build):** #26
-  (save-path validators), then #27 (REST adapter), #49 and #29 (daemon),
+- **Next steps (order for after G1 entry opens; Marshal picks each build):**
+  #26 (save-path validators), then #27 (REST adapter), #49 and #29 (daemon),
   then #24 (backup and restore); #19 (message catalog) has no hard
-  dependency and can take any slot. #49 needs Marshal's confirmation that
-  the Slice C/D ruling covers it (Milestones & Stage Gates §4.1).
+  dependency and can take any slot. None of them can be scheduled now,
+  because the Slice C/D exception has retired. That includes #49, which
+  Marshal added to it on 2026-12-04 (Milestones & Stage Gates §4.1).
 - Documentation base: **done** (M0). Two manuals mined in full (DAC 6000
   V3.1, SEM V8 7.1.x), DCT2000 Installation Manual in hand and folded in.
 - Tech stack: **decided** — Rust workspace, GNU Radio PHY, ffmpeg/tsp

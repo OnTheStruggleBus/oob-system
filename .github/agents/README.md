@@ -83,9 +83,14 @@ public upstream issue before claiming it.
    claim. If two claims overlap, scrum sequences them or asks the PO
    and architect to split the work before confirming both.
 3. Keep one active issue per workstream. Independent workstreams may
-   run in parallel. Within ADR-002's exception, one Slice C issue
-   (oob-mux/oob-msg) and one Slice D issue (oob-dac) may run in
-   parallel. Work that touches the same crate, overlaps changes to
+   run in parallel. For ADR-002's Slices C and D, Marshal
+   ruled (orchestrator session, 2026-11-23): "One Slice C
+   (oob-mux/oob-msg) issue and one Slice D (oob-dac) issue may run in
+   parallel; issues touching the same crate still run one at a time."
+   That is a work limit. It applies once G1 entry opens and does not
+   relax gate entry; the separate exception that let the slices start
+   early has retired (AGENTS.md §1).
+   Work that touches the same crate, overlaps changes to
    shared files or interfaces, or needs the same bench runs in
    sequence. Each concurrent issue has its own branch and checkout.
    Open feature reviews count against WIP until integration on `dev`;
@@ -122,7 +127,9 @@ public upstream issue before claiming it.
    all accepted 2026-11-22) live as board items in **Gate review** until
    Marshal rules.
 4. Canary red >3 nights: scrum master files the reopen item against the
-   highest affected milestone the same day.
+   highest affected milestone the same day. A night stopped by a bench
+   problem is not red and not green; more than three in a row are raised
+   with Marshal the same day (Stage Gates §2.2).
 5. Stretch columns (`post-G6`) hold Interconnect/S3 items with no
    schedule weight; they never enter `Ready` early.
 6. Marshal merges each feature PR to `dev` after required CI, current

@@ -45,7 +45,8 @@ by Marshal; amendments noted per finding below.*
 8. **Passed gates stay passed.** The nightly canary (once it exists)
    guards regressions; canary red for >3 consecutive nights reopens the
    highest milestone the failure touches, and the fix goes through that
-   gate again.
+   gate again. A night stopped by a bench problem is not red, and not green
+   either (§2.2).
 9. **No gate passes with stale docs.** Documentation is a build artifact
    (Marshal's directive, 2026-11-22 — see §8): every gate's evidence pack
    includes the updated human-readable documentation — mdBook build green,
@@ -100,6 +101,40 @@ The fleet statement is the owner's word, not census evidence. The census (E3,
 **Committed does not mean scheduled.** The G5 entry criteria, the
 entry-criteria rule (§1 rule 3) and the hold on work past the G1 entry
 criteria until G0.5 closes (AGENTS.md §1) all still apply.
+
+### 2.2 Nightly canary rulings (Marshal, 2026-12-25)
+
+The design note on #215 put four recommendations to Marshal. In the
+orchestrator session of 2026-12-25 he replied "accept all 4 recs". What he
+accepted:
+
+1. **Transmitter overnight.** It may stay on overnight once someone has
+   checked the plant and started it, with a weekly leakage sweep. It must not
+   restart itself after a crash while nobody is there.
+2. **Dummy load.** The dummy-load test happens at setup and after every
+   change, not every night. This is how r6 F6-8's "dummy-load path verified
+   before keying" is read for the canary.
+3. **Bench problems.** A night stopped by a bench problem does not count
+   toward reopening a milestone. It is not a good night either, and more than
+   three in a row are raised with him the same day. This is how gate rule 8 is
+   read.
+4. **Lost memory.** If a box loses its memory, the check stops and calls him
+   instead of repairing it.
+
+**These settle the design, not the build.** The canary is still post-M1: the
+build waits for G1 to pass and for Marshal's separate authorization (#215).
+The closed-plant rules (AGENTS.md §7) are unchanged.
+
+**From the #215 design, not a ruling:** the canary has no means of starting
+the transmitter; a person does that.
+
+**Open, for Marshal.** He was not asked either of these:
+
+- whether a bench-problem night between red nights breaks the run of more than
+  three consecutive red nights;
+- how a night that ends with lost box memory is counted.
+
+The #215 design note proposes an answer to each. Neither is decided.
 
 ## 3. Gate-by-gate detail
 
@@ -269,7 +304,8 @@ Downstream effects elsewhere in this document:
     G6 exit criterion**; demonstrated if discovered in time, carried
     otherwise.
   - All six Console operator journeys pass without SSH (Console spec §7).
-  - Canary green 7 consecutive nights.
+  - Canary green 7 consecutive nights. A night stopped by a bench problem is
+    not a green night (§2.2).
   - Document set current: plan, protocol doc, runbook, this register.
 - **Evidence:** captures of the grid, journey walkthrough recordings, CI
   history, the gate tag.
@@ -285,14 +321,16 @@ Downstream effects elsewhere in this document:
 | **E3 — F0 census** (O2/O12) | G2 exit; G6 fidelity call | Every fleet box's d-screen set recorded; platform table built; guide residency known per platform; CPSC 02-227 cord check logged |
 | **E4 — SEM bench** (r4 F4-2) | G2 entry | SEM reachable on the bench; tsp loop via GigE → RF out confirmed on the meter; W4 fallback re-documented. (The former G3-entry responsibilities — ACP license state, SEM-EM jar + MIBs archival — are retired with G3 per ADR-007.) |
 
-### 4.1 Slice C/D tracking (status, 2026-11-27)
+### 4.1 Slice C/D tracking (status, 2026-11-27; updated 2026-12-25)
 
-Marshal's 2026-11-23 ruling schedules ADR-002's Slices C (oob-mux and
-oob-msg) and D (oob-dac) now. This subsection records progress only. It
-sets no gate state and changes no entry, exit or kill criterion; the G0.5
-exit work and the G1 entry criteria are unaffected.
+Marshal's 2026-11-23 ruling let ADR-002's Slices C (oob-mux and oob-msg) and D
+(oob-dac) start before G1 entry. **That exception has retired** with the core
+of both slices on `main` (AGENTS.md §1). The open issues below follow the
+normal G1-entry rule: none can be scheduled until the G1 entry criteria are
+met, and G0.5 passing is one of them. This subsection records progress only.
+It sets no gate state and changes no entry, exit or kill criterion.
 
-| Issue | Slice | Status at 2026-11-27 |
+| Issue | Slice | Status at 2026-12-25 |
 | --- | --- | --- |
 | #14 scheduler → packetizer → pacer skeleton (oob-mux) | C | merged (PR #42) |
 | #15 mux ↔ PHY pull-seam contract and Rust endpoint | C | merged (PR #47) |
@@ -307,23 +345,24 @@ exit work and the G1 entry criteria are unaffected.
 | #23 policy layer (oob-dac) | D | merged (PR #57) |
 | #59 policy-layer fixes following #23 | D | merged (PR #64) |
 | #25 configuration store with revision history | D | merged (PR #87) |
-| #26 save-path validators and guardrails | D | open; unblocked by #25; recommended next build |
+| #26 save-path validators and guardrails | D | open; unblocked by #25; first in the order below |
 | #24 whole-file backup, restore and export | D | open; unblocked by #25 |
-| #27 REST adapter and the `openapi drift` job | D | open; skeleton unblocked, config resources wait on #26 |
+| #27 REST adapter and the `openapi drift` job | D | open; config resources wait on #26 |
 | #29 daemon binary | D | open; its mux-only first part waits on #49, the full wiring also on #27's config resources |
 
 Merged work has not passed a gate. Every merged issue above has oob-po
 acceptance recorded on the issue, and its board card sits in **Gate
 review**; **Done** stays gate-passed only (§1;
-`.github/agents/README.md`). #18, #23 and #59 are closed; the other
-merged issues are open.
+`.github/agents/README.md`). All the issues in the table are open, the merged
+ones included.
 
-**Sequencing (a recommendation).** After the shared `dev` workflow is
-active, contributors can work on one Ready Slice C issue and one Ready
-Slice D issue in parallel when their scopes and dependencies are independent
-(AGENTS.md §14). This replaces the one-build-at-a-time scheduling for these
-slices. The order below still follows the dependencies in the oob-architect
-design notes on the issues:
+**Sequencing (a recommendation, for after G1 entry opens).** The order follows
+the dependencies in the oob-architect design notes on the issues.
+
+**Work limit.** Marshal's other ruling of 2026-11-23 still stands: "One Slice C
+(oob-mux/oob-msg) issue and one Slice D (oob-dac) issue may run in parallel;
+issues touching the same crate still run one at a time." It applies once G1
+entry opens and does not relax gate entry. The order:
 
 1. **#26** — the #25 note says #25 and #26 land back to back, with no
    adapter merging before #26. #26 also blocks #30's CI wiring.
@@ -339,11 +378,10 @@ design notes on the issues:
 **#19** has no hard dependency and can take any slot in this order; G1's
 exit needs box-accepted messages from oob-msg, whose catalog #19 starts.
 
-**Note on scope:** #49 was split out of the #29 design note. AGENTS.md §1
-names #14–#27 and #29 as the issues the 2026-11-23 ruling covers and does
-not name #49, so Marshal's confirmation is needed before it is built. Its
-issue also asks for oob-architect sign-off before `Ready`; none is
-recorded yet.
+**Note on scope:** #49 was split out of the #29 design note. Marshal extended
+the exception to it on 2026-12-04; it has since retired with the rest, so #49
+waits for G1 entry too. Its issue also asks for oob-architect sign-off before
+`Ready`; none is recorded yet.
 
 Other follow-ups opened alongside the slices: #53 (scheduler candidate
 scan, deferred until a bench trigger fires), #54 (WireLink vocabulary
@@ -417,6 +455,7 @@ Pinned where it matters, FOSS where possible, everything scriptable.
 | v4l2 + capture card | d-screen OSD grabs | Composite/HDMI card per F3-7 BOM |
 | OBS | Session recording | Journey walkthroughs (G6 evidence) |
 | picocom + expect scripts | DCT2500 RS-232 console scrape | Fleet's instrumented tier (F3-8) |
+| Infrared remote sender | Opens the d-screens with nobody at the box | Approved by Marshal 2026-12-25 (#45); model not chosen (Capture Rig Specification §3.4) |
 
 ### 6.4 Reverse engineering (E2, O13 support)
 
@@ -435,7 +474,7 @@ Pinned where it matters, FOSS where possible, everything scriptable.
 | git + git-crypt | Versioning + secrets tier | Encrypted keys and box-identifying captures (AGENTS.md §5). Firmware and dumps stay outside the public repository. |
 | pre-commit | Local gates | fmt, lint, YAML schema validation |
 | GitHub Actions on GitHub-hosted runners | Every PR check (r6 F6-8) | cargo test/clippy/fmt, pnpm build, schema validation, lineup-consistency CI, OpenAPI drift check; each job joins CI as the code it checks lands |
-| Self-hosted lab runner | Jobs that need the box, the SDR, the capture rig or the git-crypt key (r6 F6-8) | **Nightly hardware canary** post-M1 (reboot box → `E 00` → scrape d 02/d 15) — the regression tripwire behind gate rule 8. Takes only `schedule` and `workflow_dispatch` jobs from `main`, never `pull_request`; isolated lab VLAN; TX safety interlock (level cap in config, dummy-load path verified before keying) |
+| Self-hosted lab runner | Jobs that need the box, the SDR, the capture rig or the git-crypt key (r6 F6-8) | **Nightly hardware canary** post-M1 (reboot box → `E 00` → scrape d 02/d 15) — the regression tripwire behind gate rule 8. Takes only `schedule` and `workflow_dispatch` jobs from `main`, never `pull_request`; isolated lab VLAN; TX safety interlock (level cap in config; dummy-load path verified before keying, meaning at setup and after every change). Overnight transmission, bench-problem nights and lost box memory: §2.2 |
 | ADR + adversarial-review docs | Decision/risk record | The r-series format is the major-gate review format (rule 4) |
 | Claude Code subagents (`.claude/agents/`) | Role agents at work | One launcher per role; the orchestrating session hands each AGENTS.md §14 step to its role; PR review is oob-qa (bugs) + oob-architect (drift) |
 | Agent command guard (`ops/agent-guard.py`) | Blocks agent merge/approve/admin/token commands | Wired per tool by committed hook files (`.claude/settings.json`, `.cursor/`, `.gemini/`, `.codex/`, `.github/hooks/`) and, for Kimi Code, `ops/install-agent-guards.py`; CI job `agent-guard` runs its self-test and `ops/check-agent-hooks.py`, which runs every tool's hook (in the checkout and on the git-fallback path) and fails if one is disabled, mis-wired, or stops blocking (AGENTS.md §14) |
