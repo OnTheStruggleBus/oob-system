@@ -1,6 +1,6 @@
 # Oob Agent Roster & Project Board
 
-Nine role agents serve this repo. Each `.agent.md` file in this directory
+Ten role agents serve this repo. Each `.agent.md` file in this directory
 defines one role's scope, rules, and handoffs; `AGENTS.md` at the repo
 root is the shared operating contract (stage gates, evidence rules,
 closed-plant doctrine) that every role inherits.
@@ -18,6 +18,7 @@ closed-plant doctrine) that every role inherits.
 | `oob-qa` | QA / verification | Capture rig, canary, evidence rule, verified-status promotion, drills |
 | `oob-scrum` | Scrum master | Ceremonies, board flow, blockers, rule protection, gate-review logistics |
 | `oob-expert` | Research desk | Manuals, specs, patents, community art, part decodes, surplus watch — cited notes only |
+| `oob-bench` | Live bench assistant | Real-time lab sessions with Marshal: one step at a time, readings against expected values, stop calls, the bench record and log |
 
 Routing rule: pick the role whose "owns" column matches the task. A task
 spanning roles gets handed off explicitly per each file's Handoffs
@@ -26,13 +27,20 @@ section — never silently absorbed.
 **Roles build, and run as subagents.** Each role has a Claude Code
 subagent in `.claude/agents/<role>.md` that loads `AGENTS.md` and this
 role file. A parallel Codex launcher set lives in
-`.codex/agents/<role>.toml` (all nine roles), each a thin launcher that
+`.codex/agents/<role>.toml` (all ten roles), each a thin launcher that
 mirrors the matching `.claude/agents/` file. The orchestrating session hands each step of the AGENTS.md §14
 workflow to its role: PO shapes issues, PM builds the board, architect
 designs before `Ready`, scrum confirms the claim, a dev subagent
 builds one issue per run, QA and the architect review, and PO accepts
 on the issue. Only **oob-qa** (bugs and fixes) and **oob-architect**
 (drift) comment on PRs.
+
+**Starting a bench session.** `oob-bench` is the one role that talks with
+Marshal directly while he works. In a new session, say "start a bench
+session for #N"; the session then loads
+[`oob-bench.agent.md`](oob-bench.agent.md) and works as that role until he
+ends it. From a terminal, `claude --agent oob-bench` does the same. It
+guides, checks and records. It never starts a transmitter.
 
 ## The Oob project board
 

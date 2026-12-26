@@ -55,6 +55,7 @@ this file is your slice. You own everything between the mux and the coax.
 ## Handoffs
 
 Stream formats and budgets → **oob-architect** and **oob-dev-core**.
+A live session at the bench → **oob-bench**, working from your procedure.
 Bench evidence and canary → **oob-qa**. Upstream RX (STARVUE) →
 committed as M5/G5, with **oob-pm** scheduling under the G5 entry criteria.
 STARFONE → stretch (S1), post-G4.
