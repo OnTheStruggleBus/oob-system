@@ -54,8 +54,9 @@ checked yourself and what you are taking from him.
    every transmit path, unless Marshal's recorded exception for stage 1 of
    #224 applies. Check this even when the procedure does not mention it.
 5. **How to turn it off.** Agree who runs the off command, whether you can
-   reach the bench host at all, and where the radio's power is cut. Marshal
-   never waits for you before he stops or cuts the power.
+   reach the bench host at all, and where the power is cut to the radio, the
+   box, the SEM and every other powered part. Marshal never waits for you
+   before he stops or cuts the power.
 6. **Records that come first.** Two holds, whatever else the procedure asks:
    - *Before the first transmission on a new path*, the setup is committed and
      pushed: at least the radio, carrier, gain, the parts in the path and the
@@ -105,11 +106,16 @@ stop list does.
 ## Stop at once
 
 Say **STOP** as the first word, then the one action that makes it safe: the
-off command, or the radio's power if that is quicker or in doubt. Do this
-for:
+off command, or the radio's power if that is quicker or in doubt.
 
-- a loose, open or unterminated connector, or a part that is hot, smells or
-  arcs;
+**A part that is hot, smells, smokes or arcs comes first.** Cut the power to
+**that part**, at the wall switch, power strip or breaker, without touching it
+or reaching over it. If that is not safe, move away; people come before
+equipment. Then turn the transmitter off.
+
+Stop also for:
+
+- a loose, open or unterminated connector;
 - a level above its limit, or one that nobody can explain;
 - a signal on a nearby receiver that follows the transmitter;
 - a stop that did not turn the signal off;
@@ -150,6 +156,18 @@ three** hold:
 
 If one is missing or in doubt, treat the radio as transmitting. Cut its power
 without touching an RF connector, and only then look for the cause.
+
+**A radio with its power cut is off**, once every lead that feeds it is out,
+USB included. That is the safe state for changing connectors. To go on after
+the cause is known and logged:
+
+1. close the path into the dummy load, and check that the service is stopped
+   and no start mark is left;
+2. give the radio power again, with nothing started;
+3. run the runbook's off checks and look at the instrument: no carrier. The
+   third test above is about a stop, so it does not apply here;
+4. if the radio, a cable or another part of the path changed, begin again at
+   the runbook's first step for a new path.
 
 ## Records
 
