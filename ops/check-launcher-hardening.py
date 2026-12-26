@@ -10,7 +10,7 @@ re-diverge (an uneven Copilot Autofix or a hand edit).
 
 It asserts, over `.codex/agents/<role>.toml` and `.claude/agents/<role>.md`:
   * the canonical intro line and hardening paragraph each appear exactly once;
-  * the two sets carry the same nine roles; and
+  * the two sets carry the same roles; and
   * each role's two launchers are byte-identical apart from the
     "Codex subagent" / "Claude Code subagent" label.
 
