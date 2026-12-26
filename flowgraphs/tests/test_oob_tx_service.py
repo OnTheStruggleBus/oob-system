@@ -508,14 +508,28 @@ class HostFiles(unittest.TestCase):
             " ".join(["ExecStopPost=" + cmd[2], cmd[3], "after-exit"])])
         self.assertTrue((Path(FG) / Path(cmd[-2]).name).is_file())
 
+    # The rm clears the mark of a start that failed too early to use it up
+    # (R208-Q14). Without --no-block, systemctl waits for the start's end, so
+    # the rm cannot come first.
+    START = "touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed"
+
+    def test_every_start_command_clears_the_mark_afterwards(self) -> None:
+        repo = Path(FG).parent
+        paths = [p for top in (repo / "docs", Path(FG)) for p in top.rglob("*")
+                 if p.suffix in (".md", ".service", ".example")]
+        texts = {p: p.read_text("utf-8") for p in paths}
+        self.assertTrue(any(self.START in t for t in texts.values()))
+        for path, text in texts.items():
+            self.assertNotRegex(text.replace(self.START, ""),
+                                r"touch /run/oob-tx|systemctl start (-\S+ )*oob-tx", path)
+
     def test_nothing_but_a_person_starts_the_unit(self) -> None:
         # Marshal's ruling of 2026-12-25 (#37): never by itself
         self.assertEqual(re.findall(r"(?m)^\s*Restart\w*=.*", self.unit_text), ["Restart=no"])
         self.assertEqual(set(self.unit.sections()), {"Unit", "Service"})
         # ... and not by a tool's `systemctl restart` (R208-A7)
         self.assertEqual(self.unit["Unit"]["AssertPathExists"], "/run/oob-tx.armed")
-        self.assertIn("touch /run/oob-tx.armed && systemctl start oob-tx",
-                      self.unit["Unit"]["Description"])
+        self.assertIn(self.START, self.unit["Unit"]["Description"])
         # a start that this limit refused would leave its mark behind
         self.assertEqual(self.unit["Unit"]["StartLimitIntervalSec"], "0")
         # no OnFailure=, Upholds= and the like, which could name this unit

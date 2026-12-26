@@ -25,14 +25,22 @@ After any end, a crash included, it stays off until someone has looked at the
 plant and runs, as root:
 
 ```text
-touch /run/oob-tx.armed && systemctl start oob-tx
+touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed
 ```
 
-The mark `/run/oob-tx.armed` is that person's word, for one start. The start
-uses it up, even if the radio check or the config check then refuses. Without
-it systemd refuses to start the unit. **Nobody may get round that**: no script
-or tool sets the mark, no drop-in adds `Restart=` or removes the check, and no
-timer or other unit starts this one.
+The mark `/run/oob-tx.armed` is that person's word, for one start. Without it
+systemd refuses to start the unit. The start uses it up, even if the config
+check or the radio check then refuses.
+
+**Always give the whole command.** A start that fails before the unit runs
+anything, because the unit is masked or its user is missing for example, does
+not use up the mark, and a tool's later `systemctl restart` would find it. The
+`rm -f` at the end removes it. `systemctl start` returns only when the start
+has succeeded or failed, however long that takes, so the `rm -f` never comes
+too early. Do not add `--no-block`.
+
+**Nobody may get round the mark**: no script or tool sets it, no drop-in adds
+`Restart=` or removes the check, and no timer or other unit starts this one.
 
 **`systemctl stop oob-tx` is the off switch.** Use it before you touch the
 radio, its cables or the load, every time. See
@@ -71,7 +79,7 @@ Then as root on the Debian 13 host. For an upgrade, stop the service first;
 on a first install `systemctl stop` only says that it knows no such unit.
 
 ```text
-apt install gnuradio soapysdr-tools soapysdr-module-hackrf hackrf libiio-utils usbutils
+apt install gnuradio soapysdr-tools soapysdr-module-hackrf hackrf libiio-utils usbutils psmisc
 
 systemctl stop oob-tx
 mkdir -p /opt/oob
@@ -119,6 +127,7 @@ These are the builds this page was tested with:
 | libiio and its tools | Debian `libiio` 0.26-2 | LGPL-2.1-or-later | <https://github.com/analogdevicesinc/libiio> |
 | libad9361 (SoapyPlutoSDR uses it) | Debian `libad9361-iio` 0.3-2 | LGPL-2.1-or-later | <https://github.com/analogdevicesinc/libad9361-iio> |
 | usbutils (`lsusb`) | Debian `usbutils` 1:018-2 | GPL-2.0-only in part (`lsusb-t.c`), the rest of `lsusb` GPL-2.0-or-later | <https://github.com/gregkh/usbutils> |
+| psmisc (`fuser`) | Debian `psmisc` 23.7-2 | GPL-2.0-or-later | <https://gitlab.com/psmisc/psmisc> |
 | SoapyPlutoSDR | commit `0046115838a3c024e5f5869701c45a8d85060d6e` (0.2.4) | LGPL-2.1 | <https://github.com/pothosware/SoapyPlutoSDR> |
 
 The license column names each project's main license; some files carry
@@ -130,7 +139,7 @@ Compare with what `apt` gave you:
 
 ```text
 dpkg-query -W -f '${source:Package} ${source:Version}\n' gnuradio libsoapysdr0.8 \
-    soapysdr0.8-module-hackrf hackrf libiio-utils libad9361-0 usbutils
+    soapysdr0.8-module-hackrf hackrf libiio-utils libad9361-0 usbutils psmisc
 ```
 
 If a version differs, update the table and the notices here in the same
@@ -139,7 +148,7 @@ change that moves the host to it.
 Try it with the null sink:
 
 ```text
-touch /run/oob-tx.armed && systemctl start oob-tx
+touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed
 systemctl status oob-tx
 journalctl -u oob-tx -f
 systemctl stop oob-tx
@@ -215,14 +224,14 @@ These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
 3. Set `device`, keep `gain = 0.0`, and add `closed_plant = true`. For now
    that line is your statement that step 1 is true. The service cannot check
    it.
-4. `touch /run/oob-tx.armed && systemctl start oob-tx`, and meter the level
-   at the load. The gain is read only at a start, so each step up is a full
-   cycle:
+4. `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed`,
+   and meter the level at the load. The gain is read only at a start, so each
+   step up is a full cycle:
 
    ```text
    systemctl stop oob-tx
    # edit gain in /etc/oob/oob-tx.toml
-   touch /run/oob-tx.armed && systemctl start oob-tx
+   touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed
    ```
 
    Add each reading to the log.
@@ -235,32 +244,42 @@ These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
 8. Look at the plant: every open end terminated, nothing leaving the lab.
    Then put `closed_plant = true` back. From here on it states that, and that
    the sweep in step 6 is logged. Then
-   `touch /run/oob-tx.armed && systemctl start oob-tx`.
+   `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed`.
 9. **Before you leave it on unattended,** overnight for example, check the
    date of the last logged leakage sweep. It must be **at most seven days**
    old for as long as the transmitter stays on. Otherwise stop it, sweep
    again and log the result.
 
-Take `closed_plant = true` out again whenever you change the radio or its
-cabling, and begin again at step 1. Without it an RF device is refused on
-every start.
+Take `closed_plant = true` out again whenever you change the radio, a cable, an
+amplifier or the carrier (`freq_mhz`), and begin again at step 1. The statement
+holds for the one path and the one carrier that you metered and swept. Without
+it an RF device is refused on every start.
 
 ## Turning it off
 
 1. **`systemctl stop oob-tx` first**, before you unplug or replug the radio,
    change a cable or take off the load.
-2. Check two things, as root:
+2. Check three things, as root:
 
    ```text
    systemctl is-active oob-tx     # must say inactive or failed
    pgrep -af oob_tx               # must print nothing
+   fuser -v /dev/bus/usb/*/*      # must list no program on the radio (package psmisc)
    ```
 
    The second finds a flowgraph that somebody started by hand, which the
-   first knows nothing about. End it with `kill <pid>`, and if it is still
-   there 10 s later with `kill -KILL <pid>`. Then check again. Nothing resets
-   its radio, so point 3 applies. (`oob_tx_service.py probe` is only a radio
-   check.)
+   first knows nothing about. The third finds any program that has a USB
+   radio open, whatever its name; `lsusb` gives the radio's bus and device
+   number. End what you find with `kill <pid>`, and if it is still there 10 s
+   later with `kill -KILL <pid>`. Then check again. Nothing resets its radio,
+   so point 3 applies. (`oob_tx_service.py probe` is only a radio check.)
+
+   **For a LibreSDR these three do not prove "off".** Another machine can
+   drive it over the network, and nothing on this host can see that. A program
+   on this host that uses it over the network does not show in `fuser` either.
+   The same goes for a Pluto's network interface. **The instrument on the bench
+   has the last word**: the carrier is off when the meter or the spectrum
+   display at the load says so, or when the radio has no power.
 3. **After any end but a clean stop, treat the radio as still transmitting**
    until you have looked at the load or cut the radio's power. That the unit
    is off does not prove that the carrier is gone: a process that crashed or
@@ -288,7 +307,7 @@ It stays off in every case. Look at the plant before you start it again.
 | What you see | Meaning |
 | --- | --- |
 | `inactive` | the run's `RESULT` was `PASS`, or it was stopped before the flowgraph was running |
-| `systemctl start` says `Assertion failed on job for oob-tx.service` | nobody set the mark for this start. Look at the plant, then `touch /run/oob-tx.armed && systemctl start oob-tx` |
+| `systemctl start` says `Assertion failed on job for oob-tx.service` | nobody set the mark for this start. Look at the plant, then `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed` |
 | `failed`, status 1 | the run's `RESULT` was `FAIL`, or the radio could not be opened; the journal says why. After a stop, "endpoint never connected" is normal while there is no `oob-mux` endpoint. `watchdog:` means that the radio died |
 | `failed`, status 69 | the radio is missing, silent, used by another program, or left the bus during the check; the journal says which |
 | `failed`, status 78 | the config is refused: no closed-plant statement, a bad carrier, an unknown key |
@@ -313,7 +332,8 @@ It stays off in every case. Look at the plant before you start it again.
   ```
 
 - If you set a mark and then do not start, remove it:
-  `rm -f /run/oob-tx.armed`. A reboot removes it too.
+  `rm -f /run/oob-tx.armed`. A reboot removes it too, but
+  `systemctl soft-reboot` does not.
 - `systemctl show -P Restart oob-tx` must say `no`. Anything else comes from a
   drop-in (`systemctl cat oob-tx` shows it); remove it before you key.
 
@@ -330,30 +350,45 @@ The 24 h loopback evidence
 ([the bench step](../protocol/oob-tx-flowgraph.md#the-24-h-rf-loopback-is-a-bench-step))
 is an ordinary run of the service, so the off switch works on it.
 
-1. Take steps 1 to 5 of [the first key](#first-key-on-a-new-tx-path), dummy
+1. Build `seam_serve`, an example program of this repository, from the revision
+   on the host. In a checkout there, as the user who owns it (the first build
+   also downloads the pinned Rust version):
+
+   ```text
+   sudo apt install rustup gcc libc6-dev
+   cargo build --release --locked -p oob-mux --example seam_serve
+   sudo install -m 0755 target/release/examples/seam_serve /usr/local/bin/
+   ```
+
+2. Take steps 1 to 5 of [the first key](#first-key-on-a-new-tx-path), dummy
    load first. The TX port stays on the dummy load or the terminated loopback
    for the whole run. Step 9 applies as well.
-2. Start the endpoint, [`seam_serve`](../protocol/seam.md), as `oob-tx`: only
+3. Start the endpoint, [`seam_serve`](../protocol/seam.md), as `oob-tx`: only
    that user and its group can open the socket. The socket must be the one in
-   the config, and not under `/tmp`, where the service cannot see it:
+   the config, and not under `/tmp`, where the service cannot see it. As root,
+   in a terminal that stays open for the whole run (`tmux`, for example):
 
    ```text
    install -d -o oob-tx -g oob-tx -m 0750 /run/oob
-   runuser -u oob-tx -- /usr/local/bin/seam_serve --socket /run/oob/seam.sock --duration 1470m --log-every 5m
+   runuser -u oob-tx -- /usr/local/bin/seam_serve --socket /run/oob/seam.sock --duration 1470m --log-every 5m > /root/seam-24h.log 2>&1
    ```
 
-3. `touch /run/oob-tx.armed && systemctl start oob-tx`.
-4. After at least 24 h, `systemctl stop oob-tx`. The service has no end time
-   of its own.
-5. Save the log, which holds the driver's messages too:
+4. In another terminal,
+   `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed`.
+5. After at least 24 h, `systemctl stop oob-tx`. The service has no end time
+   of its own. Let `seam_serve` end by itself, 24 h 30 min after its start:
+   only then does it write its `FINAL` line.
+6. Save the service's log, which holds the driver's messages too:
 
    ```text
-   journalctl -u oob-tx --invocation=0 -o short-iso --no-hostname > oob-tx-24h.log
+   journalctl -u oob-tx --invocation=0 -o short-iso --no-hostname > /root/oob-tx-24h.log
    ```
 
    The run counts only if the `RESULT:` line says `PASS`, `elapsed` is at
    least 86400 s **and** `puller_underruns=0`. The service rides out
    underruns, so they do not turn its verdict to `FAIL`. Read the number.
+7. Commit **both logs and the level log** under `lab/captures/`:
+   `oob-tx-24h.log`, `seam-24h.log`, and the metered log from step 2.
 
 ### Never transmit by hand
 
@@ -365,7 +400,8 @@ a radio's own tools. For a run started that way:
 - The start mark does not cover it.
 - Nothing resets the radio if it dies.
 
-[Turning it off](#turning-it-off) says how to find and end one.
+[Turning it off](#turning-it-off) says how to find and end one, and which ones
+this host cannot see.
 
 ## The radio check for the canaries
 
@@ -416,9 +452,16 @@ failed radio check. `needrestart` 3.11 in automatic mode, run by itself and by
 `apt`, stopped the flowgraph and could not start it again; with the exclusion
 it left the flowgraph running.
 
-The 24 h procedure, for 60 s and with a stand-in endpoint. The off check: a
+On 2026-12-26: the start command cleared the mark after a start that failed on
+a masked unit, a missing user, a bad `ExecStart=` or a state directory that
+could not be made, and a later `systemctl restart` was refused each time. On
+starts held up for 8 s before the unit checked the mark, before the script ran
+or while the radio opened, it did not remove the mark too early.
+
+The 24 h procedure, for 60 s and with the real `seam_serve`. The off check: a
 flowgraph started by hand was still there after `systemctl stop`, `pgrep`
-found it, and `kill`, or `kill -KILL` for a blocked one, ended it.
+found it, and `kill`, or `kill -KILL` for a blocked one, ended it. `fuser`
+found a program of another name that had the USB node open.
 
 **Not checked, and to be done at the bench:**
 
@@ -429,7 +472,7 @@ found it, and `kill`, or `kill -KILL` for a blocked one, ended it.
 - the node's owner, mode and access list with a real HackRF One and a real
   Pluto, which `iio_info` in Debian's rule has to recognise
 - how long opening each radio takes, against the 60 s limit
-- a 24 h run with the watchdog on, and the real `seam_serve` with the service
+- a 24 h run with the watchdog on
 - how each driver really fails when its radio is unplugged; the watchdog's
   two signs come from reading the driver source
 - any RF at all
@@ -450,7 +493,8 @@ found it, and `kill`, or `kill -KILL` for a blocked one, ended it.
 - *`Restart=no` was not enough.* `systemctl restart` from a package tool would
   still have keyed the radio (R208-A7). Hence the mark. systemd's limit on
   quick starts refused a start without using up its mark, so the unit turns
-  that limit off.
+  that limit off. A start that failed even earlier left its mark too
+  (R208-Q14), so the start command ends in `rm -f`.
 - *An early INT was lost.* It reached Python during its imports and the start
   went on. The signals now wait until the script is ready for them.
 - *A signal while a driver call was blocked* ended the watchdog and left the

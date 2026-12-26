@@ -15,6 +15,7 @@ are the ones the runbook was tested with.
 | libiio 0.26-2 | [snapshot.debian.org](https://snapshot.debian.org/package/libiio/0.26-2/) | `libiio.copyright` |
 | libad9361-iio 0.3-2 | [snapshot.debian.org](https://snapshot.debian.org/package/libad9361-iio/0.3-2/) | `libad9361-iio.copyright` |
 | usbutils 1:018-2 | [snapshot.debian.org](https://snapshot.debian.org/package/usbutils/1:018-2/) | `usbutils.copyright` |
+| psmisc 23.7-2 | [snapshot.debian.org](https://snapshot.debian.org/package/psmisc/23.7-2/) | `psmisc.copyright` |
 | SoapyPlutoSDR 0.2.4 | [commit 0046115838a3c024e5f5869701c45a8d85060d6e](https://github.com/pothosware/SoapyPlutoSDR/tree/0046115838a3c024e5f5869701c45a8d85060d6e) | `soapyplutosdr.LICENSE`, `soapyplutosdr.copyright` |
 
 The `*.copyright` files are unedited copies: Debian's from
