@@ -441,6 +441,7 @@ Pinned where it matters, FOSS where possible, everything scriptable.
 | v4l2 + capture card | d-screen OSD grabs | Composite/HDMI card per F3-7 BOM |
 | OBS | Session recording | Journey walkthroughs (G6 evidence) |
 | picocom + expect scripts | DCT2500 RS-232 console scrape | Fleet's instrumented tier (F3-8) |
+| Infrared remote sender | Opens the d-screens with nobody at the box | Approved by Marshal 2026-12-25 (#45); model not chosen (Capture Rig Specification §3.4) |
 
 ### 6.4 Reverse engineering (E2, O13 support)
 
