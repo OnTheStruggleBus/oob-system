@@ -285,14 +285,16 @@ Downstream effects elsewhere in this document:
 | **E3 — F0 census** (O2/O12) | G2 exit; G6 fidelity call | Every fleet box's d-screen set recorded; platform table built; guide residency known per platform; CPSC 02-227 cord check logged |
 | **E4 — SEM bench** (r4 F4-2) | G2 entry | SEM reachable on the bench; tsp loop via GigE → RF out confirmed on the meter; W4 fallback re-documented. (The former G3-entry responsibilities — ACP license state, SEM-EM jar + MIBs archival — are retired with G3 per ADR-007.) |
 
-### 4.1 Slice C/D tracking (status, 2026-11-27)
+### 4.1 Slice C/D tracking (status, 2026-11-27; updated 2026-12-25)
 
-Marshal's 2026-11-23 ruling schedules ADR-002's Slices C (oob-mux and
-oob-msg) and D (oob-dac) now. This subsection records progress only. It
-sets no gate state and changes no entry, exit or kill criterion; the G0.5
-exit work and the G1 entry criteria are unaffected.
+Marshal's 2026-11-23 ruling let ADR-002's Slices C (oob-mux and oob-msg) and D
+(oob-dac) start before G1 entry. **That exception has retired** with the core
+of both slices on `main` (AGENTS.md §1). The open issues below follow the
+normal G1-entry rule: none can be scheduled until the G1 entry criteria are
+met, and G0.5 passing is one of them. This subsection records progress only.
+It sets no gate state and changes no entry, exit or kill criterion.
 
-| Issue | Slice | Status at 2026-11-27 |
+| Issue | Slice | Status at 2026-12-25 |
 | --- | --- | --- |
 | #14 scheduler → packetizer → pacer skeleton (oob-mux) | C | merged (PR #42) |
 | #15 mux ↔ PHY pull-seam contract and Rust endpoint | C | merged (PR #47) |
@@ -307,23 +309,20 @@ exit work and the G1 entry criteria are unaffected.
 | #23 policy layer (oob-dac) | D | merged (PR #57) |
 | #59 policy-layer fixes following #23 | D | merged (PR #64) |
 | #25 configuration store with revision history | D | merged (PR #87) |
-| #26 save-path validators and guardrails | D | open; unblocked by #25; recommended next build |
+| #26 save-path validators and guardrails | D | open; unblocked by #25; first in the order below |
 | #24 whole-file backup, restore and export | D | open; unblocked by #25 |
-| #27 REST adapter and the `openapi drift` job | D | open; skeleton unblocked, config resources wait on #26 |
+| #27 REST adapter and the `openapi drift` job | D | open; config resources wait on #26 |
 | #29 daemon binary | D | open; its mux-only first part waits on #49, the full wiring also on #27's config resources |
 
 Merged work has not passed a gate. Every merged issue above has oob-po
 acceptance recorded on the issue, and its board card sits in **Gate
 review**; **Done** stays gate-passed only (§1;
-`.github/agents/README.md`). #18, #23 and #59 are closed; the other
-merged issues are open.
+`.github/agents/README.md`). All the issues in the table are open, the merged
+ones included.
 
-**Sequencing (a recommendation).** After the shared `dev` workflow is
-active, contributors can work on one Ready Slice C issue and one Ready
-Slice D issue in parallel when their scopes and dependencies are independent
-(AGENTS.md §14). This replaces the one-build-at-a-time scheduling for these
-slices. The order below still follows the dependencies in the oob-architect
-design notes on the issues:
+**Sequencing (a recommendation, for after G1 entry opens).** The order follows
+the dependencies in the oob-architect design notes on the issues. The ordinary
+workstream limits apply (`.github/agents/README.md`):
 
 1. **#26** — the #25 note says #25 and #26 land back to back, with no
    adapter merging before #26. #26 also blocks #30's CI wiring.
@@ -339,11 +338,10 @@ design notes on the issues:
 **#19** has no hard dependency and can take any slot in this order; G1's
 exit needs box-accepted messages from oob-msg, whose catalog #19 starts.
 
-**Note on scope:** #49 was split out of the #29 design note. AGENTS.md §1
-names #14–#27 and #29 as the issues the 2026-11-23 ruling covers and does
-not name #49, so Marshal's confirmation is needed before it is built. Its
-issue also asks for oob-architect sign-off before `Ready`; none is
-recorded yet.
+**Note on scope:** #49 was split out of the #29 design note. Marshal extended
+the exception to it on 2026-12-04; it has since retired with the rest, so #49
+waits for G1 entry too. Its issue also asks for oob-architect sign-off before
+`Ready`; none is recorded yet.
 
 Other follow-ups opened alongside the slices: #53 (scheduler candidate
 scan, deferred until a bench trigger fires), #54 (WireLink vocabulary

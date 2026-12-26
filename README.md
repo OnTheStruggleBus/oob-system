@@ -146,8 +146,8 @@ asset.
   trait, the virtual box subsystem, the homebrew firmware pipeline,
   the operator layer, the MCP host integration, and the theming
   system all accepted as one coherent pack.
-- Slices C and D (`oob-mux`/`oob-msg` and `oob-dac`) under way in the
-  workspace; nothing through a gate.
+- The core of Slices C and D (`oob-mux` and `oob-dac`) is on `main`;
+  nothing is through a gate. Their open issues wait for G1 entry.
 - Backlog #118–#167 shaped post-batch by oob-po against the expanded
   scope (seam consumers, Trafficking C6 overlay, Operator Wall,
   subscribers, scenario packs, firmware prefs, `oob-fwbuild`,

@@ -83,9 +83,7 @@ public upstream issue before claiming it.
    claim. If two claims overlap, scrum sequences them or asks the PO
    and architect to split the work before confirming both.
 3. Keep one active issue per workstream. Independent workstreams may
-   run in parallel. Within ADR-002's exception, one Slice C issue
-   (oob-mux/oob-msg) and one Slice D issue (oob-dac) may run in
-   parallel. Work that touches the same crate, overlaps changes to
+   run in parallel. Work that touches the same crate, overlaps changes to
    shared files or interfaces, or needs the same bench runs in
    sequence. Each concurrent issue has its own branch and checkout.
    Open feature reviews count against WIP until integration on `dev`;
