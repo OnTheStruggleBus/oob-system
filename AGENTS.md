@@ -366,6 +366,10 @@ required. A rollup gets the required reviews.
 
 #### Branches and rollups
 
+The switch to `dev` is complete (Marshal, 2026-12-26: "The switch from dev is
+done and needs to be addressed as finished in all docs"). `dev` is the
+default branch, and feature work starts from it and targets it.
+
 - **`dev` integrates feature work.** Start each claimed issue on its
   own branch from current upstream `dev` and open a feature PR to
   `dev`. Link the canonical upstream issue with `Refs #N`. The PR
@@ -375,8 +379,8 @@ required. A rollup gets the required reviews.
 - **`main` is the gate and release baseline.** Open one rollup PR at a
   time from a branch named `rollup/<slug>` cut at an explicit `dev`
   commit. Account for every entry in the `dev` first-parent range
-  from the last promoted snapshot or initial verified sync through
-  the selected snapshot. Verify the baseline is on that first-parent
+  from the last promoted snapshot through the selected snapshot.
+  Verify the baseline is on that first-parent
   chain and identify non-feature entries. For each
   feature, record its issue, feature PR, accepted head, merge SHA,
   PO acceptance link, and integration evidence. Verify the accepted
@@ -422,21 +426,12 @@ required. A rollup gets the required reviews.
   and a fresh PO decision before merge. For this sync only, commits
   already reachable from the named source `main` SHA are outside the
   per-commit attribution and reviewer-independence checks. Run the
-  required checks on the resulting tree. For the initial sync, verify
-  the tree exactly matches the named `main` revision.
-- **Cutover.** This workflow starts after Marshal merges this policy
-  into `main`, synchronizes the existing `dev` by PR, configures the
-  protections in rule 6 on both branches, and completes a successful
-  GitHub Actions `pull_request` pilot from a fork targeting the current
-  `dev`. Every required context on that pilot PR must finish with
-  a `success` conclusion. A skipped context or manually dispatched run
-  cannot satisfy the pilot.
-  Existing PRs targeting `main` may finish there. Every unmerged
-  feature PR must cite Marshal's authorization for its scope before
-  merge, regardless of target or when it opened. Marshal may
-  route maintenance directly to `main` by PR under the same review and
-  acceptance rules. Until cutover, new work branches from and targets
-  `main`.
+  required checks on the resulting tree.
+- **Authorization and direct maintenance.** Every unmerged feature PR
+  must cite Marshal's authorization for its scope before merge,
+  regardless of target or when it opened. Marshal may route
+  maintenance directly to `main` by PR under the same review and
+  acceptance rules.
 
 1. **Marshal's merge is the human approval.** Contributors open PRs
    under their own GitHub identities, from repository branches or
@@ -558,9 +553,9 @@ required. A rollup gets the required reviews.
    **Restrict updates** and PR-only bypass limited to Marshal. If
    using a role as the bypass actor, verify Marshal is its sole
    holder. Keep the PR and CI rules active even for that actor.
-   Before cutover, verify both branches allow Marshal to merge a
-   compliant PR and block a PR with a failing required check and an
-   attempted merge by another contributor.
+   Both branches must allow Marshal to merge a compliant PR, and block
+   a PR with a failing required check and an attempted merge by another
+   contributor.
    **Required checks grow with CI:** a required check that never reports
    blocks every merge, so each new CI job (schema + lineup CI next) is
    added to the required list in the same PR that introduces it — never

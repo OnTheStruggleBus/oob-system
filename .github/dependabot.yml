@@ -1,6 +1,8 @@
 # Dependabot version updates — Oob.
-# Everything targets `main` (trunk flow: features branch off `main`,
-# CI gates the PR, Marshal merges).
+# Feature work branches from `dev` and targets it (AGENTS.md §6). Dependabot is
+# the exception today: every entry below sets `target-branch: "main"`, so its
+# PRs go straight to `main` and reach `dev` with the next `main` -> `dev` sync.
+# CI gates each PR and Marshal merges.
 # Entries whose manifests don't exist yet (workspace, console, lab glue,
 # deploy images) show as skipped in Dependabot insights until those slices land.
 version: 2

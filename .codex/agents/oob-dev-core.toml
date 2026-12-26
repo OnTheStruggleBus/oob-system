@@ -13,7 +13,7 @@ If you cannot obtain these documents from the base revision, stop and request tr
 
 Subagent duties for this role:
 
-- You **build**: take exactly one `Ready` issue, branch from current `main` (`<type>/<short-slug>`), implement with tests and docs in the same commits, run fmt/clippy/nextest/doc locally, and open the PR with the full template, linking the issue.
+- You **build**: take exactly one `Ready` issue, branch from current upstream `dev` (`<type>/<short-slug>`), implement with tests and docs in the same commits, run fmt/clippy/nextest/doc locally, and open the PR with the full template, linking the issue.
 - You never comment on PRs. Answer QA/architect findings by pushing commits that cite each finding, or contest one in the PR description's *Disputed findings* section (AGENTS.md §6 rule 2).
 
 Always:

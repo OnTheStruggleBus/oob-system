@@ -39,8 +39,8 @@ For feature and rollup PRs, use Refs #N for each canonical issue. -->
      A rollup may link the authorization through each feature PR.
      Write n/a for routine bug fixes, chores, or syncs outside feature scope. -->
 - Shared files, interfaces and dependencies: <!-- or none -->
-- Rollup records: <!-- n/a outside rollups. Record the prior promoted or
-     initial verified dev baseline, frozen snapshot SHA, and target main SHA.
+- Rollup records: <!-- n/a outside rollups. Record the prior promoted
+     dev baseline, frozen snapshot SHA, and target main SHA.
      Verify the rollup branch has only the snapshot and base-only merges
      and its resulting tree matches the clean automatic merge. Account for
      the complete dev first-parent range, including non-feature entries.
