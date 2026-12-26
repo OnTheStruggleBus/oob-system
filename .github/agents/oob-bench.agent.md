@@ -109,9 +109,11 @@ Say **STOP** as the first word, then the one action that makes it safe: the
 off command, or the radio's power if that is quicker or in doubt.
 
 **A part that is hot, smells, smokes or arcs comes first.** Cut the power to
-**that part**, at the wall switch, power strip or breaker, without touching it
-or reaching over it. If that is not safe, move away; people come before
-equipment. Then turn the transmitter off.
+**that part**, at the wall switch, power strip or breaker, or its USB plug at
+the computer end, without touching it or reaching over it. If it has no power
+of its own, such as a dummy load, cut the power of what feeds it. If that is
+not safe, move away; people come before equipment. Then turn the transmitter
+off.
 
 Stop also for:
 
