@@ -45,7 +45,8 @@ by Marshal; amendments noted per finding below.*
 8. **Passed gates stay passed.** The nightly canary (once it exists)
    guards regressions; canary red for >3 consecutive nights reopens the
    highest milestone the failure touches, and the fix goes through that
-   gate again.
+   gate again. A night stopped by a bench problem is not red, and not green
+   either (§2.2).
 9. **No gate passes with stale docs.** Documentation is a build artifact
    (Marshal's directive, 2026-11-22 — see §8): every gate's evidence pack
    includes the updated human-readable documentation — mdBook build green,
@@ -100,6 +101,30 @@ The fleet statement is the owner's word, not census evidence. The census (E3,
 **Committed does not mean scheduled.** The G5 entry criteria, the
 entry-criteria rule (§1 rule 3) and the hold on work past the G1 entry
 criteria until G0.5 closes (AGENTS.md §1) all still apply.
+
+### 2.2 Nightly canary rulings (Marshal, 2026-12-25)
+
+The design note on #215 put four recommendations to Marshal. In the
+orchestrator session of 2026-12-25 he replied "accept all 4 recs". What he
+accepted:
+
+1. **Transmitter overnight.** It may stay on overnight once someone has
+   checked the plant and started it, with a weekly leakage sweep. It must not
+   restart itself after a crash while nobody is there.
+2. **Dummy load.** The dummy-load test happens at setup and after every
+   change, not every night. This is how r6 F6-8's "dummy-load path verified
+   before keying" is read for the canary.
+3. **Bench problems.** A night stopped by a bench problem does not count
+   toward reopening a milestone. It is not a good night either, and more than
+   three in a row are raised with him the same day. This is how gate rule 8 is
+   read.
+4. **Lost memory.** If a box loses its memory, the check stops and calls him
+   instead of repairing it.
+
+**These settle the design, not the build.** The canary is still post-M1: the
+build waits for G1 to pass and for Marshal's separate authorization (#215).
+The closed-plant rules (AGENTS.md §7) are unchanged, and only a person starts
+the transmitter.
 
 ## 3. Gate-by-gate detail
 
@@ -269,7 +294,8 @@ Downstream effects elsewhere in this document:
     G6 exit criterion**; demonstrated if discovered in time, carried
     otherwise.
   - All six Console operator journeys pass without SSH (Console spec §7).
-  - Canary green 7 consecutive nights.
+  - Canary green 7 consecutive nights. A night stopped by a bench problem is
+    not a green night (§2.2).
   - Document set current: plan, protocol doc, runbook, this register.
 - **Evidence:** captures of the grid, journey walkthrough recordings, CI
   history, the gate tag.
@@ -433,7 +459,7 @@ Pinned where it matters, FOSS where possible, everything scriptable.
 | git + git-crypt | Versioning + secrets tier | Encrypted keys and box-identifying captures (AGENTS.md §5). Firmware and dumps stay outside the public repository. |
 | pre-commit | Local gates | fmt, lint, YAML schema validation |
 | GitHub Actions on GitHub-hosted runners | Every PR check (r6 F6-8) | cargo test/clippy/fmt, pnpm build, schema validation, lineup-consistency CI, OpenAPI drift check; each job joins CI as the code it checks lands |
-| Self-hosted lab runner | Jobs that need the box, the SDR, the capture rig or the git-crypt key (r6 F6-8) | **Nightly hardware canary** post-M1 (reboot box → `E 00` → scrape d 02/d 15) — the regression tripwire behind gate rule 8. Takes only `schedule` and `workflow_dispatch` jobs from `main`, never `pull_request`; isolated lab VLAN; TX safety interlock (level cap in config, dummy-load path verified before keying) |
+| Self-hosted lab runner | Jobs that need the box, the SDR, the capture rig or the git-crypt key (r6 F6-8) | **Nightly hardware canary** post-M1 (reboot box → `E 00` → scrape d 02/d 15) — the regression tripwire behind gate rule 8. Takes only `schedule` and `workflow_dispatch` jobs from `main`, never `pull_request`; isolated lab VLAN; TX safety interlock (level cap in config; dummy-load path verified before keying, meaning at setup and after every change). Overnight transmission, bench-problem nights and lost box memory: §2.2 |
 | ADR + adversarial-review docs | Decision/risk record | The r-series format is the major-gate review format (rule 4) |
 | Claude Code subagents (`.claude/agents/`) | Role agents at work | One launcher per role; the orchestrating session hands each AGENTS.md §14 step to its role; PR review is oob-qa (bugs) + oob-architect (drift) |
 | Agent command guard (`ops/agent-guard.py`) | Blocks agent merge/approve/admin/token commands | Wired per tool by committed hook files (`.claude/settings.json`, `.cursor/`, `.gemini/`, `.codex/`, `.github/hooks/`) and, for Kimi Code, `ops/install-agent-guards.py`; CI job `agent-guard` runs its self-test and `ops/check-agent-hooks.py`, which runs every tool's hook (in the checkout and on the git-fallback path) and fails if one is disabled, mis-wired, or stops blocking (AGENTS.md §14) |

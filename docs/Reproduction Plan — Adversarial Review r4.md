@@ -146,6 +146,11 @@ Note the operational upside: a headend that can factory-init makes
 dead-battery boxes *fully functional* with zero soldering — lead with that
 in the canary design, fix batteries opportunistically.
 
+> **Note (2026-12-25).** For the nightly canary, Marshal ruled that a box that
+> loses its memory stops the check and is raised with him; the canary does not
+> repair it: Stage Gates §2.2. The finding, its backlog order and its
+> disposition are unchanged.
+
 ### F4-5 (Medium) — Donor objects don't cross platforms
 
 **Attack.** The W8 donor plan says "dump the object, serve it back to the

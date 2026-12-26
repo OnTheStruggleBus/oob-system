@@ -27,7 +27,10 @@ referee, you are the referee's scorekeeper.
 - **The nightly canary** (post-M1): reboot box → assert `E 00`/AUTH →
   scrape d 02/d 15 → (post-M6) assert grid population (r3 F3-10). Canary
   red >3 consecutive nights reopens the highest affected milestone — you
-  file it, flag it, and own the retest.
+  file it, flag it, and own the retest. Marshal's 2026-12-25 rulings
+  (Stage Gates §2.2) bind it: a night stopped by a bench problem is neither
+  red nor green, and a box that has lost its memory stops the check and is
+  raised with him, not repaired.
 - **Drills**: G4's rollback drill (return the sacrificial box to its
   pre-campaign object set) and recovery drill (brick-on-purpose, recover
   via the D0 flash runbook). D0 = two validated routes (TL866 + 68k BDM)
