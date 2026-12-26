@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Lineup {
-    /// The channel plan, `STD` or `HRC` (decided once, r4 F4-8).
+    /// The channel plan, `STD` or `HRC`: one at a time, changeable later
+    /// (ADR-008 decision 7). Must agree with the SEM and the VCM (r4 F4-8).
     pub plan: String,
     /// The SEM's configuration.
     pub sem: Sem,
