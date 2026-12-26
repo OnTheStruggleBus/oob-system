@@ -176,6 +176,12 @@ impl ShutdownFlag {
 /// The endpoint's counters: plain atomics, read by `/metrics` (#29) and by
 /// the loopback harness. The puller's own counters are the last cumulative
 /// values it reported, not sums.
+///
+/// `requests`, `packets` and `pacer_nulls` count an `OK` reply after it is
+/// sent. A reply that fails to send is never counted, and these three only
+/// go up. A puller that already holds a reply can therefore read them just
+/// before that reply is counted; they are final once [`serve`] has returned
+/// and its thread is joined.
 #[derive(Debug, Default)]
 pub struct SeamStats {
     /// Requests answered `OK`.
@@ -498,6 +504,8 @@ fn answer<S: PullSource>(
         eprintln!("oob-mux seam: write failed: {e}");
         return Step::Closed;
     }
+    // Only now: counting before the send would need an undo when it fails,
+    // and an exported counter must not go down (#29).
     stats.requests.fetch_add(1, Ordering::Relaxed);
     stats.packets.fetch_add(u64::from(req.n), Ordering::Relaxed);
     stats

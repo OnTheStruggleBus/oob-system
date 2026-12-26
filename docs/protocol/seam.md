@@ -159,6 +159,12 @@ the sync byte 0x47. A status-1 response has no body.
 | `bad_requests` | requests refused with status 1 |
 | `connections`, `refused_connections` | pullers accepted; second connections closed |
 
+`requests`, `packets` and `pacer_nulls` count a reply after it is sent. A
+reply that fails to send is never counted, and these three only go up. A
+puller that already holds a reply can therefore read them just before that
+reply is counted. They are final once `serve` has returned and its thread is
+joined.
+
 ## Box-free validation harness (F6-2)
 
 No RF, no box. Two examples in `crates/oob-mux/examples/` form a loopback
