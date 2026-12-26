@@ -203,7 +203,9 @@ up with the host.
   them over and they leave this file, or they stay here.
 - **The unit never starts by itself.** Someone starts it by hand after looking
   at the plant, every time: not at boot, and not after a crash
-  (`Restart=no`, Marshal's ruling, 2026-12-25, #37). So neither a reboot, a
+  (`Restart=no`, Marshal's ruling, 2026-12-25, #37). Each start needs a
+  one-time mark that only root can set, so a tool's `systemctl restart`
+  leaves it off. So neither a reboot, a
   saved setting nor a fault keys a transmitter.
 
 Detail: [the store](oob-dac-store.md) and
@@ -230,7 +232,8 @@ that changes it.
 | Flowgraph pull source block, OOB TX flowgraph (`.grc` + runner) and box-free loopbacks | built (box-free, null sink; no RF) | #36 |
 | The 24 h RF loopback into a dummy load (G0.5 evidence) | not done (bench hardware) | #36 |
 | Flowgraph host `systemd` unit, udev rules, radio check (USB or LibreSDR reachability) | built (checked in a Debian 13 container, no radio) | #37 |
-| Restart canary that calls the radio check | not built (no canary runner yet) | — |
+| Radio check called after a container restart (F4-7, F6-9, ADR-002 action item 6) | not built | #29 |
+| Nightly hardware canary, which calls the same check without a reset (F6-8) | not built (design only until G1 passes) | #215 |
 | Container build and run files for the daemons and Console | not built | — |
 | Pacer control channel and carousel statistics | not built | #49 |
 | E1 capture rig | not built | #45 |

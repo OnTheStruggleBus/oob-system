@@ -174,7 +174,7 @@ class ClosedPlant(Base):
         a = run_oob_tx.parse(self.launched())
         self.assertEqual((a.sink, a.closed_plant, a.gain), ("hackrf", True, 0.0))
 
-    def test_withdrawing_it_stops_the_restart_after_a_failed_probe(self) -> None:
+    def test_withdrawing_it_refuses_the_next_start_after_a_failed_probe(self) -> None:
         text = RF["hackrf"] + "\nclosed_plant = true"
         self.assertEqual(self.main("run", text), svc.EXIT_UNAVAILABLE)  # radio missing
         self.usb.plug("1-1", svc.USB_IDS["hackrf"], 5)
@@ -479,6 +479,8 @@ class HostFiles(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.unit_text = (HOST / "oob-tx.service").read_text("utf-8")
+        settings = [ln for ln in cls.unit_text.splitlines() if not ln.startswith("#")]
+        cls.exec_lines = [ln for ln in settings if ln.startswith("Exec")]
         cls.unit = configparser.RawConfigParser(strict=False)
         cls.unit.optionxform = str
         cls.unit.read_string(cls.unit_text)
@@ -497,22 +499,35 @@ class HostFiles(unittest.TestCase):
         cmd = self.service["ExecStart"].split()
         self.assertEqual(cmd, ["/usr/bin/env", "--block-signal=HUP,INT,TERM", "/usr/bin/python3",
                                "/opt/oob/flowgraphs/oob_tx_service.py", "run"])
-        self.assertEqual(self.service["ExecStopPost"].split(), [*cmd[2:-1], "after-exit"])
+        # The start uses up its mark before anything else can refuse; the end
+        # removes one before the script, which could fail (R208-A7).
+        self.assertEqual(self.exec_lines, [
+            "ExecStartPre=+/usr/bin/rm /run/oob-tx.armed",
+            f"ExecStart={self.service['ExecStart']}",
+            "ExecStopPost=+/usr/bin/rm -f /run/oob-tx.armed",
+            " ".join(["ExecStopPost=" + cmd[2], cmd[3], "after-exit"])])
         self.assertTrue((Path(FG) / Path(cmd[-2]).name).is_file())
 
     def test_nothing_but_a_person_starts_the_unit(self) -> None:
         # Marshal's ruling of 2026-12-25 (#37): never by itself
         self.assertEqual(re.findall(r"(?m)^\s*Restart\w*=.*", self.unit_text), ["Restart=no"])
         self.assertEqual(set(self.unit.sections()), {"Unit", "Service"})
+        # ... and not by a tool's `systemctl restart` (R208-A7)
+        self.assertEqual(self.unit["Unit"]["AssertPathExists"], "/run/oob-tx.armed")
+        self.assertIn("touch /run/oob-tx.armed && systemctl start oob-tx",
+                      self.unit["Unit"]["Description"])
+        # a start that this limit refused would leave its mark behind
+        self.assertEqual(self.unit["Unit"]["StartLimitIntervalSec"], "0")
         # no OnFailure=, Upholds= and the like, which could name this unit
-        self.assertEqual(set(self.unit["Unit"]), {"Description", "After"})
+        self.assertEqual(set(self.unit["Unit"]), {"Description", "After", "AssertPathExists",
+                                                  "StartLimitIntervalSec"})
         # and no timer, socket, drop-in or script next to it
         self.assertEqual({p.name for p in HOST.iterdir()},
                          {"oob-tx.service", "72-oob-tx.rules", "oob-tx.sysusers.conf",
                           "oob-tx.toml.example", "third-party"})
         others = [p for p in HOST.rglob("*") if p.is_file() and p.name != "oob-tx.service"]
         for path in [*others, Path(svc.__file__), Path(svc.RUNNER)]:
-            self.assertNotRegex(path.read_text("utf-8"), r"systemctl (re)?start|SYSTEMD_WANTS", path)
+            self.assertNotRegex(path.read_text("utf-8"), r"systemctl (re)?start|oob-tx\.armed|SYSTEMD_WANTS", path)
 
     def test_systemd_waits_for_the_open_radio_and_no_longer(self) -> None:
         self.assertEqual(self.service["Type"], "notify")

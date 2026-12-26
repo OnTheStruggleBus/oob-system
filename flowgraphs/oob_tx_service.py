@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Host-service side of the OOB TX flowgraph (#37; r6 F6-9, r4 F4-7).
 
-``host/oob-tx.service`` runs this, and the restart canary calls it. Stdlib
+``host/oob-tx.service`` runs this, and the canaries call ``probe``. Stdlib
 only. The radio is whatever ``/etc/oob/oob-tx.toml`` names
 (``host/oob-tx.toml.example``):
 
@@ -10,7 +10,7 @@ only. The radio is whatever ``/etc/oob/oob-tx.toml`` names
                 the radio is open. The unit's ExecStart.
 ``check``       check the config as ``run`` would and print the runner's
                 arguments. Touches no hardware.
-``probe``       the canary's step: is the configured radio there, and does
+``probe``       the canaries' radio check: is the configured radio there, and does
                 it answer? Opens no RF path. A USB radio that does not
                 answer is reset once before the probe fails.
 ``after-exit``  the unit's ExecStopPost: reset a USB radio whose flowgraph

@@ -10,13 +10,29 @@ and not in a container (ADR-002 decision 6, r6 F6-9).
 radio, no RF. A radio transmits only after you write `closed_plant = true`
 in the config *and* start the service by hand.
 
-**Nothing but a person starts it.** After any end, a crash included, the
-transmitter stays off until someone has looked at the plant and runs
-`systemctl start oob-tx`. It must not restart itself after a crash while
-nobody is there (Marshal's ruling, 2026-12-25,
-[#37](https://github.com/OnTheStruggleBus/oob-system/issues/37)), and the
-service cannot know who is there. **Nobody may override that**: no `Restart=`
-in a drop-in, and no timer, script or other unit that starts it.
+**Nothing but a person starts it.** Marshal's ruling of 2026-12-25
+([#37](https://github.com/OnTheStruggleBus/oob-system/issues/37),
+[#215](https://github.com/OnTheStruggleBus/oob-system/issues/215)) has three
+parts:
+
+- The transmitter may stay on overnight **once someone has checked the plant
+  and started it**.
+- That needs **a weekly leakage sweep**.
+- It **must not restart itself after a crash** while nobody is there. The
+  service cannot know who is there, so it never restarts itself.
+
+After any end, a crash included, it stays off until someone has looked at the
+plant and runs, as root:
+
+```text
+touch /run/oob-tx.armed && systemctl start oob-tx
+```
+
+The mark `/run/oob-tx.armed` is that person's word, for one start. The start
+uses it up, even if the radio check or the config check then refuses. Without
+it systemd refuses to start the unit. **Nobody may get round that**: no script
+or tool sets the mark, no drop-in adds `Restart=` or removes the check, and no
+timer or other unit starts this one.
 
 **`systemctl stop oob-tx` is the off switch.** Use it before you touch the
 radio, its cables or the load, every time. See
@@ -34,7 +50,7 @@ radio, its cables or the load, every time. See
 | `host/72-oob-tx.rules` | `/etc/udev/rules.d/` | gives the HackRF One and ADALM-Pluto USB nodes to the service user, and to nobody else |
 | `host/oob-tx.sysusers.conf` | `/etc/sysusers.d/oob-tx.conf` | the unprivileged `oob-tx` user |
 | `host/third-party/` | `/opt/oob/flowgraphs/host/third-party/` | licenses and notices of the software the install steps add |
-| `oob_tx_service.py` | `/opt/oob/flowgraphs/` | config check, radio check, launch; also the canary's step |
+| `oob_tx_service.py` | `/opt/oob/flowgraphs/` | config check, radio check, launch; also the canaries' radio check |
 | `run_oob_tx.py` | `/opt/oob/flowgraphs/` | the flowgraph the unit ends up running |
 | `stop_signals.py` | `/opt/oob/flowgraphs/` | makes HUP, INT and TERM turn it off at whatever point they arrive |
 
@@ -119,7 +135,8 @@ change that moves the host to it.
 Try it with the null sink:
 
 ```text
-systemctl start oob-tx && systemctl status oob-tx
+touch /run/oob-tx.armed && systemctl start oob-tx
+systemctl status oob-tx
 journalctl -u oob-tx -f
 systemctl stop oob-tx
 ```
@@ -194,17 +211,17 @@ These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
 3. Set `device`, keep `gain = 0.0`, and add `closed_plant = true`. For now
    that line is your statement that step 1 is true. The service cannot check
    it.
-4. `systemctl start oob-tx`, and meter the level at the load. The gain is
-   read only at a start, so each step up is a full cycle:
+4. `touch /run/oob-tx.armed && systemctl start oob-tx`, and meter the level
+   at the load. The gain is read only at a start, so each step up is a full
+   cycle:
 
    ```text
    systemctl stop oob-tx
    # edit gain in /etc/oob/oob-tx.toml
-   systemctl start oob-tx
+   touch /run/oob-tx.armed && systemctl start oob-tx
    ```
 
-   Add each reading to the log. systemd refuses a sixth start within 10 s;
-   wait and start again.
+   Add each reading to the log.
 5. Commit the metered log.
 6. **Leakage sweep, before the plant is connected.** With the carrier still
    going into the load, sweep the radio, the cables and every connector.
@@ -213,7 +230,12 @@ These steps are for every new radio, cable, amplifier or carrier. AGENTS.md
    the TX port move from the load to the closed plant.
 8. Look at the plant: every open end terminated, nothing leaving the lab.
    Then put `closed_plant = true` back. From here on it states that, and that
-   the sweep in step 6 is logged. Start the service.
+   the sweep in step 6 is logged. Then
+   `touch /run/oob-tx.armed && systemctl start oob-tx`.
+9. **Before you leave it on unattended,** overnight for example, check the
+   date of the last logged leakage sweep. It must be **at most seven days**
+   old for as long as the transmitter stays on. Otherwise stop it, sweep
+   again and log the result.
 
 Take `closed_plant = true` out again whenever you change the radio or its
 cabling, and begin again at step 1. Without it an RF device is refused on
@@ -246,6 +268,7 @@ It stays off in every case. Look at the plant before you start it again.
 | What you see | Meaning |
 | --- | --- |
 | `inactive` | the run's `RESULT` was `PASS`, or it was stopped before the flowgraph was running |
+| `systemctl start` says `Assertion failed on job for oob-tx.service` | nobody set the mark for this start. Look at the plant, then `touch /run/oob-tx.armed && systemctl start oob-tx` |
 | `failed`, status 1 | the run's `RESULT` was `FAIL`, or the radio could not be opened; the journal says why. After a stop, "endpoint never connected" is normal while there is no `oob-mux` endpoint. `watchdog:` means that the radio died |
 | `failed`, status 69 | the radio is missing, silent, used by another program, or left the bus during the check; the journal says which |
 | `failed`, status 78 | the config is refused: no closed-plant statement, a bad carrier, an unknown key |
@@ -257,10 +280,13 @@ It stays off in every case. Look at the plant before you start it again.
   checks the radio.
 - A radio that is not attached when you start is not waited for, so plugging
   one in never keys it.
-- `systemctl restart` is a stop and a start: use it only at the plant, like
-  `start`. Do not let a tool run it. `needrestart`, for one, can restart
-  services after package upgrades; if the host has it, exclude `oob-tx`
-  there.
+- **`systemctl restart` only stops it**, and so do `reload-or-restart` and
+  `try-restart`: the stop removes any mark, and the start is refused. That is
+  the point, because tools such as `needrestart` can run it after a package
+  upgrade. Exclude `oob-tx` there if the host has it. Otherwise an upgrade can
+  take the transmitter off the air.
+- If you set a mark and then do not start, remove it:
+  `rm -f /run/oob-tx.armed`. A reboot removes it too.
 - `systemctl show -P Restart oob-tx` must say `no`. Anything else comes from a
   drop-in (`systemctl cat oob-tx` shows it); remove it before you key.
 
@@ -284,7 +310,7 @@ systemctl stop oob-tx
 runuser -u oob-tx -- python3 /opt/oob/flowgraphs/run_oob_tx.py --help
 ```
 
-## The restart canary's step
+## The radio check for the canaries
 
 ```text
 runuser -u oob-tx -- python3 /opt/oob/flowgraphs/oob_tx_service.py probe
@@ -300,10 +326,16 @@ path and never starts the transmitter. `--no-reset` only looks.
 - **A radio that is missing from the bus cannot be reset**, because there is
   no device to send the reset to. The check waits 20 s for it, then fails.
 - With `device = "none"` it exits 0 without checking anything.
+- It neither needs nor sets the start mark.
 
-**Wiring is pending.** No canary runner exists yet (the nightly canary is
-post-M1, and F6-8 decides its lab runner). Whoever builds it calls this step
-after a container restart (r4 F4-7).
+Two canaries are meant to call it, and neither is built:
+
+| Canary | When | Call | Issue |
+| --- | --- | --- | --- |
+| container restart (r4 F4-7, r6 F6-9, ADR-002 action item 6) | after the daemon's container restarted | `probe`: a silent USB radio is reset once | [#29](https://github.com/OnTheStruggleBus/oob-system/issues/29) |
+| nightly hardware canary (r6 F6-8) | once a night | `probe --no-reset` | [#215](https://github.com/OnTheStruggleBus/oob-system/issues/215) |
+
+Neither may start the transmitter.
 
 ## What was checked
 
@@ -319,6 +351,11 @@ after `kill -9`, a watchdog fault and a hung opening, and a start by hand
 worked. On the virtual USB root hub, with its ID in place of a radio's: the
 descriptor request, and the node's owner and mode with Debian's rules in
 force.
+
+The start mark: every start without one was refused. `restart`,
+`reload-or-restart` and `try-restart` left the unit off, also with a mark set
+while it ran, and `restart` did so after `kill -9`, during a start and after a
+failed radio check.
 
 **Not checked, and to be done at the bench:**
 
@@ -347,6 +384,10 @@ force.
   in (R208-Q1), and did so when someone's HUP, INT or TERM came during a start
   (R208-Q8). Rules about when it was allowed kept growing holes. Marshal's
   ruling removed it.
+- *`Restart=no` was not enough.* `systemctl restart` from a package tool would
+  still have keyed the radio (R208-A7). Hence the mark. systemd's limit on
+  quick starts refused a start without using up its mark, so the unit turns
+  that limit off.
 - *An early INT was lost.* It reached Python during its imports and the start
   went on. The signals now wait until the script is ready for them.
 - *A signal while a driver call was blocked* ended the watchdog and left the

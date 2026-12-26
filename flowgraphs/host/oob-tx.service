@@ -10,8 +10,16 @@
 # looking at the plant (AGENTS.md §7).
 
 [Unit]
-Description=Oob OOB TX flowgraph
+# `systemctl status` and the journal show this after a refused start, so it
+# says what to do.
+Description=Oob OOB TX flowgraph (to start: look at the plant, then touch /run/oob-tx.armed && systemctl start oob-tx)
 After=network.target
+# Each start needs a person's mark, used up by that start (#37). Only root can
+# set it. So a tool's `systemctl restart` stops the transmitter and leaves it
+# off. No script may set the mark.
+AssertPathExists=/run/oob-tx.armed
+# systemd's own limit would refuse a start without using up the mark.
+StartLimitIntervalSec=0
 
 [Service]
 # "Active" means the radio is open and the flowgraph is running.
@@ -21,17 +29,21 @@ Group=oob-tx
 WorkingDirectory=/var/lib/oob-tx
 StateDirectory=oob-tx
 Environment=PYTHONUNBUFFERED=1
+# First of all: a start uses up its mark even if a later check refuses.
+ExecStartPre=+/usr/bin/rm /run/oob-tx.armed
 # HUP, INT and TERM wait until the script is ready for them: see
 # flowgraphs/stop_signals.py.
 ExecStart=/usr/bin/env --block-signal=HUP,INT,TERM /usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py run
+# A mark set while this ran does not count for the next start.
+ExecStopPost=+/usr/bin/rm -f /run/oob-tx.armed
 ExecStopPost=/usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py after-exit
 TimeoutStartSec=120
 TimeoutStopSec=20
 
 # Never restart. The transmitter must not restart itself after a crash while
 # nobody is there (Marshal's ruling, 2026-12-25, #37), and systemd cannot
-# know who is there. After any end it stays off until a person has looked at the plant
-# and starts it. Do not override this in a drop-in.
+# know who is there. After any end it stays off until a person has looked at
+# the plant and starts it. Do not override this in a drop-in.
 Restart=no
 
 StandardOutput=journal
