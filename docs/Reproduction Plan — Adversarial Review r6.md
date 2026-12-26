@@ -311,6 +311,10 @@ hygiene in one move, and gate rule 8 has no runner until it is settled.
   collaborators.
 - Reconcile ADR-001's "Gitea" with the GitHub reality in one sentence.
 
+> **Note (2026-12-25).** For the nightly canary, Marshal ruled that the
+> dummy-load path is verified at setup and after every change, not every
+> night: Stage Gates §2.2. The finding and its disposition are unchanged.
+
 ### F6-9 — The container rationale predates the HackRF-primary decision (medium, deployment)
 
 **Attack.** Plan §8 justifies containers partly because "the Pluto presents

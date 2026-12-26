@@ -1,6 +1,6 @@
 # Hardware Acquisition List — mini-headend
 
-*2026-12-25, rev 6. Consolidates the Reproduction Plan §8 buy list, the
+*2026-12-25, rev 7. Consolidates the Reproduction Plan §8 buy list, the
 r3/r4 review deltas (F3-2 capture rig, F3-3/F4-3 D0 tooling, F4-1 radio
 roles, F4-4 batteries, F4-7 networking), and the Milestones & Stage Gates
 §6 tool stack into one prioritized list. Priority follows the gate plan:
@@ -47,6 +47,10 @@ that had the Pluto or LibreSDR receiving the 5–42 MHz return band is
 corrected: neither can. The LibreSDR is now listed as on the bench. Marshal
 allows buying the P2-4 parts now as opportunism; that changes no gate and no
 schedule. The P0-2 bandpass filter is unchanged and stays mandatory.
+
+**Rev 7 changes (Marshal, 2026-12-25, #45):** an infrared remote sender is
+added to the capture-rig kit (P0-3). No model or price is listed, because none
+has been checked.
 
 **Already in the estate (no purchase):** Motorola SEM V8 P/N
 507199-001-00 (ACP confirmed — QAM + FPK encryption), ADALM-Pluto (OOB
@@ -132,6 +136,7 @@ The chain between SDR and plant, bought as one kit:
 | USB camera | Fixed-focus, macro-capable; pointed at the sacrificial box's front panel for 7-seg OCR (OpenCV + Tesseract, whitelist-trained on E-codes/d-screen digits) |
 | Composite/HDMI capture card | d-screen OSD grabs — the d-screens render on video out, so this scrapes d 01/d 02/d 10/d 14/d 15 automatically |
 | USB RS-232 adapter | DCT2500 console scrape (fleet confirmed to include DCT2500s); null-modem cable/adapter as the port requires |
+| Infrared remote sender | Lets the harness press the box's remote buttons, so the d-screens open with nobody at the box (Capture Rig Specification §3.4). Approved by Marshal 2026-12-25 (#45). **No model chosen:** it must be controllable from the PC and send the codes the box answers to; check both before buying (CR-7) |
 
 - **Unblocks:** G1 entry (E1 exit = zero-human-interaction evidence per
   experiment). Without it the connect-message search dies of tedium
@@ -354,8 +359,10 @@ images show. This covers the return leg alone. The transmit bandpass filter
 (P0-2) is mandatory: it sits on the OOB leg before the combiner, and the OOB
 level log is taken with it in line.
 
-- **Serves:** G5 (W7). Buying these parts is opportunism. It passes no gate
-  entry criterion and schedules no work.
+- **Serves:** G5 (W7). Buying these parts is opportunism. The return receiver
+  (P2-1) meets one of the three G5 entry criteria, "upstream-RX SDR in hand".
+  That does not open the gate: G2 must still pass and the W7 work must be
+  scheduled. The other parts meet no entry criterion.
 
 ---
 
