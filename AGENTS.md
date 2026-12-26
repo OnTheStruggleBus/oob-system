@@ -208,28 +208,32 @@ Marshal's directive (2026-11-22): heavy human-readable docs are built
 
 ## 4. Repository layout and naming
 
+Entries marked *(planned)* are not in the tree yet.
+
 ```
 crates/
   oob-dac/       # unit DB (sqlite, DAC Define Terminal schema), entitlements,
                  # scheduler, WireLink-verb admin API (tokio+axum)
   oob-mux/       # TS writer, PSI/SI assemblers, PID plan, insertion-bandwidth shaper
-  oob-msg/       # GI message layer — the O4 protocol doc as code
-  oob-cdl/       # DLS: .obj/.dat loader, carousel builder, EMM download-control
-  oob-playout/   # clear-tier playout → SEM GigE
-  oob-starfone/  # modem-bank bridge to mgetty NAS (stretch, post-G4)
-  oob-guide/     # VueGuide+: listings synthesizer, guide feed, R12 fallback grid
-flowgraphs/      # GNU Radio: qpsk_oob_tx.grc, starvue_rx.grc — versioned here
+  oob-msg/       # GI message layer — the O4 protocol doc as code (empty until #19)
+  oob-cdl/       # (planned) DLS: .obj/.dat loader, carousel builder, EMM download-control
+  oob-playout/   # (planned) clear-tier playout → SEM GigE
+  oob-starfone/  # (planned) modem-bank bridge to mgetty NAS (stretch, post-G4)
+  oob-guide/     # (planned) VueGuide+: listings synthesizer, guide feed, R12 fallback grid
+flowgraphs/      # GNU Radio: qpsk_oob_tx.grc; starvue_rx.grc (planned) — versioned here
 lab/
   harness/       # message-lab runner: inject → capture box state → log
   captures/      # box evidence (git-crypt tier where identifying)
 ops/
-  lineup.yaml    # seed/demo lineup: RF lineup ↔ VCM ↔ playout (ADR-003)
-  units.yaml     # upstream box-type catalog + seed schema; no box instances
-  ci/            # nightly canary: reboot box, assert AUTH, scrape d 02/d 15
+  lineup.yaml    # (planned, #30) seed/demo lineup: RF lineup ↔ VCM ↔ playout (ADR-003)
+  units.yaml     # (planned, #30) upstream box-type catalog + seed schema; no box instances
+  ci/            # TSDuck stream check, dev sync script; (planned, #215) nightly
+                 # canary: reboot box, assert AUTH, scrape d 02/d 15
   agent-guard.py # command guard for agent shells (§14 Credentials)
   agent-guard.kimi.toml # Kimi Code hook entry for ~/.kimi-code/config.toml
   install-agent-guards.py # installs the Kimi entry (user-level only)
   check-agent-hooks.py # CI: every tool's hook is wired, enabled, and blocks
+  check-launcher-hardening.py # CI: role launchers match and carry the hardening text
   docs-summary.py # generates docs/SUMMARY.md from the doc map (F5-10)
   docs-anchors.py # CI: internal links + anchors resolve in the built book
   docs-facts.py  # CI: prose vs docs/facts.yaml (r6 F6-13)
@@ -238,6 +242,7 @@ book.toml        # mdBook config: builds docs/ (F5-10)
 docs/            # mdBook source; protocol/ and runbook/ live here
 .github/agents/  # role files: one contract slice per role (source of truth)
 .claude/agents/  # Claude Code subagent launchers, one per role (§14)
+.codex/agents/   # the same launchers for Codex
 .claude/settings.json, .cursor/, .gemini/, .codex/, .github/hooks/
                  # per-tool hooks running ops/agent-guard.py (§14)
 ```

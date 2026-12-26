@@ -15,13 +15,16 @@ contract it pulls against is [the pull seam](../docs/protocol/seam.md).
 | `grc/*.block.yml` | GRC definitions for the two Oob blocks |
 | `tests/` | stdlib `unittest`: protocol, failure paths, harness verdicts, `.grc` ↔ runner consistency; `test_gnuradio_blocks.py` runs the GR blocks when `gnuradio` imports (CI job `flowgraphs (gnuradio)`) |
 
+New here? The [Setup Guide](../docs/Setup%20Guide.md#test-run-2-the-loopback-no-rf)
+has the loopback step by step.
+
 ## Run
 
 ```text
 # tests (no GNU Radio needed; set OOB_SEAM_SERVE to also hit the Rust endpoint)
 python3 -m unittest discover -s flowgraphs/tests -v
 
-# endpoint (stub pacer), then the clock master
+# endpoint (stub pacer; runs until Ctrl-C), then, in a second terminal, the clock master
 cargo run --release -p oob-mux --example seam_serve -- \
     --socket /tmp/oob-seam.sock --fill 0.4 --log-every 60s
 python3 flowgraphs/seam_loopback.py --socket /tmp/oob-seam.sock --duration 10m
