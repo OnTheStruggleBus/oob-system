@@ -32,12 +32,13 @@ The mark `/run/oob-tx.armed` is that person's word, for one start. Without it
 systemd refuses to start the unit. The start uses it up, even if the config
 check or the radio check then refuses.
 
-**Always give the whole command.** A start that fails before the unit runs
-anything, because the unit is masked or its user is missing for example, does
-not use up the mark, and a tool's later `systemctl restart` would find it. The
-`rm -f` at the end removes it. `systemctl start` returns only when the start
-has succeeded or failed, however long that takes, so the `rm -f` never comes
-too early. Do not add `--no-block`.
+**Always give the whole command.** You should see no message, and
+`systemctl is-active oob-tx` should say `active`. The `rm -f` at the end clears
+the mark after a start that failed before the unit could use it up, for example
+because the unit is masked or its user is missing. Otherwise a tool's later
+`systemctl restart` would find the mark and start the transmitter.
+`systemctl start` returns only when the start has succeeded or failed, so the
+`rm -f` never comes too early. Do not add `--no-block`.
 
 **Nobody may get round the mark**: no script or tool sets it, no drop-in adds
 `Restart=` or removes the check, and no timer or other unit starts this one.
@@ -257,39 +258,68 @@ it an RF device is refused on every start.
 
 ## Turning it off
 
-1. **`systemctl stop oob-tx` first**, before you unplug or replug the radio,
-   change a cable or take off the load.
-2. Check three things, as root:
+Do this before you unplug or replug the radio, change a cable or take off the
+load. Give all commands as root.
+
+1. **Stop the service.**
 
    ```text
-   systemctl is-active oob-tx     # must say inactive or failed
-   pgrep -af oob_tx               # must print nothing
-   fuser -v /dev/bus/usb/*/*      # must list no program on the radio (package psmisc)
+   systemctl stop oob-tx
    ```
 
-   The second finds a flowgraph that somebody started by hand, which the
-   first knows nothing about. The third finds any program that has a USB
-   radio open, whatever its name; `lsusb` gives the radio's bus and device
-   number. End what you find with `kill <pid>`, and if it is still there 10 s
-   later with `kill -KILL <pid>`. Then check again. Nothing resets its radio,
-   so point 3 applies. (`oob_tx_service.py probe` is only a radio check.)
+   It says nothing when it is done. That can take about 10 s.
 
-   **For a LibreSDR these three do not prove "off".** Another machine can
-   drive it over the network, and nothing on this host can see that. A program
-   on this host that uses it over the network does not show in `fuser` either.
-   The same goes for a Pluto's network interface. **The instrument on the bench
-   has the last word**: the carrier is off when the meter or the spectrum
-   display at the load says so, or when the radio has no power.
-3. **After any end but a clean stop, treat the radio as still transmitting**
-   until you have looked at the load or cut the radio's power. That the unit
-   is off does not prove that the carrier is gone: a process that crashed or
-   was killed never ran the driver's shutdown. The unit then resets a USB
-   radio, but nobody has seen that silence one, and nothing resets a
-   LibreSDR.
+2. **Check the service.** You should see `inactive` or `failed`.
+
+   ```text
+   systemctl is-active oob-tx
+   ```
+
+3. **Look for a flowgraph that somebody started by hand.** You should see
+   nothing. The service knows nothing about such a run.
+
+   ```text
+   pgrep -af oob_tx
+   ```
+
+   A line with `oob_tx_service.py probe` is only a radio check.
+
+4. **Look for any other program that has a USB radio open.** You should see
+   nothing for the radio. `lsusb` shows the radio's bus and device number.
+   `fuser` comes from the package `psmisc`.
+
+   ```text
+   fuser -v /dev/bus/usb/*/*
+   ```
+
+5. **End what steps 3 and 4 found**, with the process number (PID) they show.
+
+   ```text
+   kill <pid>
+   ```
+
+   If it is still there 10 s later, use `kill -KILL <pid>`. Then do steps 3 and
+   4 again.
+
+6. **Look at the instrument on the bench.** The meter or the spectrum display at
+   the load must show no carrier. If you have no instrument there, or it still
+   shows a carrier, cut the radio's power.
+
+**The instrument has the last word on "off".** Steps 1 to 5 only show that no
+program on this host has the USB radio:
+
+- **LibreSDR:** another machine can drive it over the network, and nothing on
+  this host can see that. A program on this host that uses it over the network
+  does not show in `fuser` either. The same goes for a Pluto's network
+  interface.
+- **After a crash or a kill, treat the radio as still transmitting** until you
+  have looked. The process never ran the driver's shutdown. The unit then resets
+  a USB radio, but nobody has seen that silence one, and nothing resets a
+  LibreSDR or the radio of a run started by hand.
 
 HUP, INT and TERM (`kill`, `systemctl kill`) also end the flowgraph, at
 whatever point they arrive. While the radio is being opened they end the
-process at once, without the driver's shutdown, so point 3 applies.
+process at once, without the driver's shutdown, so do step 6.
 
 **The carrier can still come up for a moment after a stop or a signal** that
 arrives just as the flowgraph starts. The stream then opens and is closed
@@ -298,7 +328,7 @@ has timed a real radio.
 
 **A driver that blocks is killed after about 10 s.** That is its limit for
 shutting the radio down after a stop, a signal or a watchdog fault. Until
-then the radio may still transmit, and afterwards point 3 applies.
+then the radio may still transmit, and afterwards do step 6.
 
 ## When it stops
 
@@ -350,45 +380,88 @@ The 24 h loopback evidence
 ([the bench step](../protocol/oob-tx-flowgraph.md#the-24-h-rf-loopback-is-a-bench-step))
 is an ordinary run of the service, so the off switch works on it.
 
-1. Build `seam_serve`, an example program of this repository, from the revision
-   on the host. In a checkout there, as the user who owns it (the first build
-   also downloads the pinned Rust version):
+1. **Build the endpoint**, `seam_serve`, an example program of this repository.
+   It feeds the flowgraph its packets. Use a checkout on this host, at the
+   revision you installed, as the user who owns it. The first build also
+   downloads the pinned Rust version.
 
    ```text
    sudo apt install rustup gcc libc6-dev
    cargo build --release --locked -p oob-mux --example seam_serve
-   sudo install -m 0755 target/release/examples/seam_serve /usr/local/bin/
    ```
 
-2. Take steps 1 to 5 of [the first key](#first-key-on-a-new-tx-path), dummy
-   load first. The TX port stays on the dummy load or the terminated loopback
-   for the whole run. Step 9 applies as well.
-3. Start the endpoint, [`seam_serve`](../protocol/seam.md), as `oob-tx`: only
-   that user and its group can open the socket. The socket must be the one in
-   the config, and not under `/tmp`, where the service cannot see it. As root,
-   in a terminal that stays open for the whole run (`tmux`, for example):
+   The last line should start with `Finished`.
+
+2. **Install it.** `ls` should show the file.
 
    ```text
+   sudo install -m 0755 target/release/examples/seam_serve /usr/local/bin/
+   ls -l /usr/local/bin/seam_serve
+   ```
+
+3. **Dummy load first.** Take steps 1 to 5 of
+   [the first key](#first-key-on-a-new-tx-path). Leave the TX port on the dummy
+   load or the terminated loopback for the whole run.
+
+4. **Check the leakage sweep.** The last logged one must stay at most seven days
+   old until the run ends.
+
+5. **Stop the service** and make the directory for the socket. All commands from
+   here on are as root.
+
+   ```text
+   systemctl stop oob-tx
    install -d -o oob-tx -g oob-tx -m 0750 /run/oob
+   ```
+
+6. **Start the endpoint** in a terminal that stays open for the whole run
+   (`tmux`, for example). It runs as `oob-tx`, because only that user and its
+   group can open [the socket](../protocol/seam.md#transport). The socket must be
+   the one in `/etc/oob/oob-tx.toml`, and not under `/tmp`, where the service
+   cannot see it.
+
+   ```text
    runuser -u oob-tx -- /usr/local/bin/seam_serve --socket /run/oob/seam.sock --duration 1470m --log-every 5m > /root/seam-24h.log 2>&1
    ```
 
-4. In another terminal,
-   `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed`.
-5. After at least 24 h, `systemctl stop oob-tx`. The service has no end time
-   of its own. Let `seam_serve` end by itself, 24 h 30 min after its start:
-   only then does it write its `FINAL` line.
-6. Save the service's log, which holds the driver's messages too:
+   This terminal shows nothing, because the output goes to the file.
+
+7. **Look at the plant, then start the transmitter** in a second terminal.
 
    ```text
-   journalctl -u oob-tx --invocation=0 -o short-iso --no-hostname > /root/oob-tx-24h.log
+   touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed
+   cat /root/seam-24h.log
    ```
 
-   The run counts only if the `RESULT:` line says `PASS`, `elapsed` is at
-   least 86400 s **and** `puller_underruns=0`. The service rides out
-   underruns, so they do not turn its verdict to `FAIL`. Read the number.
-7. Commit **both logs and the level log** under `lab/captures/`:
-   `oob-tx-24h.log`, `seam-24h.log`, and the metered log from step 2.
+   You should see `puller connected` in the file.
+
+8. **After at least 24 h, stop the transmitter.** It has no end time of its own.
+
+   ```text
+   systemctl stop oob-tx
+   ```
+
+9. **Wait until the endpoint ends by itself**, 24 h 30 min after its start. Only
+   then does it write its last line, which should contain `FINAL`.
+
+   ```text
+   tail -n 1 /root/seam-24h.log
+   ```
+
+10. **Save the service's log.** It holds the driver's messages too.
+
+    ```text
+    journalctl -u oob-tx --invocation=0 -o short-iso --no-hostname > /root/oob-tx-24h.log
+    grep RESULT /root/oob-tx-24h.log
+    ```
+
+    The run counts only if that line says `RESULT: PASS`, `elapsed` is at least
+    86400 s **and** `puller_underruns=0`. An underrun is a moment when no packets
+    came from the endpoint in time. The service carries on through those, so
+    they do not turn its verdict to `FAIL`. Read the number.
+
+11. **Commit both logs and the level log** under `lab/captures/`:
+    `oob-tx-24h.log`, `seam-24h.log`, and the metered log from step 3.
 
 ### Never transmit by hand
 
