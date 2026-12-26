@@ -52,6 +52,7 @@ class VerdictJsonTests(unittest.TestCase):
                 status_label="hypothesized",
                 verdict=vd.PASS,
                 reason="",
+                mock=False,
             )
             self.assertTrue(out.exists())
             disk = json.loads(out.read_text(encoding="utf-8"))
@@ -69,6 +70,7 @@ class VerdictJsonTests(unittest.TestCase):
                 "status_label",
                 "verdict",
                 "reason",
+                "mock",
             ):
                 self.assertIn(key, disk)
             self.assertEqual(disk["verdict"], "PASS")
@@ -103,8 +105,33 @@ class VerdictStatusLabelGuardTests(unittest.TestCase):
                     status_label="verified",
                     verdict=vd.PASS,
                     reason="",
+                    mock=False,
                 )
             self.assertIn("verified", str(ctx.exception))
+            self.assertFalse(out.exists())
+
+    def test_writer_rejects_documented_mock(self) -> None:
+        # R207-3: the same defense in depth for the mock-run cap.
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "verdict.json"
+            with self.assertRaises(ValueError) as ctx:
+                vd.write_verdict(
+                    out_path=out,
+                    experiment="e",
+                    commit_sha="abc",
+                    template_hash_="sha256:0",
+                    seam="admin-api",
+                    started_at="2026-12-17T00:00:00Z",
+                    finished_at="2026-12-17T00:00:01Z",
+                    predicate_name="ocr_contains",
+                    predicate_args={"needle": "x"},
+                    captures=[],
+                    status_label="documented",
+                    verdict=vd.PASS,
+                    reason="",
+                    mock=True,
+                )
+            self.assertIn("mock", str(ctx.exception))
             self.assertFalse(out.exists())
 
 

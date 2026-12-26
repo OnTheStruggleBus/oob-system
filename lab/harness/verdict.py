@@ -14,7 +14,7 @@ Verdict JSON schema (architect note §2, with field names stable):
 
     {
       "experiment": "auth-smoke",
-      "harness_version": "0.1.0",
+      "harness_version": "0.2.0",
       "commit_sha": "<git rev-parse HEAD at run start>",
       "template_hash": "sha256:<hex, canonicalised template bytes>",
       "seam": "admin-api",
@@ -28,9 +28,14 @@ Verdict JSON schema (architect note §2, with field names stable):
           "sha256": "..." }
       ],
       "status_label": "hypothesized",
+      "mock": true,
       "verdict": "PASS",
       "reason": ""
     }
+
+``mock`` is ``true`` when the run was an explicit mock run: inject and
+capture are mocked together, never one alone (R207-1). Such a verdict
+says nothing about a box.
 
 The ``captures`` paths are *relative to the repository root* so the JSON
 is portable and never embeds an absolute filesystem path.
@@ -46,7 +51,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import HARNESS_VERSION
-from .models import STATUS_LABELS
+from .models import STATUS_HYPOTHESIZED, STATUS_LABELS
 
 # Import PASS/FAIL/INCOMPLETE + EXIT from flowgraphs/run_verdict.py. The
 # flowgraphs dir is not a package (keeping its GRC-adjacent layout), so
@@ -111,6 +116,7 @@ def write_verdict(
     status_label: str,
     verdict: str,
     reason: str,
+    mock: bool,
 ) -> dict:
     """Write and return the verdict JSON.
 
@@ -119,13 +125,19 @@ def write_verdict(
     forbid the harness from writing ``verified``; the schema in
     :mod:`lab.harness.models` already enforces this on the input
     side, but ``write_verdict`` is public surface and the check is
-    cheap.
+    cheap. It likewise refuses a mock verdict labelled above
+    ``hypothesized`` (R207-3, design note §4).
     """
     if status_label not in STATUS_LABELS:
         raise ValueError(
             f"status_label={status_label!r} must be one of "
             f"{sorted(STATUS_LABELS)}"
             " (the harness never writes 'verified', F6-6/F6-7)"
+        )
+    if mock and status_label != STATUS_HYPOTHESIZED:
+        raise ValueError(
+            f"status_label={status_label!r}: a mock run is "
+            f"{STATUS_HYPOTHESIZED!r} at best (#190 design note §4)"
         )
     payload = {
         "experiment": experiment,
@@ -141,6 +153,7 @@ def write_verdict(
             for c in captures
         ],
         "status_label": status_label,
+        "mock": mock,
         "verdict": verdict,
         "reason": reason,
     }

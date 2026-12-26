@@ -54,9 +54,10 @@ class PredicatesTests(unittest.TestCase):
         self.assertIn("AUTH", reason)
 
     def test_ocr_contains_no_capture(self) -> None:
-        ok, reason = get("ocr_contains")([], {"needle": "AUTH"})
-        self.assertFalse(ok)
-        self.assertIn("front-panel-ocr", reason)
+        # R207-2: nothing was looked at, so this is not a "no".
+        with self.assertRaises(PredicateError) as ctx:
+            get("ocr_contains")([], {"needle": "AUTH"})
+        self.assertIn("front-panel-ocr", str(ctx.exception))
 
     def test_ocr_contains_missing_arg(self) -> None:
         with self.assertRaises(PredicateError):

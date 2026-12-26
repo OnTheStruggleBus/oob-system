@@ -1,6 +1,7 @@
 # ADR-007 — DCII Scope Correction (removal of CA crypto from committed scope)
 
 - **Status:** Accepted — Marshal, 2026-12-11; see acceptance PR against dev.
+  Decision 3's gate list corrected 2026-12-25; see the Amendment at the end.
 - **Date:** 2026-12-09
 - **Deciders:** Marshal (decision); oob-architect (author role)
 - **Addresses:** the project's committed scope, specifically the FPK/DCII
@@ -90,14 +91,18 @@ Forces:
    - **G0.5** (open; the r6 dispositions closed; the remaining work is
      PHY bench + O7 + F6-2 24 h loopback + F5-10 docs scaffolding + this
      ADR batch)
-   - **G1** — clear-tier playout + OOB signalling + the required admin
-     API surface for Console C0 (unchanged; see Milestones §3.1)
-   - **G2** — VCM, entitlements (clear tier), enrolment with the
-     factory-init → unit-creation → connect order (r4 F4-4)
+   - **G1** — first connect: OOB signalling, VCM, enrolment with the
+     factory-init → unit-creation → connect order (r4 F4-4) + the required
+     admin API surface for Console C0
+   - **G2** — clear tier: clear-tier playout, entitlements (clear tier)
    - **G4** — CDL (clear; no signature check in homebrew firmware per
-     ADR-010 D6) + STARVUE return
-   - **G5** — VueGuide+ + R12 fallback + Prevue pluggable renderer
-   - **G6** — operator UX complete; hobbyist-ready per ADR-011
+     ADR-010 D6)
+   - **G5** — STARVUE return
+   - **G6** — VueGuide+ + R12 fallback + Prevue pluggable renderer;
+     operator UX complete; hobbyist-ready per ADR-011
+
+   *(G1–G6 contents corrected 2026-12-25; see the Amendment. Stage Gates §3
+   holds the entry and exit criteria and governs.)*
 
    Numbering is non-contiguous by design: the G3 slot stays empty so
    existing doc cross-references ("G3" means the retired encrypted-tier
@@ -213,3 +218,25 @@ would obscure. Rejected.
    crypto families to `reserved`.
 4. [ ] oob-dev-core (follow-up, not in this PR): the `reserved` label
    migration against the current `oob-msg` tree.
+
+## Amendment — 2026-12-25 (gate contents in decision 3)
+
+Decision 3 listed work under the wrong gates. The list above is corrected in
+place, and the old placement is recorded here.
+
+| Work | Decision 3 as accepted | Corrected | Stage Gates §3 |
+| --- | --- | --- | --- |
+| Clear-tier playout | G1 | G2 | G2 exit: SEM services from playout, tuned and decoded by a box |
+| VCM, enrolment order | G2 | G1 | G1 exit: enrolment sequence (core tier), VCM accepted (full tier) |
+| STARVUE return | G4 | G5 | G5, Return path (M5) |
+| VueGuide+, R12 fallback, Prevue renderer | G5 | G6 | G6 exit: guide grid renders and populates; Stage Gates does not name the Prevue renderer, which moves with the guide work |
+
+This changes no gate, scope or exit criterion. AGENTS.md §1 already names the
+gates this way, Stage Gates §3 already places the work this way, and Option C above rejected renumbering so
+that "G4" and "G5" would keep their meaning. AGENTS.md had the same error,
+fixed in `510884f`. Entitlements stay at G2, where decision 3 put them; Stage
+Gates names no exit criterion for them. The reference to "Milestones §3.1" is
+dropped because that section does not exist.
+
+Marshal had not ruled on this correction separately when it was written. His
+merge of the PR that carries it is the acceptance.

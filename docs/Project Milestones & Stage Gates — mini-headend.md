@@ -62,12 +62,44 @@ by Marshal; amendments noted per finding below.*
 | **G2** | M2 — Clear tier | Boxes tune and decode live services from the SEM | checklist | open |
 | **G3** | — | — | — | **retired** (2026-12-09 scope correction — ADR-007; not issued) |
 | **G4** | M4 — Code download | A download campaign lands and rolls back safely | checklist + drills | open |
-| **G5** | M5 — Return path (S1 stretch) | A box answers a poll end-to-end | checklist | open (stretch) |
+| **G5** | M5 — Return path (STARVUE) | A box answers a poll end-to-end | checklist | open |
 | **G6** | M6 — Period experience | The 2001 living-room: guide populated, ops polished | **major (adversarial)** | open |
 
 Enabling tracks (§4) have their own mini-gates and feed the entry criteria
 above. Console phases C0–C5 and Interconnect phases R0–R5 inherit these
 gate rules (§5).
+
+### 2.1 Return path ruling (Marshal, 2026-12-25)
+
+Marshal ruled in the orchestrator session of 2026-12-25:
+
+- Asked whether the return path (M5) is committed or a stretch goal,
+  alongside a question about the upstream channel issue: "yes, write up the
+  upstream channel assignment issue should be committed as its needed for the
+  boxes to talk back to the headend".
+- The orchestrator then recommended that G6 not wait for the return path, with
+  M5 still having to pass before the project counts as done, and that STARFONE
+  stay stretch, with the modem call dropped from G5. He replied: "go with both
+  recommendations".
+- On the fleet: "I don't have any boxes that use the physical modem for
+  starfone only OOB return path".
+
+What follows from it:
+
+1. **M5 / G5, the STARVUE RF return, is committed.** It is part of the
+   definition of done (M2 + M4 + M5).
+2. **G6 does not depend on G5.** G6 may pass first. The project is not done
+   until M5 has passed too.
+3. **STARFONE, the phone return (`oob-starfone`), stays stretch, as S1.** G5
+   no longer requires a modem call, because nothing in the fleet can exercise
+   one. STARFONE is not retired. It has no hardware to test it on.
+
+The fleet statement is the owner's word, not census evidence. The census (E3,
+§4) is still open and has not confirmed it.
+
+**Committed does not mean scheduled.** The G5 entry criteria, the
+entry-criteria rule (§1 rule 3) and the hold on work past the G1 entry
+criteria until G0.5 closes (AGENTS.md §1) all still apply.
 
 ## 3. Gate-by-gate detail
 
@@ -207,16 +239,15 @@ Downstream effects elsewhere in this document:
 - **Review:** checklist, but escalates to a full adversarial review if the
   first campaign fails or any box needs the recovery path.
 
-### G5 — Return path (M5, S1 stretch)
+### G5 — Return path (M5)
 
 - **Entry:** G2 passed; upstream-RX SDR in hand; W7 work scheduled.
-- **Exit:** STARVUE demod decodes a real box burst; STARFONE bridge
-  completes a modem call; a poll (Purchase or Diagnostic) is answered
-  end-to-end and lands in the ledger; d 12 sign-on states and power
-  leveling observed box-side.
-- **Evidence:** burst captures, modem logs, ledger excerpt, d 12/d 13
-  scrapes.
-- **Note:** stretch gate — G6 does not depend on it.
+- **Exit:** STARVUE demod decodes a real box burst; a poll (Purchase or
+  Diagnostic) is answered end-to-end and lands in the ledger; d 12 sign-on
+  states and power leveling observed box-side.
+- **Evidence:** burst captures, ledger excerpt, d 12/d 13 scrapes.
+- **Note:** committed, and part of the definition of done. G6 does not depend
+  on it. The STARFONE modem call is no longer an exit criterion (§2.1).
 
 ### G6 — Period experience complete (M6) — MAJOR GATE
 
@@ -335,6 +366,9 @@ missing.
   netem) is its own mini-gate with the same evidence rules; R3's former
   "G3 V1 bench check" prerequisite is retired with G3 (ADR-007);
   R-gates remain closed until G6.
+- **S1 STARFONE phone return:** registered stretch; no gate requires it
+  (§2.1). S1 used to cover the whole return path; the STARVUE half is now
+  committed as M5/G5.
 - **S3 analog tier:** registered stretch, no gate defined until scoped.
 - **S4 VOD/PPV:** P1–P3 (CAPPV, IPPV, NVOD) proposed as G5/G6 checklist
   items in `VOD & PPV Simulation Specification — mini-headend.md` §7 —

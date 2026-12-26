@@ -225,7 +225,7 @@ Marshal) converts several §1 unknowns into engineering inputs:
   during connect experiments. d 12 (Interactive Info) exposes the two-way sign-on state
   machine (`MAC CONNECT / UNCONFIG / INIT_WAIT… / WAIT_LM_ACK /
   WAIT_SO_ACK / WAIT_LA_OR_SO / RUNNING / …`) plus IP/upstream/downstream
-  IDs — the box-side observable for the W7 STARVUE/STARFONE stretch.
+  IDs — the box-side observable for the W7 STARVUE return (M5).
 - **F3-5 (O13 transport-ID) gets its instrument:** feed candidate listings
   records and watch whether the incrementing counters are on d 14's OOB side
   or INB side — transport identified before any payload is decoded.
@@ -343,7 +343,7 @@ hypotheses only. RF captures from real silicon confirm them.
 | W4 | Clear-tier playout | M2 | ffmpeg/tsp playout → UDP/GigE → **SEM V8** (Annex B QAM, in hand); codec pin MPEG-2 MP@ML + MP2/AC-3 per census (F3-6/F5-7, §8); lineup consistency CI (kept; a G2 exit item) plus a schedule-DB drift alarm (W4 amendment below); time service | W3 (connect+VCM); SEM fallback = HackRF software QAM (F4-2) |
 | W5 | — | — | **Retired from committed scope** per ADR-007 (2026-12-09). No FPK tier milestone or software DES/CSA scrambling work is scheduled. | — |
 | W6 | CDL / DLS | M4 | .obj/.dat loader, carousel builder, download control in EMM stream; sacrificial-box protocol with verified flash recovery. **First download enable is gated on D0 validation** (F3-3) | W3, **D0** |
-| W7 | Return + polish | M5–M6 | STARFONE modem-bank bridge (mgetty NAS), STARVUE upstream demod, per-terminal **Configure Transmission Parameters** (RPD channel/freq, interactive IDs, impulse credit limits, **power-leveling** attempt tracking), d 12 sign-on state machine + d 13 MAC table as observables, EAS (**post-connect message-family work, reuses the W3 harness** — no separate discovery mechanism, F3-11; zero-weight M6 backlog entry: EAS message class + crawl on the guide channel, F5-9), NC stubs | W4 |
+| W7 | Return + polish | M5–M6 | STARVUE upstream demod (M5, committed), STARFONE modem-bank bridge (mgetty NAS; stretch S1, no box in the fleet to test it on per Marshal, 2026-12-25), per-terminal **Configure Transmission Parameters** (RPD channel/freq, interactive IDs, impulse credit limits, **power-leveling** attempt tracking), d 12 sign-on state machine + d 13 MAC table as observables, EAS (**post-connect message-family work, reuses the W3 harness** — no separate discovery mechanism, F3-11; zero-weight M6 backlog entry: EAS message class + crawl on the guide channel, F5-9), NC stubs | W4 |
 | W8 | **Guide — classic i-Guide** | M6 | See §4.1. App residency census → data-feed discovery → listings synthesizer; fidelity target is the TV Guide Interactive grid | W3, W4; donor path also D0 (F3-3/F4-3) |
 | W9 | **oob-emu virtual box subsystem** | M3-ish (parallel) | Two tiers (`oob-emu-proto` state machine, `oob-emu-m68k` firmware harness) + USB subsystem + on-screen remote + Console applet. 7-issue sequence under WIP cap=1 (ADR-009) | — |
 | W10 | **Operator layer** | M6 (ADR-011) | Identity bundle, scenario packs (envelope sibling of theme packs), gameplay loops reusing §8 degradation, operator wall + history ledger, **Customer Manager billing/CRM chain** (subscriber, package, subscription, invoice, invoice-line, payment, dispatch, upstream-report entities in `oob-dac` sqlite — ADR-011 2026-12-12 amendment closing D2). WIP cap=1. | ADR-009; ADR-011 |
@@ -847,7 +847,7 @@ family** alongside DCT2000 (68k) and DCT2500 (Broadcom/MIPS):
 | Encrypted tier (G3) | **Not reachable** | DES/DCII access control runs via inserted M-Card CableCARD (**separable security**), not embedded MediaCipher/FPK. No FPK story on this platform; no card infrastructure in the estate. First separable-security data point if one ever joins. |
 | Code download / donor objects (G4) | **Does not cross** | Own platform family (MIPS RISC, but distinct Platform/Family/Model ID in its d 01-equivalent General Status screen). Donor objects never cross platforms (F4-5). |
 | Diagnostics (E1) | **Same language, different screen set** | OSD-based d 01–d 22; LEDs-only front panel — E-codes moved into the General Status OSD. Same channel-status state vocabulary; the OOB Status screen (SNR / EMM Data / Carrier Lock) is arguably better instrumentation than the DCT2000's. E1 capture card reads OSD fine. |
-| Return path (G5 stretch) | **Present** | On-board real-time RF return; upstream-modem diagnostic (MAC frequency table, RPD power). |
+| Return path (G5) | **Present** | On-board real-time RF return; upstream-modem diagnostic (MAC frequency table, RPD power). |
 | Guide residency (W8) | **Open census question** | Which guide app this line ran is undocumented here; E3 settles it if one joins. |
 
 Net: a DCH70 would witness G1 and (cardless-clear-QAM permitting) G2, and
@@ -1050,6 +1050,9 @@ synthesized listings feed** (color-coded cells, day-skip working), per W8;
 plus **cold-box repopulation** (F3-10): a post-init box repopulates the
 grid within N minutes of connect, unassisted — N measured during W8.
 - FPK kill criterion retired per ADR-007 (2026-12-09); committed definition of done is clear-tier (M2 + M4 + M5).
+- **M5 exit amended (Marshal, 2026-12-25):** M5 is the STARVUE RF return,
+  committed. The STARFONE modem call is no longer an exit criterion; STARFONE
+  stays stretch (S1). M6 does not wait for M5. See Stage Gates §2.1.
 - **Guide feed is an always-on service (F3-10):** the listings carousel runs
   continuously under watchdog with Zabbix alerting (estate pattern); the
   nightly canary asserts grid population, not just AUTH. An M6 demo that
@@ -1194,9 +1197,13 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
   closed, terminated plant radiates nothing of consequence, but this is a
   third reason the dummy-load-first discipline and shielded passives in the
   F3-7 chain are policy, not preference.
-- **Upstream (M5 stretch):** STARVUE II RX at 5–42 MHz is out of Pluto
-  range → buy-list SDR (HackRF One or SDRplay RSP1A). STARFONE phone return
-  unchanged (mgetty modem bank).
+- **Upstream (M5):** STARVUE II RX at 5–42 MHz is out of Pluto
+  and LibreSDR range (AD9361-family LO floor about 70 MHz) → RTL-SDR-class
+  dongle first (RTL-SDR Blog V3 or V4, Hardware Acquisition List P2-1),
+  behind the diplexer and pads in P2-4. HackRF One or SDRplay RSP1A only if
+  the first capture shows the dongle falls short; a HackRF is half-duplex, so one unit cannot be the
+  OOB TX and the receiver at once. STARFONE phone return unchanged (mgetty
+  modem bank).
 
 **Buy list (estate gap):**
 
@@ -1204,9 +1211,9 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
    range-hacked, LibreSDR); the primary is chosen at the G0.5 bench by the
    F4-1 level log. The F4-1 radio-role assignment is superseded per
    AGENTS.md §0 (Marshal, 2026-11-23). HackRF One covers the full hunt
-   table in spec. A second RX SDR
-   (SDRplay RSP1A class) only if STARVUE upstream work wants a dedicated
-   receiver.
+   table in spec. The STARVUE upstream receiver is a separate RTL-SDR-class
+   dongle (Hardware Acquisition List P2-1); an SDRplay RSP1A or a second
+   HackRF only if the first capture shows the dongle falls short.
 2. F3-7 RF chain: 2-way combiner, bandpass filter for the chosen OOB
    carrier, variable attenuators, directional tap/coupler, 75 Ω dummy
    loads, RG6 + F-connectors, splitter for census bench.
@@ -1224,6 +1231,8 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
    O1 surplus watch (F4-2: the ACP-less 507199-002 suffices for clear tier;
    another -001 for full redundancy) — pure opportunism, zero planning
    weight.
+7. Return-path bench parts (diplexer, pads, terminators, adapters):
+   Hardware Acquisition List P2-4. Opportunism; no gate or schedule change.
 
 **Fleet (Marshal's answers):** DCT2000 + DCT2500 confirmed, DVR models
 present, exact variants TBD at census (O2). Consequences: the RS-232

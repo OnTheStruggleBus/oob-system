@@ -12,7 +12,7 @@ this file is your slice. You own everything between the mux and the coax.
 
 - `flowgraphs/` — GNU Radio 3.10: `qpsk_oob_tx.grc` (1.024 Msym/s QPSK,
   constant-rate, null-stuffed input), `starvue_rx.grc` (5–42 MHz upstream
-  demod, stretch). Flowgraphs are versioned code — reviewed like code.
+  demod, M5). Flowgraphs are versioned code — reviewed like code.
 - **SDR roles (supported set; F4-1 level log, Marshal 2026-11-23):** the
   OOB TX is a supported set — HackRF One clone, ADALM-Pluto (range-hacked),
   LibreSDR (AD9363-family, as in the Hardware list P3-4). The primary is chosen at the G0.5 bench by the
@@ -55,5 +55,6 @@ this file is your slice. You own everything between the mux and the coax.
 ## Handoffs
 
 Stream formats and budgets → **oob-architect** and **oob-dev-core**.
-Bench evidence and canary → **oob-qa**. Upstream RX and STARFONE →
-stretch, post-G4, with **oob-pm** scheduling.
+Bench evidence and canary → **oob-qa**. Upstream RX (STARVUE) →
+committed as M5/G5, with **oob-pm** scheduling under the G5 entry criteria.
+STARFONE → stretch (S1), post-G4.

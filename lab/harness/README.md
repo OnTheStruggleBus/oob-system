@@ -18,10 +18,32 @@ python3 -m lab.harness lab/harness/experiments/auth_ocr.toml --mock-capture
 ```
 
 Writes `lab/captures/auth-smoke/<YYYY-MM-DDTHHMMSSZ>/verdict.json`.
-`--mock-capture` copies the pre-canned fixtures under
-`lab/harness/fixtures/auth_ocr/` into the run directory; without it, the
-runner waits for the real capture rig (#45) to drop files and times out
-as INCOMPLETE if none appear.
+`--mock-capture` (or `OOB_HARNESS_MOCK_CAPTURE=1`) makes the whole run a
+**mock run**. The inject goes to the mock admin API, the captures are the
+pre-canned fixtures under `lab/harness/fixtures/auth_ocr/`, and
+`verdict.json` records `"mock": true`. The two halves are never mocked
+separately, and nothing falls back to a mock.
+
+Without the flag, the runner needs a real inject. Today that always ends
+as INCOMPLETE, because the admin API client (#27) does not exist yet. Any
+capture files already in the run directory are not judged, since nothing
+was injected.
+
+### Exit codes
+
+| Exit | Verdict | Meaning |
+| --- | --- | --- |
+| 0 | `PASS` | The predicate looked at the captures and said yes. |
+| 1 | `FAIL` | The predicate looked at the captures and said no. |
+| 3 | `INCOMPLETE` | Everything else: refused inject, missing or unreadable capture, unusable experiment file, bad predicate argument, internal error. The reason is on the `RESULT:` line or in `verdict.json`. |
+
+If the experiment file itself is unusable, or the run directory cannot be
+written, the reason is printed and there is no `verdict.json`.
+
+The code is the verdict's even when the console is gone, such as a log
+pipe that closed. `python3 -m lab.harness` on a Python that cannot load
+the harness (older than 3.11, no `tomllib`) also exits 3. A usage error on
+the command line exits 2.
 
 ## Seams
 
@@ -34,8 +56,9 @@ Per the oob-architect design note on #190 (comment #7826281725):
 
 The runner refuses `pull-seam` unless `OOB_HARNESS_LAB_MODE=1` is set
 (F6-11 / F6-10). The scaffold ships refusing stubs for both the real
-admin API (#27 pending) and the real seam dial-in (#191); mocks drive
-the worked example.
+admin API (#27 pending) and the real seam dial-in (#191). The mock admin
+API drives the worked example, on an explicit mock run only. `pull-seam`
+has no mock, so `--mock-capture` does not change its refusal.
 
 ## Experiment file (TOML)
 
@@ -43,7 +66,13 @@ See `lab/harness/experiments/auth_ocr.toml`. Required fields: `name`,
 `description`, `[inject]` (seam + template + args), `[capture]` (kinds
 + timeout), `[predicate]` (name + args). Optional: `status_label`
 (`documented` or `hypothesized`, default `hypothesized`), `fixtures`
-under `[capture]` for the mock path.
+under `[capture]`, which a mock run needs and which must hold a file for
+every kind listed.
+
+Types are checked, not converted: `kinds` is a list of names, `timeout_s`
+a finite number above 0, and `args` tables hold JSON values. A predicate's
+`needle` or `regex` must be a non-empty string, and `hashes` a list of
+lowercase hex SHA-256 digests.
 
 ## Verdict JSON schema
 
@@ -57,9 +86,17 @@ under `[capture]` for the mock path.
 - `status_label` — `documented` or `hypothesized`. **Never
   `verified`:** promotion to `verified` happens only in a separate
   `oob-msg` catalog PR referencing a committed capture (AGENTS.md §5,
-  F6-6 / F6-7).
+  F6-6 / F6-7). A mock run always writes `hypothesized`, whatever the
+  experiment declares (#190 design note §4).
+- `mock` — `true` for a mock run, else `false`. **A verdict with
+  `"mock": true` is never box evidence.**
 - `verdict` — `PASS` / `FAIL` / `INCOMPLETE`.
 - `reason` — empty on PASS.
+
+`harness_version` goes up when the shape or meaning of this file changes.
+`0.2.0` added `mock`. A `0.1.0` verdict has no such field, and that
+version could mock the inject without saying so, so do not use one as box
+evidence.
 
 See `docs/runbook/2026-12-17-lab-harness-scaffold.md` for the walk-through.
 

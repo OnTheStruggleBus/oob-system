@@ -123,7 +123,7 @@ architecture — period-faithful *and* proven. Top-level sections:
 | Code Download | KLS/DLS console | W6/W8 |
 | Guide | EPG inserter config | W8 |
 | PHY / OOB | OM 1000/2000 front panel | W1 |
-| Return Path | STARVUE II / STARFONE status | W7/S1 |
+| Return Path | STARVUE II / STARFONE status | W7 (M5; STARFONE S1) |
 | Interconnect | (hubs — period interconnects) | S2 |
 | Ops & Monitoring | DAC event/alarm logs | all |
 | System | DAC system parameters | — |
@@ -329,11 +329,11 @@ guide renders, are set out in the
   settings, editable at runtime (ADR-003); the server refuses any
   configuration that starves C0 system.
 
-### 4.11 Return Path (S1 stretch, present but dormant until W7)
+### 4.11 Return Path (M5, present but dormant until W7)
 
 - STARVUE demod monitor (burst log, d 13 socket states, d 12 sign-on
   state machine — `MAC CONNECT → … → WAIT_SO_ACK → RUNNING` — scraped per
-  box), STARFONE modem bank status, poll/purchase ledger, power-leveling
+  box), STARFONE modem bank status (stretch S1), poll/purchase ledger, power-leveling
   attempt tracking per unit (mirrors the DAC's Power Leveling Attempts
   field), non-participating dial counts for Fone-Way units.
 
@@ -387,7 +387,7 @@ guide renders, are set out in the
 | **C2** | — | Retired with M3/G3 per ADR-007; no encryption panel is in committed scope |
 | **C3** | M4 | Code Download |
 | **C4** | M6 | Guide, Ops & Monitoring polish, wallboard |
-| **C5** | S1/S2 | Return Path, Interconnect |
+| **C5** | M5 (Return Path); S2 (Interconnect) | Return Path, Interconnect |
 
 **Applet names (ADR-005, accepted 2026-12-11; primary set reshaped
 2026-12-12)** map onto the phase rows above. After the ADR-005

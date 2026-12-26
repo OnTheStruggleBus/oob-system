@@ -13,8 +13,10 @@ Builtins:
 * ``composite_hash_in(hashes)`` — the ``front-panel-composite``
   capture's SHA-256 is in the set.
 
-Unknown predicate names raise :class:`PredicateError`. New predicates
-register themselves via :func:`register`.
+A predicate returns ``False`` only when it looked and the answer was no.
+An unknown name, a bad argument, or a capture that is absent or not text
+raises :class:`PredicateError`, which the runner records as INCOMPLETE
+(R207-2). New predicates register themselves via :func:`register`.
 """
 
 from __future__ import annotations
@@ -25,8 +27,12 @@ from typing import Callable
 from .capture import CaptureRead
 
 
+# Capture digests are lowercase hex SHA-256; anything else never matches.
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
+
+
 class PredicateError(ValueError):
-    pass
+    """The predicate could not be evaluated; this is not a "no"."""
 
 
 Predicate = Callable[[list[CaptureRead], dict], "tuple[bool, str]"]
@@ -52,54 +58,74 @@ def names() -> list[str]:
     return sorted(_REGISTRY)
 
 
+def _text_arg(predicate: str, args: dict, key: str) -> str:
+    """A non-empty string argument (an empty one would match anything)."""
+    if key not in args:
+        raise PredicateError(f"{predicate}: missing arg {key!r}")
+    value = args[key]
+    if not isinstance(value, str) or not value:
+        raise PredicateError(
+            f"{predicate}: {key} must be a non-empty string, got {value!r}"
+        )
+    return value
+
+
+def _of_kind(captures: list[CaptureRead], kind: str) -> list[CaptureRead]:
+    found = [c for c in captures if c.kind == kind]
+    if not found:
+        raise PredicateError(f"no {kind} capture was read")
+    return found
+
+
+def _texts(captures: list[CaptureRead], kind: str) -> list[str]:
+    texts = [c.text for c in _of_kind(captures, kind)]
+    if None in texts:
+        raise PredicateError(f"{kind} capture is not UTF-8 text")
+    return [t for t in texts if t is not None]
+
+
 def _ocr_contains(
     captures: list[CaptureRead], args: dict
 ) -> tuple[bool, str]:
-    try:
-        needle = str(args["needle"])
-    except KeyError as exc:
-        raise PredicateError("ocr_contains: missing arg 'needle'") from exc
-    ocr = [c for c in captures if c.kind == "front-panel-ocr"]
-    if not ocr:
-        return False, "no front-panel-ocr capture was read"
-    for cap in ocr:
-        if cap.text is not None and needle in cap.text:
-            return True, ""
+    needle = _text_arg("ocr_contains", args, "needle")
+    if any(needle in text for text in _texts(captures, "front-panel-ocr")):
+        return True, ""
     return False, f"needle {needle!r} not found in front-panel-ocr capture"
 
 
 def _rs232_matches(
     captures: list[CaptureRead], args: dict
 ) -> tuple[bool, str]:
+    regex = _text_arg("rs232_matches", args, "regex")
     try:
-        regex = str(args["regex"])
-    except KeyError as exc:
-        raise PredicateError("rs232_matches: missing arg 'regex'") from exc
-    pat = re.compile(regex)
-    logs = [c for c in captures if c.kind == "rs232"]
-    if not logs:
-        return False, "no rs232 capture was read"
-    for cap in logs:
-        if cap.text is not None and pat.search(cap.text):
-            return True, ""
+        pat = re.compile(regex)
+    except (re.error, OverflowError, RecursionError) as exc:
+        raise PredicateError(
+            f"rs232_matches: invalid regex {regex!r}: {exc}"
+        ) from exc
+    if any(pat.search(text) for text in _texts(captures, "rs232")):
+        return True, ""
     return False, f"regex {regex!r} did not match any rs232 capture"
 
 
 def _composite_hash_in(
     captures: list[CaptureRead], args: dict
 ) -> tuple[bool, str]:
-    try:
-        hashes = set(args["hashes"])
-    except KeyError as exc:
+    if "hashes" not in args:
+        raise PredicateError("composite_hash_in: missing arg 'hashes'")
+    hashes = args["hashes"]
+    if (
+        not isinstance(hashes, list)
+        or not hashes
+        or not all(isinstance(h, str) and _SHA256_RE.fullmatch(h) for h in hashes)
+    ):
         raise PredicateError(
-            "composite_hash_in: missing arg 'hashes'"
-        ) from exc
-    comp = [c for c in captures if c.kind == "front-panel-composite"]
-    if not comp:
-        return False, "no front-panel-composite capture was read"
-    for cap in comp:
-        if cap.sha256 in hashes:
-            return True, ""
+            "composite_hash_in: hashes must be a non-empty list of lowercase "
+            f"hex SHA-256 digests, got {hashes!r}"
+        )
+    comp = _of_kind(captures, "front-panel-composite")
+    if any(cap.sha256 in hashes for cap in comp):
+        return True, ""
     return (
         False,
         "front-panel-composite sha256 "
