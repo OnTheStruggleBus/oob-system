@@ -86,7 +86,7 @@ Check the gate on every issue. The gate plan in [`docs/Project Milestones & Stag
 
 You can write changes yourself or work with your own agent. An agent acts as one role for the task (AGENTS.md §13). Contributors use their own GitHub identity in either case.
 
-- Add an `Oob-Role:` trailer to each agent commit. Use the role that did the work, such as `oob-dev-core`, `oob-dev-rf`, or `oob-dev-console`. Use `orchestrator` for the main session that routes work between roles.
+- Add an `Oob-Role:` trailer to each agent commit. Use the role that did the work, such as `oob-dev-core`, `oob-dev-rf`, or `oob-dev-console`. Use `orchestrator` for the main session that routes work between roles, or `oob-bench` when that session is a bench session (AGENTS.md §14).
 - For each non-merge commit written directly by a human and carrying no role trailer, record `<sha> → @<github-login>` under **Review routing**. Missing author attribution is a review finding.
 - Reviewers check the trailers and human author mappings against `git log --no-merges`. A reviewer and the reviewing role must be independent of the work (AGENTS.md §6, rule 2).
 - If you launch subagents, use the launcher that matches the step in `.claude/agents/<role>.md` or `.codex/agents/<role>.toml`. Each subagent run keeps one role.

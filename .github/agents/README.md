@@ -39,8 +39,9 @@ on the issue. Only **oob-qa** (bugs and fixes) and **oob-architect**
 Marshal directly while he works. In a new session, say "start a bench
 session for #N"; the session then loads
 [`oob-bench.agent.md`](oob-bench.agent.md) and works as that role until he
-ends it. From a terminal, `claude --agent oob-bench` does the same. It
-guides, checks and records. It never starts a transmitter.
+ends it. From a terminal, `claude --agent oob-bench` does the same. Start
+either from a checkout of current `dev`: `main` has the role only after the
+next rollup. It guides, checks and records. It never starts a transmitter.
 
 ## The Oob project board
 

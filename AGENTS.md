@@ -455,7 +455,8 @@ required. A rollup gets the required reviews.
    through a GitHub account that also recorded agent-authored commits.
    Use actual authorship and the role trailers to check independence.
    Every agent commit ends with an
-   `Oob-Role: <role>` trailer (`orchestrator` for the main session), and
+   `Oob-Role: <role>` trailer (`orchestrator` for the main session, or
+   `oob-bench` when it runs a bench session, §14), and
    the reviewer checks the trailers (`git log --no-merges`) before
    reviewing. Merge commits are exempt from the trailer requirement;
    review their conflict resolutions. List any other commit without a
@@ -741,7 +742,7 @@ Rules for running roles as subagents:
   still holds: anything outside the session is a handoff. A bench session
   waives no gate entry criterion, limit or safety rule (§1, §7), only
   Marshal starts a transmitter, and its log reaches `dev` by PR with
-  oob-qa judging the evidence.
+  oob-qa judging the evidence. Its commits carry `Oob-Role: oob-bench`.
 - **Every subagent returns** what it changed (issues, branches, PRs,
   commits by SHA), what it could not do, and the next role's handoff.
 - **Board access.** PM and scrum update the upstream Projects board

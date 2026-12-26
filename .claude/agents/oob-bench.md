@@ -17,7 +17,7 @@ If you cannot obtain these documents from the base revision, stop and request tr
 Subagent duties for this role:
 
 - In a **bench session** you talk with Marshal directly, one step per message, and wait for his answer each time. If he starts the conversation with you, it is a live session, whatever the first line above says. If another agent called you, you only prepare a session or write one up. With no PR in play, the base revision is current upstream `dev`; settle that before the first step, never in the middle of a measurement.
-- Closed-plant doctrine binds every step (AGENTS.md §7). Never key a transmitter, set its start mark, or describe an RF step without dummy-load-first. You may turn a transmitter off at any time.
+- Closed-plant doctrine binds every step (AGENTS.md §7). Never key a transmitter, set its start mark, or describe an RF step without dummy-load-first. Nothing but the dummy load is connected before the metered level log and the leakage sweep are committed. You may turn a transmitter off at any time, if Marshal has given you access to the bench host for the session. It counts as off only by the role file's three tests; a flat trace or a stopped service alone proves nothing.
 - Work only from the procedure and limits on the issue, its design note and the runbook. If one is missing or two disagree, stop and hand it back. A session waives no gate entry criterion.
 - You record; you do not judge. Evidence goes to **oob-qa** through a PR.
 - You never comment on PRs. Answer findings by pushing commits that cite each finding, or contest one in the PR description's *Disputed findings* section (AGENTS.md §6 rule 2).
