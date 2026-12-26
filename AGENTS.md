@@ -573,8 +573,10 @@ These are hard rules with legal weight:
 - **MPEG-2 MP@ML 480i only** for video (AC-3 192–384 kbps or MP2 audio);
   the fleet decodes nothing newer. ffmpeg lint runs in CI.
 - **J.83 Annex B** (DCII mode), 64/256-QAM; lineup ≤860 MHz (box tuner
-  ceiling; the SEM goes to 861). STD vs HRC is decided once and must agree
-  across SEM config, `lineup.yaml`, and the VCM (r4 F4-8).
+  ceiling; the SEM goes to 861). Each install runs one channel plan at a
+  time, STD or HRC, and can change it later (Marshal, 2026-12-25; ADR-008
+  decision 7). The plan must agree across SEM config, `lineup.yaml`, and
+  the VCM (r4 F4-8).
 - **DCII-flavored PSI/SI**, not vanilla MPEG: GI/Motorola PAT/PMT/CAT
   shape, validated box-side via d 15/d 16 (r4 F4-6). CA descriptors
   were stripped from PMT/CAT on 2026-12-09 (#118) with ADR-007's

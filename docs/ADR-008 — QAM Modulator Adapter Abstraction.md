@@ -153,6 +153,23 @@ Forces:
    refuse a lineup above 860 MHz on any backend; a backend's
    `capability.frequency_range_mhz` must fully contain the lineup.
 
+   > **Note (2026-12-25), Marshal's ruling.** "Decided once per install" now
+   > reads **one plan at a time, chosen per install and changeable later**. In
+   > the orchestrator session he said "STD is fine but make sure its
+   > selectable, some home labs might have both or add both". He then chose
+   > this option: "One plan at a time, switchable whenever you like. Each lab
+   > picks STD or HRC and can change later. The headend works out the new
+   > frequencies, shows a preview, and can undo the switch."
+   >
+   > - **Unchanged:** the SEM, the lineup and the VCM must always agree, and a
+   >   save that breaks that is refused.
+   > - **STD** is the default (Reproduction Plan §8), and it is the plan of
+   >   Marshal's own plant.
+   > - **Both plans on one cable at the same time** is not part of this. It
+   >   stays possible later, and would need its own decision.
+   > - **Not built yet.** The design is §2c of the
+   >   [design note on #26](https://github.com/OnTheStruggleBus/oob-system/issues/26#issuecomment-7117577452).
+
 ## Consequences
 
 - `oob-mux` does not change; its TS-shape output is identical for both
