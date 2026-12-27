@@ -6,6 +6,10 @@ ADALM-Pluto (range-hacked) or LibreSDR. Which of them is the primary is the
 G0.5 bench's decision, by the F4-1 level log. The service runs on the host
 and not in a container (ADR-002 decision 6, r6 F6-9).
 
+**The bench radio is a B220, not a networked LibreSDR, and this service cannot
+drive it yet.** That is
+[#230](https://github.com/OnTheStruggleBus/oob-system/issues/230).
+
 **Installing keys nothing.** The shipped config runs the null sink: no
 radio, no RF. A radio transmits only after you write `closed_plant = true`
 in the config *and* start the service by hand.
@@ -192,8 +196,16 @@ python3 /opt/oob/flowgraphs/oob_tx_service.py check
 | Radio check | on the USB bus and answers a descriptor request | the same | its `iiod` answers a version request on TCP 30431 |
 | If the check fails | one USB reset, then failure | one USB reset, then failure | failure; there is no USB reset, so check power, cable and address |
 | Look at it yourself, as root | `lsusb -d 1d50:6089`, `hackrf_info` | `lsusb -d 0456:b673`, `iio_info -S usb` | `iio_info -u ip:<address>` |
+| Frequency check | **cannot say**: its driver only repeats what it was told. The service warns and goes on, and you look at the instrument | asked before anything is sent, right after the start, and every 10 s | the same as the Pluto |
 | Before first use | `gain` steps the TX VGA; the RF amp stays off | needs the AD9364 range hack at every hunt carrier | level is metered like the others |
 
+- **The frequency check shows what the radio is set to**, within 10 Hz. It does
+  not show that the carrier is there, that it is clean, or that the radio's own
+  clock is right. Only the instrument shows that, for every radio
+  ([#228](https://github.com/OnTheStruggleBus/oob-system/issues/228)).
+- **A change during a run can last about 10 s** before the service notices it and
+  turns the transmitter off. It does not notice another program changing the
+  gain.
 - **Check who can open a USB radio.** With the service stopped, replug the
   radio after installing the rule (or run `udevadm trigger`), take its bus
   and device number from `lsusb`, and look:
@@ -249,8 +261,29 @@ Nothing else may transmit without the filter.
 3. Set `device`, keep `gain = 0.0`, and add `closed_plant = true`. For now
    that line is your statement that step 1 is true. The service cannot check
    it.
-4. `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed`,
-   and meter the level at the load. The gain is read only at a start, so each
+4. Start it, still at gain 0:
+
+   ```text
+   touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed
+   ```
+
+   Then see what the radio says about its frequency:
+
+   ```text
+   journalctl -u oob-tx --invocation=0 -o cat --no-pager | grep -i frequency
+   ```
+
+   - `frequency confirmed` with your carrier: go on.
+   - `WARNING: frequency NOT confirmed`: this radio cannot say. Go on only as far
+     as the next check.
+   - `frequency not right`, or `gave no frequency`: it did not start. See
+     [the frequency is wrong](#the-frequency-is-wrong).
+
+   **Now look at the instrument, with every radio.** You should see the carrier at
+   the frequency in `freq_mhz`, and nowhere else. If you do not, stop the service.
+   Do this before you raise the gain or leave the transmitter alone.
+
+   Then meter the level at the load. The gain is read only at a start, so each
    step up is a full cycle:
 
    ```text
@@ -367,7 +400,7 @@ It stays off in every case. Look at the plant before you start it again.
 | --- | --- |
 | `inactive` | the run's `RESULT` was `PASS`, or it was stopped before the flowgraph was running |
 | `systemctl start` says `Assertion failed on job for oob-tx.service` | nobody set the mark for this start. Look at the plant, then `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed` |
-| `failed`, status 1 | the run's `RESULT` was `FAIL`, or the radio could not be opened; the journal says why. After a stop, "endpoint never connected" is normal while there is no `oob-mux` endpoint. `watchdog:` means that the radio died |
+| `failed`, status 1 | the run's `RESULT` was `FAIL`, or the radio could not be opened; the journal says why. After a stop, "endpoint never connected" is normal while there is no `oob-mux` endpoint. `watchdog:` means that the radio died. `frequency` means [the frequency is wrong](#the-frequency-is-wrong) |
 | `failed`, status 69 | the radio is missing, silent, used by another program, or left the bus during the check; the journal says which |
 | `failed`, status 78 | the config is refused: no closed-plant statement, a bad carrier, an unknown key |
 | `failed`, status 2 | GNU Radio is not installed for `/usr/bin/python3` |
@@ -395,6 +428,34 @@ It stays off in every case. Look at the plant before you start it again.
   `systemctl soft-reboot` does not.
 - `systemctl show -P Restart oob-tx` must say `no`. Anything else comes from a
   drop-in (`systemctl cat oob-tx` shows it); remove it before you key.
+
+### The frequency is wrong
+
+The service turned the transmitter off, or never started it, because the radio is
+not on the frequency you asked for, or did not say. The journal line gives both
+frequencies.
+
+**Keep the dummy load on. Cut the radio's power before you touch an RF
+connector.** The radio still has power and may give off a weak signal by itself.
+
+| In the journal | What happened | What to do |
+| --- | --- | --- |
+| `frequency not right: asked … Hz, radio reports … Hz` | the radio refused the change or moved it. Nothing was sent | see what the radio allows (below) |
+| `frequency not right: … gave no frequency` | the radio did not answer the question. Nothing was sent | check its power and cable |
+| `frequency: asked … Hz, radio reports … Hz; ending the run` | it changed after the start. Until then it may have transmitted there, for up to about 10 s | look for another program or machine that uses the radio |
+| `frequency: … gave no frequency …; asking again` | one lost answer. The run goes on | nothing, unless it comes often |
+| `Timeout (0:00:10)!`, then lines with `in problem` | the radio never answered, and the program ended itself without shutting the radio down | **treat the radio as still transmitting**: look at the instrument, or cut its power |
+
+Some Pluto and LibreSDR firmware stops at 325 MHz, above all our carriers. This
+command only reads. With the service stopped, give it the radio's address,
+`ip:<address>` or, for a Pluto, `usb:`:
+
+```text
+iio_attr -u ip:<address> -c ad9361-phy altvoltage1 frequency_available
+```
+
+You should see three numbers, `[lowest step highest]` in Hz. If your carrier is
+below the lowest, this radio cannot be used as it is.
 
 The **watchdog** ends a run whose radio falls 10 s behind the carrier. A
 radio that stops is caught in about 10 s and one at 90 % of the rate in about
@@ -602,6 +663,8 @@ found a program of another name that had the USB node open.
 - the node's owner, mode and access list with a real HackRF One and a real
   Pluto, which `iio_info` in Debian's rule has to recognise
 - how long opening each radio takes, against the 60 s limit
+- the frequency check: that a real radio's answer is right, how long one answer
+  takes, and that asking every 10 s leaves no gap in the signal
 - a 24 h run with the watchdog on
 - how each driver really fails when its radio is unplugged; the watchdog's
   two signs come from reading the driver source
@@ -625,6 +688,10 @@ found a program of another name that had the USB node open.
   quick starts refused a start without using up its mark, so the unit turns
   that limit off. A start that failed even earlier left its mark too
   (R208-Q14), so the start command ends in `rm -f`.
+- *Nobody asked the radio where it was.* SoapyPlutoSDR ignores a refused
+  frequency, and UHD moves one without an error, so the service could have
+  transmitted on an old frequency and reported a normal start (#228). It now
+  asks before it sends anything.
 - *An early INT was lost.* It reached Python during its imports and the start
   went on. The signals now wait until the script is ready for them.
 - *A signal while a driver call was blocked* ended the watchdog and left the

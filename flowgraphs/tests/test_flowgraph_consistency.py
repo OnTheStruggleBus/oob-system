@@ -353,7 +353,7 @@ class _Clock:
 
 
 class _FakeRun:
-    """The ``(tb, src)`` pair build() returns, on a fake clock: packets
+    """The ``tb`` and ``src`` that build() returns, on a fake clock: packets
     arrive at the carrier rate, except while frozen (they catch up after).
     """
 
@@ -410,7 +410,7 @@ class RunnerMainWatchdog(unittest.TestCase):
         run = _FakeRun(clock, **fake)
         out = io.StringIO()
         with mock.patch.object(run_oob_tx.ps, "HAVE_GR", True), \
-                mock.patch.object(run_oob_tx, "build", lambda a: (run, run)), \
+                mock.patch.object(run_oob_tx, "build", lambda a: (run, run, None)), \
                 mock.patch.object(run_oob_tx, "time", clock), \
                 mock.patch.object(run_oob_tx, "signal") as self.signal, \
                 mock.patch.object(run_oob_tx, "stop_signals") as stop_signals, \
@@ -537,7 +537,7 @@ class RunnerProcess(unittest.TestCase):
             def log_line(self): return "fake"
         def build(a):
             at("build")
-            return Fake(), Fake()
+            return Fake(), Fake(), None
         run_oob_tx.build = build
         sys.exit(run_oob_tx.main(["--watchdog", "2.5"]))
         """

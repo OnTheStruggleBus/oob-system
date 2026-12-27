@@ -33,6 +33,23 @@ SoapySDR is the default RF path because it is plug and play across
 radios (Marshal, 2026-11-28: "Let's keep SoapySDR to keep things plug and
 play, it's a 'bring what you have' kind of project.").
 
+**Frequency check (#228).** A driver can refuse or move a frequency without
+an error, so the radio is asked which one it is on before anything is sent,
+with its gain at 0, and once more right after the start. A wrong answer, or
+none, ends the run as failed; nothing starts it again.
+
+=================== ================================== =======================
+``pluto``           the radio's own answer             also every 10 s of a run
+``uhd``             what UHD worked out while tuning;  at the start only
+                    later reads never ask the radio
+``hackrf``          the driver repeats what it was     a warning: NOT confirmed
+                    told
+``osmosdr, iio``    not examined                       a warning: NOT confirmed
+=================== ================================== =======================
+
+It shows what the radio is set to, not that a clean carrier is there: look at
+the instrument. The ``.grc`` has no such check, so use this runner for RF.
+
 **Closed plant (AGENTS.md §7).** An RF sink opens only with
 ``--closed-plant``, the operator's statement that the TX port is into a
 75-ohm dummy load or terminated loopback with the level log committed. Only
@@ -73,6 +90,7 @@ pass-through are placeholders until O7 (SCTE 55-1) or the oracle fallback.
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import math
 import os
 import signal
@@ -141,48 +159,43 @@ def build(args):  # pragma: no cover - needs GNU Radio
     amp = blocks.multiply_const_cc(args.amplitude)
     tb.connect(src, coder, unpack, mapper, rrc, amp)
 
-    sink = make_sink(args, samp_rate, gr, blocks)
-    sinks = sink if isinstance(sink, tuple) else (sink,)
+    sinks, radio = make_sink(args, samp_rate, gr, blocks)
     tb.connect(amp, *sinks)
     # Python-implemented blocks (the pull source, the coding slot) must stay
     # referenced from Python for the flowgraph's life: if their wrappers are
     # collected when build() returns, the scheduler threads touch freed
     # objects and the process segfaults at start (seen on macOS, GR 3.10.12).
     tb._oob_blocks = (src, coder, unpack, mapper, rrc, amp, *sinks)
-    return tb, src
+    return tb, src, radio
 
 
-def make_sink(args, samp_rate, gr, blocks):  # pragma: no cover - needs GNU Radio
+def make_sink(args, samp_rate, gr, blocks):
+    """The sink's blocks, and its ``FrequencyCheck`` if the radio can answer."""
     freq = args.freq_mhz * 1e6
     if args.sink == "null":
         return (blocks.throttle(gr.sizeof_gr_complex, samp_rate, True, 0),
-                blocks.null_sink(gr.sizeof_gr_complex))
+                blocks.null_sink(gr.sizeof_gr_complex)), None
     if args.sink == "file":
         return (blocks.throttle(gr.sizeof_gr_complex, samp_rate, True, 0),
-                blocks.file_sink(gr.sizeof_gr_complex, args.file, False))
+                blocks.file_sink(gr.sizeof_gr_complex, args.file, False)), None
     if args.sink == "uhd":
         from gnuradio import uhd
 
         s = uhd.usrp_sink(args.device_args or "", uhd.stream_args(cpu_format="fc32", channels=[0]))
-        s.set_samp_rate(samp_rate)
-        s.set_center_freq(freq, 0)
-        s.set_gain(args.gain, 0)
-        s.set_antenna("TX/RX", 0)
-        return s
+        return (s,), tune_uhd(s, args, samp_rate)
     if args.sink in ("hackrf", "pluto"):
         from gnuradio import soapy
 
         s = soapy.sink(soapy_device(args), "fc32", 1, args.device_args, "", [""], [""])
+        if args.sink == "pluto":
+            return (s,), tune_pluto(s, args, samp_rate)
         s.set_sample_rate(0, samp_rate)
         s.set_frequency(0, freq)
-        if args.sink == "hackrf":
-            s.set_bandwidth(0, 0)
-            s.set_gain(0, "AMP", False)
-            s.set_gain(0, "VGA", min(max(args.gain, 0.0), 47.0))
-        else:
-            s.set_bandwidth(0, 2e6)
-            s.set_gain(0, min(max(args.gain, 0.0), 89.0))
-        return s
+        s.set_bandwidth(0, 0)
+        s.set_gain(0, "AMP", False)
+        s.set_gain(0, "VGA", min(max(args.gain, 0.0), 47.0))
+        warn_unconfirmed(args, "this radio's driver only repeats what it was told")
+        return (s,), None
     if args.sink == "osmosdr":
         import osmosdr
 
@@ -196,7 +209,8 @@ def make_sink(args, samp_rate, gr, blocks):  # pragma: no cover - needs GNU Radi
         s.set_if_gain(min(max(args.gain, 0.0), 47.0), 0)
         s.set_bb_gain(0, 0)
         s.set_bandwidth(0, 0)
-        return s
+        warn_unconfirmed(args, "nobody has examined what this driver reports")
+        return (s,), None
     if args.sink == "iio":
         from gnuradio import iio
 
@@ -207,8 +221,120 @@ def make_sink(args, samp_rate, gr, blocks):  # pragma: no cover - needs GNU Radi
         s.set_samplerate(int(samp_rate))
         s.set_attenuation(0, float(args.attenuation_db))
         s.set_filter_params("Auto", "", 0, 0)
-        return s
+        warn_unconfirmed(args, "nobody has examined what this driver reports")
+        return (s,), None
     raise SystemExit(f"unknown sink {args.sink}")
+
+
+# --- the frequency check (#228) ----------------------------------------------
+
+#: Hz the radio's answer may differ from what it was told. The AD936x tunes in
+#: steps under 1 Hz at our carriers and its driver reports in steps of 2 Hz, so
+#: a right answer is about 2 Hz off at most. The closest two hunt carriers are
+#: 350,000 Hz apart. The error of the radio's own clock is not in its answer.
+FREQ_TOLERANCE_HZ = 10
+
+#: Seconds one answer may take before the process is ended.
+FREQ_READ_S = 10
+
+#: Seconds between two questions during a run.
+FREQ_EVERY_S = 10
+
+
+def usable_frequency(reported: float) -> bool:
+    """SoapyPlutoSDR returns 0 for a read that failed."""
+    return math.isfinite(reported) and reported > 0
+
+
+def right_frequency(asked_hz: float, reported: float) -> bool:
+    return abs(reported - asked_hz) <= FREQ_TOLERANCE_HZ
+
+
+class FrequencyCheck:
+    """Asks the radio which frequency it is on. ``repeats`` says whether its
+    answer is still a real one during a run."""
+
+    def __init__(self, args, read, repeats: bool) -> None:
+        self.asked_hz = round(args.freq_mhz * 1e6)
+        self.repeats = repeats
+        self.unanswered = False  # the last problem was a missing answer
+        self.reported = 0.0
+        self._read = read
+
+    def problem(self) -> str | None:
+        """What is wrong with the radio's frequency, or None."""
+        asked = f"asked {self.asked_hz} Hz"
+        # gr-soapy holds the GIL while the driver waits for the radio, so
+        # neither a Python thread nor the watchdog could end a read that hangs.
+        # This can: it needs no GIL. Not SIGALRM, whose cancelling could undo
+        # the time limit that a stop signal has just set (R208-Q9).
+        faulthandler.dump_traceback_later(FREQ_READ_S, exit=True, file=2)
+        try:
+            self.reported = float(self._read())
+        except Exception as e:  # noqa: BLE001 - whatever the driver raises
+            self.unanswered = True
+            return f"{asked}, but the radio gave no frequency ({type(e).__name__}: {e})"
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+        self.unanswered = not usable_frequency(self.reported)
+        if self.unanswered:
+            return f"{asked}, but the radio gave no frequency (it answered {self.reported:g})"
+        if not right_frequency(self.asked_hz, self.reported):
+            return f"{asked}, radio reports {self.reported:.0f} Hz"
+        return None
+
+    def tune(self, set_frequency, hint: str = "") -> None:
+        """Tune the radio and make sure it did, or end the program. Call it
+        with the gain at 0 and everything else set: nothing is sent yet."""
+        print(f"qpsk_oob_tx: asking the radio for its frequency; if no answer comes in "
+              f"{FREQ_READ_S} s, this program ends itself (\"Timeout\")", file=sys.stderr, flush=True)
+        try:
+            set_frequency(float(self.asked_hz))
+        except Exception as e:  # noqa: BLE001 - UHD: the oscillator did not lock
+            why = f"asked {self.asked_hz} Hz, but the radio refused it ({type(e).__name__}: {e})"
+        else:
+            why = self.problem()
+        if why:
+            raise SystemExit(
+                f"qpsk_oob_tx: frequency not right: {why}. The start is refused and nothing was "
+                f"sent.{hint} The radio still has power and may give off a weak signal: keep the "
+                "dummy load on, and cut the radio's power before you touch an RF connector.")
+        print(f"qpsk_oob_tx: frequency confirmed: asked {self.asked_hz} Hz, radio reports "
+              f"{self.reported:.0f} Hz" + ("" if self.repeats else " (checked at the start only)"),
+              file=sys.stderr, flush=True)
+
+
+def tune_pluto(s, args, samp_rate: float) -> FrequencyCheck:
+    """SoapyPlutoSDR drops the radio's refusal of a frequency, but its
+    read-back asks the radio."""
+    s.set_gain(0, 0.0)  # the lowest: another program may have left more
+    s.set_sample_rate(0, samp_rate)
+    s.set_bandwidth(0, 2e6)
+    radio = FrequencyCheck(args, lambda: s.get_frequency(0), repeats=True)
+    radio.tune(lambda hz: s.set_frequency(0, hz),
+               " Some radio firmware stops at 325 MHz. To see what this radio allows: iio_attr -u "
+               "<its address> -c ad9361-phy altvoltage1 frequency_available.")
+    s.set_gain(0, min(max(args.gain, 0.0), 89.0))
+    return radio
+
+
+def tune_uhd(s, args, samp_rate: float) -> FrequencyCheck:
+    """UHD raises an error if the oscillator does not lock, and moves a
+    frequency outside the radio's range without one. Its read-back is the
+    number it stored then, so it proves nothing later on."""
+    s.set_gain(0, 0)
+    s.set_samp_rate(samp_rate)
+    s.set_antenna("TX/RX", 0)
+    radio = FrequencyCheck(args, lambda: s.get_center_freq(0), repeats=False)
+    radio.tune(lambda hz: s.set_center_freq(hz, 0))
+    s.set_gain(args.gain, 0)
+    return radio
+
+
+def warn_unconfirmed(args, why: str) -> None:
+    print(f"qpsk_oob_tx: WARNING: frequency NOT confirmed: {why}. Look for the carrier at "
+          f"{args.freq_mhz} MHz on the instrument before you raise the gain or leave it alone.",
+          file=sys.stderr, flush=True)
 
 
 IIO_DEFAULT_URI = "ip:192.168.2.1"
@@ -305,33 +431,47 @@ def main(argv=None) -> int:
         # ends the process even so.
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
         signal.alarm(OPEN_S)
-    tb, src = build(a)
+    tb, src, radio = build(a)
     stop = stop_signals.Catcher(TEARDOWN_S if a.watchdog > 0 else 0)
     if stop.by:
         return EXIT[FAIL]
     tb.start()
+    t0 = time.monotonic()
+    fault, kind = radio.problem() if radio else None, "frequency"
     if a.watchdog > 0:
         signal.alarm(0)
-    notify_ready()
-    t0 = time.monotonic()
+    if not fault:
+        notify_ready()
+    next_check, missed = t0 + FREQ_EVERY_S, False
     progress = ProgressTracker(t0)
     watchdog = Watchdog(a.watchdog, rate, a.n)
-    fault = None
-    while not stop.by and (a.duration <= 0 or time.monotonic() - t0 < a.duration):
+    while not fault and not stop.by and (a.duration <= 0 or time.monotonic() - t0 < a.duration):
         time.sleep(0.2)
         now, packets = time.monotonic(), src.packets()
         progress.sample(now, packets)
         if a.watchdog > 0:
-            fault = watchdog.sample(now - t0, packets)
-            if fault:
-                break
+            fault, kind = watchdog.sample(now - t0, packets), "watchdog"
+        if radio and radio.repeats and not fault and now >= next_check:
+            fault, kind = radio.problem(), "frequency"
+            # One lost answer must not cost a 24 h run; the second in a row
+            # ends it.
+            if fault and radio.unanswered and not missed:
+                print(f"qpsk_oob_tx: frequency: {fault}; asking again in {FREQ_EVERY_S} s",
+                      file=sys.stderr, flush=True)
+                fault, missed = None, True
+            else:
+                missed = False
+            next_check = time.monotonic() + FREQ_EVERY_S
     # The last sample is the measurement cutoff, before tb.stop(), so a
     # stall running into the end counts and teardown time does not.
     now = time.monotonic()
     elapsed = now - t0
     progress.sample(now, src.packets())
     if fault:
-        print(f"qpsk_oob_tx: watchdog: {fault}; ending the run", file=sys.stderr, flush=True)
+        more = ("" if kind == "watchdog" else
+                ". Another program may be using the radio. Turning the transmitter off; it stays "
+                "off until a person starts it. Look at the instrument")
+        print(f"qpsk_oob_tx: {kind}: {fault}; ending the run{more}", file=sys.stderr, flush=True)
     if a.watchdog > 0:
         # A blocked driver can hang the teardown, or its own destructor at
         # exit. The default SIGALRM action ends the process even then; it
@@ -345,8 +485,10 @@ def main(argv=None) -> int:
                          src.connects(), src.underruns(), rate,
                          max_stall_s=progress.max_gap_s)
     if fault:
-        facts.failures["watchdog"] = 1
+        facts.failures[kind] = 1
     v, reasons = verdict(facts)
+    if fault:
+        v = FAIL  # also when it cut a --duration short
     ppm_extra = f"surplus_ppm={facts.measured_ppm:+.1f}" if facts.measured_ppm != 0.0 else ""
     print(result_line(v, reasons, facts,
                       extra=f"unit=packets {ppm_extra} {src.log_line()}".strip()), flush=True)
