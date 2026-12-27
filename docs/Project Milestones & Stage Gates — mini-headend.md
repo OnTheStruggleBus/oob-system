@@ -158,7 +158,19 @@ count only.
 
 ### G0.5 — PHY ready (M0.5)
 
-- **Entry:** buy list items 1–2 in hand (OOB SDR, F3-7 RF chain).
+- **Entry:** buy list items 1–2 in hand (OOB SDR, F3-7 RF chain), **except
+  the bandpass filter, for stage 1 of
+  [#224](https://github.com/OnTheStruggleBus/oob-system/issues/224)**.
+  - *What it allows:* stage 1 measures the radio alone, into a closed dummy
+    load only, under the conditions in #224. Its results say which filter to
+    buy.
+  - *What it does not:* the filter **stays required for stage 2, for every
+    other transmission, and before any box or plant is connected**. The rest of
+    this entry rule is unchanged, and this is not a go-ahead to transmit.
+  - *Marshal's words, 2026-12-26:* asked whether this exception may be added
+    here, he answered "Fix the test to figure in the filter after and I have a
+    V3c RTL SDR". Reading that as a yes is the orchestrator's reading. He
+    confirms it by merging the pull request that adds this text (#229).
 - **Exit:**
   - O7 is **non-gating** (ADR-001 §4, Marshal's 2026-12-11 pivot to
     structure-guided construction): SCTE 55-1 acquisition is a later
@@ -168,12 +180,16 @@ count only.
   - GNU Radio flowgraph passes a loopback BER test at 1.024 Msym/s.
   - Chosen hunt-table carrier (104.2/110.25 class) measured through the
     F3-7 chain into a dummy load; level log committed (r4 F4-1 metering).
-  - OOB TX committed as a **supported set** — ADALM-Pluto (range-hacked at
-    the hunt carriers), HackRF One clone, LibreSDR — with the **primary
-    chosen at this bench by the F4-1 level log** (r4 F4-1 metering). This
-    implements Marshal's 2026-11-23 hardware-option delta, which replaces
-    the earlier HackRF-primary pin; the r4 F4-1 record is unchanged and
-    this PR does not disposition it. ADR-002 records the same delta.
+  - OOB TX committed as a **set of radios** — ADALM-Pluto (range-hacked at
+    the hunt carriers), HackRF One clone, LibreSDR and, since 2026-12-26, the
+    B220 — with the **primary chosen at this bench by the F4-1 level log**
+    (r4 F4-1 metering). This implements Marshal's 2026-11-23 hardware-option
+    delta, which replaces the earlier HackRF-primary pin, and his 2026-12-26
+    ruling on the B220 and the labels *supported* and *tested* (AGENTS.md §0).
+    **No radio is tested today, and the B220 is not yet supported** (#230);
+    [the label table](Hardware%20Acquisition%20List%20—%20mini-headend.md#oob-tx-radios-authorized-supported-tested) has each
+    radio. The r4 F4-1 record is unchanged and not dispositioned here. ADR-002
+    records the same deltas.
   - **Mux ↔ PHY pull seam proven (r6 F6-2, ADR-002):** a 24 h loopback
     run with the flowgraph pulling from the pacer (stub allowed), **zero
     pull underruns**, and the **null ratio logged**.
@@ -450,7 +466,7 @@ Pinned where it matters, FOSS where possible, everything scriptable.
 | Tool | Role | Notes |
 | --- | --- | --- |
 | GNU Radio 3.10 + gr-soapy (SoapySDR), with gr-osmosdr + gr-iio as alternatives | OOB PHY | Flowgraphs versioned in-repo. SoapySDR is the default RF path, "plug and play … a 'bring what you have' kind of project" (Marshal, 2026-11-28); it stays inside the flowgraph process (ADR-004 §1) |
-| hackrf, SoapySDR and libiio host tools | OOB TX supported set / upstream RX | Supported set: ADALM-Pluto (SoapyPlutoSDR or gr-iio, range hack), HackRF One clone (SoapyHackRF or gr-osmosdr), LibreSDR (SoapyPlutoSDR or gr-iio, over Ethernet). Primary chosen at the G0.5 bench by the F4-1 level log (Marshal, 2026-11-23). Another radio the bench already has (UHD, any SoapySDR device) may run the flowgraph, metered the same way; it is not a primary candidate |
+| hackrf, SoapySDR and libiio host tools; UHD for the B220 | OOB TX radios / upstream RX | Supported: ADALM-Pluto (SoapyPlutoSDR or gr-iio, range hack), HackRF One clone (SoapyHackRF or gr-osmosdr), LibreSDR (SoapyPlutoSDR or gr-iio, over Ethernet). Authorized, not yet supported (#230): B220 (UHD). None is tested yet. Primary chosen at the G0.5 bench by the F4-1 level log (Marshal, 2026-11-23). Another radio the bench already has (any SoapySDR device) may run the flowgraph, metered the same way; it is not a primary candidate unless it is added to the set (AGENTS.md §0) |
 | inspectrum | Capture analysis | Symbol/constellation inspection of recorded baseband |
 | tsduck (`tsp`, `tsdump`, tables plugins) | Mux scaffolding + PSI/SI inspection | Also early playout; dvbsnoop as cross-check |
 | ffmpeg/ffprobe | Playout + encode lint | MPEG-2 MP@ML only (F3-6) — lint runs in CI and in the Console |

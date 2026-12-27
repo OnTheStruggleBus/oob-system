@@ -71,15 +71,33 @@ embed as an in-context widget inside Customer Manager and VueGuide+
 Studio. See the Overview document for the full scope statement and
 ADRs 005, 006, 011 for the wiring.
 
-**F4-1 supersession (Marshal, orchestrator session 2026-11-23).** The
-OOB TX supported set is **ADALM-Pluto** (range-hacked), **HackRF One
-clone**, and **LibreSDR**; the primary is chosen at the G0.5 bench by
-the F4-1 level log. This supersedes finding r4 F4-1's HackRF-primary
-radio-role assignment; r4 remains accepted and F4-1 is not reopened.
-A later addition to the supported set (e.g., a B210 Mini / AD9361
-variant) requires Marshal's authorization per §1; if authorized, its
-PR updates §0/§10 here together with the Overview, Stage Gates, the
-r4 F4-1 note, and ADR-002 §Amendment at the same commit (§3).
+**OOB TX radios (Marshal, orchestrator sessions 2026-11-23 and
+2026-12-26).** The set is **ADALM-Pluto** (range-hacked), **HackRF One
+clone**, **LibreSDR** and, since 2026-12-26, the **B220** (USB, through
+UHD). The primary is chosen at the G0.5 bench by the F4-1 level log.
+This supersedes finding r4 F4-1's HackRF-primary radio-role assignment
+(2026-11-23); r4 remains accepted and F4-1 is not reopened.
+
+- **The ruling.** Asked "May I add the B220 to the project's allowed
+  transmitter radios?", Marshal answered on 2026-12-26: "Yes add
+  it and instead of allowed let's change that to "supported" and "testes"
+  so we distinguish what we can support vs what we have tested, but allow
+  future radio adds as the market expands". He corrected the typo in his
+  next message: "tested not testes".
+- **Supported** means that Oob's software can drive the radio.
+  **Tested** means that that exact board met the accepted limits on a
+  real bench, with the log committed. Neither label makes a radio the
+  primary, passes a gate, or allows anyone to transmit. The full
+  meanings and the label of each radio are in one place, the
+  [Hardware Acquisition List](docs/Hardware%20Acquisition%20List%20—%20mini-headend.md#oob-tx-radios-authorized-supported-tested).
+  These meanings are the project's proposal for his words; his merge
+  accepts them.
+- **Today no radio is tested.** The B220 is authorized but **not yet
+  supported**: the transmitter service cannot drive it until #230.
+- **A new radio.** Anyone may propose one by pull request, and
+  **Marshal's merge is the authorization**. The PR updates the label
+  table, §0 and §10 here, the Overview, Stage Gates, the r4 F4-1 note
+  and ADR-002 §Amendment in the same commit (§3).
 
 ## 1. Stage gates are the process (non-negotiable)
 
@@ -89,7 +107,9 @@ scope and gate criteria, dispositions gates, and authorizes feature
 scope and material changes to it. Anyone may suggest work on an upstream
 issue. The PO shapes a feature only after Marshal explicitly authorizes
 its scope. Cite an owner-authored issue or comment, or record his explicit
-instruction with attribution. An agent post made through Marshal's
+instruction with attribution. One standing exception: a pull request that
+adds an OOB TX radio cites the new-radio rule in §0 instead, and his merge
+authorizes that radio. An agent post made through Marshal's
 GitHub account does not by itself establish authorization. Contributors
 may build any confirmed `Ready` feature. Routine fixes within authorized
 scope and separate bug or chore work follow the existing workflow. Apply
@@ -221,6 +241,7 @@ crates/
   oob-starfone/  # (planned) modem-bank bridge to mgetty NAS (stretch, post-G4)
   oob-guide/     # (planned) VueGuide+: listings synthesizer, guide feed, R12 fallback grid
 flowgraphs/      # GNU Radio: qpsk_oob_tx.grc; starvue_rx.grc (planned) — versioned here
+  host/radios.toml # (planned, #230) the OOB TX radio list, with the labels of §0
 lab/
   harness/       # message-lab runner: inject → capture box state → log
   captures/      # box evidence (git-crypt tier where identifying)
@@ -656,11 +677,12 @@ These are hard rules with legal weight:
   `mdbook-linkcheck --version 0.7.7`); docs scripts are stdlib-only Python.
 - Deploy: Podman + podman-compose, rootless, images pinned by digest;
   host-net/macvlan for playout multicast (r4 F4-7).
-- PHY: GNU Radio 3.10 flowgraphs in-repo; the OOB TX is a supported set —
+- PHY: GNU Radio 3.10 flowgraphs in-repo. The supported OOB TX radios are
   ADALM-Pluto (range hack at every hunt carrier), HackRF One clone, and
-  LibreSDR — the primary chosen at the G0.5 bench by the F4-1 level log
-  (supersedes F4-1's HackRF-primary assignment per Marshal, 2026-11-23;
-  see §0).
+  LibreSDR; the B220 (UHD) is authorized and becomes supported with #230.
+  None is tested yet. The primary is chosen at the G0.5 bench by the F4-1
+  level log (supersedes F4-1's HackRF-primary assignment per Marshal,
+  2026-11-23; see §0).
 - RE workbench: Ghidra (m68k), binwalk, capstone, imhex (pattern templates
   double as wire-format drafts), minipro, 68k BDM, sigrok.
 
