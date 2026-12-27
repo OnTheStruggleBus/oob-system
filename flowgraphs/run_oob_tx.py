@@ -48,7 +48,12 @@ none, ends the run as failed; nothing starts it again.
 =================== ================================== =======================
 
 It shows what the radio is set to, not that a clean carrier is there: look at
-the instrument. The ``.grc`` has no such check, so use this runner for RF.
+the instrument. Asking stops the samples until the answer comes, so a slow one
+is a gap in the signal: over ``STALL_BOUND_S`` the run ends as ``FAIL``.
+
+Do not transmit from the ``.grc``: it has no such check. Transmit only through
+the host service (``docs/runbook/oob-tx-host-service.md``), which starts this
+runner.
 
 **Closed plant (AGENTS.md §7).** An RF sink opens only with
 ``--closed-plant``, the operator's statement that the TX port is into a
@@ -259,6 +264,7 @@ class FrequencyCheck:
         self.repeats = repeats
         self.unanswered = False  # the last problem was a missing answer
         self.reported = 0.0
+        self.took_s = 0.0  # how long the last answer took
         self._read = read
 
     def problem(self) -> str | None:
@@ -269,6 +275,7 @@ class FrequencyCheck:
         # This can: it needs no GIL. Not SIGALRM, whose cancelling could undo
         # the time limit that a stop signal has just set (R208-Q9).
         faulthandler.dump_traceback_later(FREQ_READ_S, exit=True, file=2)
+        t = time.monotonic()
         try:
             self.reported = float(self._read())
         except Exception as e:  # noqa: BLE001 - whatever the driver raises
@@ -276,12 +283,23 @@ class FrequencyCheck:
             return f"{asked}, but the radio gave no frequency ({type(e).__name__}: {e})"
         finally:
             faulthandler.cancel_dump_traceback_later()
+            self.took_s = time.monotonic() - t
         self.unanswered = not usable_frequency(self.reported)
         if self.unanswered:
             return f"{asked}, but the radio gave no frequency (it answered {self.reported:g})"
         if not right_frequency(self.asked_hz, self.reported):
             return f"{asked}, radio reports {self.reported:.0f} Hz"
         return None
+
+    def warn_if_slow(self) -> None:
+        """While the flowgraph runs, asking holds the GIL, so the pull source
+        makes no packets. The verdict counts that gap (R233-Q1); say so now,
+        not at the end of a 24 h run."""
+        if self.took_s > STALL_BOUND_S:
+            print(f"qpsk_oob_tx: WARNING: the radio took {self.took_s:.1f} s to answer the "
+                  "frequency question, and the signal stopped meanwhile. The run goes on, but its "
+                  "RESULT will be FAIL. If you need a PASS, stop it and start again",
+                  file=sys.stderr, flush=True)
 
     def tune(self, set_frequency, hint: str = "") -> None:
         """Tune the radio and make sure it did, or end the program. Call it
@@ -442,6 +460,8 @@ def main(argv=None) -> int:
         signal.alarm(0)
     if not fault:
         notify_ready()
+        if radio:
+            radio.warn_if_slow()
     next_check, missed = t0 + FREQ_EVERY_S, False
     progress = ProgressTracker(t0)
     watchdog = Watchdog(a.watchdog, rate, a.n)
@@ -453,14 +473,16 @@ def main(argv=None) -> int:
             fault, kind = watchdog.sample(now - t0, packets), "watchdog"
         if radio and radio.repeats and not fault and now >= next_check:
             fault, kind = radio.problem(), "frequency"
-            # One lost answer must not cost a 24 h run; the second in a row
-            # ends it.
+            # One lost answer does not end the run; the second in a row does.
+            # If the driver waited long for it, the verdict is FAIL even so.
             if fault and radio.unanswered and not missed:
                 print(f"qpsk_oob_tx: frequency: {fault}; asking again in {FREQ_EVERY_S} s",
                       file=sys.stderr, flush=True)
                 fault, missed = None, True
             else:
                 missed = False
+            if not fault:
+                radio.warn_if_slow()
             next_check = time.monotonic() + FREQ_EVERY_S
     # The last sample is the measurement cutoff, before tb.stop(), so a
     # stall running into the end counts and teardown time does not.
@@ -468,9 +490,15 @@ def main(argv=None) -> int:
     elapsed = now - t0
     progress.sample(now, src.packets())
     if fault:
-        more = ("" if kind == "watchdog" else
-                ". Another program may be using the radio. Turning the transmitter off; it stays "
-                "off until a person starts it. Look at the instrument")
+        if kind == "watchdog":
+            more = ""
+        elif radio.unanswered:
+            # The driver ignores whether its "off" reached the radio (R233-Q2).
+            more = (". The radio does not answer, so it may not get the order to turn off. TREAT IT "
+                    "AS STILL TRANSMITTING: look at the instrument, or cut the radio's power")
+        else:
+            more = (". Another program may be using the radio. Turning the transmitter off; it stays "
+                    "off until a person starts it. Look at the instrument")
         print(f"qpsk_oob_tx: {kind}: {fault}; ending the run{more}", file=sys.stderr, flush=True)
     if a.watchdog > 0:
         # A blocked driver can hang the teardown, or its own destructor at

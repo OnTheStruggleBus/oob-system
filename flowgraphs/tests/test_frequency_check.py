@@ -160,13 +160,17 @@ class Main(unittest.TestCase):
         self.assertNotIn("confirmed", self.said)
 
     def assert_ended(self, kind: str, *words: str, **kw) -> None:
-        """Turned off with the driver's own shutdown, and failed."""
+        """Ended with the driver's own shutdown, and failed. A radio that did
+        not answer is never said to be off (R233-Q2)."""
         code, events = self.go(**kw)
         self.assertEqual((code, events[-1]), (rv.EXIT[rv.FAIL], "stop"), self.said)
         self.assertIn("RESULT: FAIL", self.said)
         self.assertIn(f"{kind}=1", self.said)
-        for w in (*words, "Turning the transmitter off", "Look at the instrument"):
+        silent = "gave no frequency" in words
+        for w in (*words, "STILL TRANSMITTING" if silent else "Turning the transmitter off"):
             self.assertIn(w, self.said)
+        self.assertEqual("Turning the transmitter off" in self.said, not silent)
+        self.assertRegex(self.said, "[Ll]ook at the instrument")
 
     # at the start
 
@@ -219,6 +223,33 @@ class Main(unittest.TestCase):
         self.assertEqual(code, 0, self.said)
         self.assertEqual(self.said.count("asking again in 10 s"), 2)
 
+    def test_a_slow_answer_is_said_at_once_and_fails_the_run(self) -> None:
+        # R233-Q1: libiio waits 5 s for a lost answer, and no packets are
+        # made meanwhile.
+        for slow, answer in ((5, 0.0), (2.5, float(ASKED))):
+            def late(hz, t, slow=slow, answer=answer):
+                if t is None or not 15 < t < 25:
+                    return hz
+                self.radio.clock.sleep(slow)
+                return answer
+            code, _ = self.go(late)
+            self.assertEqual(code, rv.EXIT[rv.FAIL], self.said)
+            self.assertGreaterEqual(self.radio.t1 - self.radio.t0, 60)  # it went on
+            self.assertEqual(self.said.count("RESULT will be FAIL"), 1)
+            said, result = self.said.split("RESULT: FAIL")
+            self.assertIn(f"took {slow:.1f} s to answer", said)
+            self.assertIn("stall_gap=", result)
+            self.assertNotIn("frequency=1", result)
+
+    def test_an_answer_within_the_stall_bound_costs_nothing(self) -> None:
+        def answer(hz, t):
+            if t:
+                self.radio.clock.sleep(1.5)
+            return hz
+        code, _ = self.go(answer)
+        self.assertEqual(code, 0, self.said)
+        self.assertNotIn("WARNING", self.said)
+
     def test_two_missed_answers_in_a_row_end_it(self) -> None:
         for bad in (0.0, OSError("timed out")):
             self.assert_ended("frequency", "gave no frequency",
@@ -260,38 +291,56 @@ class Main(unittest.TestCase):
             self.assertNotIn("frequency", self.said)
 
 
-def hanging_run(place: str) -> None:  # pragma: no cover - runs in a process of its own
-    """A radio that never answers, before the start or during the run. It
-    hangs as gr-soapy does: in C, with the GIL held."""
+def real_run(sink: str, hang_at: int, limit_s: float) -> None:  # pragma: no cover - own process
+    """A radio that never answers the question number ``hang_at`` (1 is before
+    the start, 2 right after it, 0 is never). It hangs as gr-soapy does: in C,
+    with the GIL held."""
+    asked = 0
+
     def hang() -> None:
         c, m = ctypes.PyDLL(None), ctypes.create_string_buffer(256)
         c.pthread_mutex_init(m, None)
         c.pthread_mutex_lock(m)
         c.pthread_mutex_lock(m)
 
-    def answer(hz, t):
-        if (place == "start") if t is None else (place == "run" and t > 0.1):
+    def answer(hz, _t):
+        nonlocal asked
+        asked += 1
+        if asked == hang_at:
             print("asked", flush=True)
             hang()
         return hz
 
-    run_oob_tx.FREQ_READ_S, run_oob_tx.FREQ_EVERY_S = 1, 0.3
+    run_oob_tx.FREQ_READ_S, run_oob_tx.FREQ_EVERY_S = limit_s, 0.3
     radio = Radio(time, answer)
     radio.events = mock.Mock(append=lambda e: print(e, flush=True))
     with fake_gnuradio(radio):
-        sys.exit(run_oob_tx.main(["--sink", "pluto", "--closed-plant", "--watchdog", "3",
-                                  "--duration", "4"]))
+        sys.exit(run_oob_tx.main(["--sink", sink, "--closed-plant", "--watchdog", "3",
+                                  "--duration", "2"]))
 
 
-class NoAnswerAtAll(unittest.TestCase):
+class TimeLimit(unittest.TestCase):
+    """The limit on one answer, in a process of its own."""
+
+    def run_it(self, *args) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-c",
+                               f"import test_frequency_check as t; t.real_run{args!r}"],
+                              cwd=HERE, capture_output=True, text=True, timeout=20)
+
+    def test_a_healthy_run_outlives_the_limit(self) -> None:
+        # R233-Q4: a UHD radio is not asked again, so nothing but the answer
+        # itself can lift the limit.
+        p = self.run_it("uhd", 0, 1)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("RESULT: PASS", p.stdout)
+        self.assertNotIn("Timeout (", p.stderr)
+
     def test_a_read_that_never_returns_ends_the_process(self) -> None:
-        for place in ("start", "run"):
-            p = subprocess.run([sys.executable, "-c",
-                                f"import test_frequency_check as t; t.hanging_run({place!r})"],
-                               cwd=HERE, capture_output=True, text=True, timeout=20)
+        for hang_at in (1, 3):
+            p = self.run_it("pluto", hang_at, 1)
             self.assertEqual(p.returncode, 1, p.stderr)
             self.assertEqual(p.stdout.splitlines()[-1], "asked", p.stdout)
-            self.assertEqual("READY" in p.stdout, place == "run")
+            self.assertEqual("READY" in p.stdout, hang_at == 3)
             self.assertIn("asking the radio for its frequency; if no answer", p.stderr)
             self.assertIn("Timeout (0:00:01)!", p.stderr)
             self.assertIn("in problem", p.stderr)
