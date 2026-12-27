@@ -45,8 +45,25 @@ The mode is not a readiness signal, because a crashed endpoint leaves its
 socket file behind: a client connects, and retries if that fails. In a
 deployment the directory is bind-mounted into the rootless container and
 group-owned by the flowgraph service's group (ADR-002 decision 6, F6-9);
-that mapping is an ops task, not part of this contract. On start the endpoint replaces a stale
-socket file left by a crash, but refuses to bind over a live endpoint, and
+that mapping is an ops task, not part of this contract.
+
+**Start-up: one endpoint per socket path.** Before it tests or deletes
+anything, the endpoint locks a file beside the socket, `<socket path>.lock`
+(mode 0600). It holds the lock until it has removed its own socket file at
+shutdown. If another endpoint holds the lock, `serve` returns
+`SeamError::Bind` ("another endpoint is listening on the seam socket") and
+touches nothing, even if that endpoint is only starting and does not listen
+yet. The lock is what makes this safe: a refused connection alone does not
+show that a socket file is stale.
+
+The lock file stays after shutdown, and nothing should delete it, because two
+endpoints could then hold locks on two different files. The operating system
+releases the lock when a process ends, so a crash needs no cleanup. Every
+endpoint on a path must run as the same user, since only that user can open
+the lock file. The flowgraph does not use it.
+
+With the lock held, the endpoint replaces a stale socket file left by a
+crash. It still refuses to bind if something answers on the socket, and it
 never removes a path that is not a socket (a misconfigured path fails the
 bind instead of deleting a file).
 
