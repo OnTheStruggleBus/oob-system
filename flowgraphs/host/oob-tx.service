@@ -1,0 +1,66 @@
+# Oob OOB TX flowgraph as a host service (#37; ADR-002 decision 6, r6 F6-9).
+# Install: docs/runbook/oob-tx-host-service.md.
+#
+# The radio and the closed-plant statement come from /etc/oob/oob-tx.toml.
+# Never put --closed-plant here: it is the operator's statement about the
+# plant, and a unit file cannot know what the TX port is connected to.
+#
+# There is no [Install] section on purpose. `systemctl enable` has nothing to
+# do, so a reboot never keys a transmitter: someone starts this by hand after
+# looking at the plant (AGENTS.md §7).
+
+[Unit]
+# `systemctl status` and the journal show this after a refused start, so it
+# says what to do.
+Description=Oob OOB TX flowgraph (to start: look at the plant, then touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed)
+After=network.target
+# Each start needs a person's mark, for that start only (#37). Only root can
+# set it. So a tool's `systemctl restart` stops the transmitter and leaves it
+# off. No script may set the mark.
+AssertPathExists=/run/oob-tx.armed
+# Off on purpose: systemd's limit on quick starts would refuse one without
+# using up its mark, and a tool's later `systemctl restart` would find it.
+StartLimitIntervalSec=0
+
+[Service]
+# "Active" means the radio is open and the flowgraph is running.
+Type=notify
+User=oob-tx
+Group=oob-tx
+WorkingDirectory=/var/lib/oob-tx
+StateDirectory=oob-tx
+Environment=PYTHONUNBUFFERED=1
+# First of all: a start uses up its mark even if a later check refuses. One
+# that fails before this line cannot, so the command above ends in `rm -f`.
+ExecStartPre=+/usr/bin/rm /run/oob-tx.armed
+# HUP, INT and TERM wait until the script is ready for them: see
+# flowgraphs/stop_signals.py.
+ExecStart=/usr/bin/env --block-signal=HUP,INT,TERM /usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py run
+# A mark set while this ran does not count for the next start.
+ExecStopPost=+/usr/bin/rm -f /run/oob-tx.armed
+ExecStopPost=/usr/bin/python3 /opt/oob/flowgraphs/oob_tx_service.py after-exit
+TimeoutStartSec=120
+TimeoutStopSec=20
+
+# Never restart. The transmitter must not restart itself after a crash while
+# nobody is there (Marshal's ruling, 2026-12-25, #37), and systemd cannot
+# know who is there. After any end it stays off until a person has looked at
+# the plant and starts it. Do not override this in a drop-in.
+Restart=no
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=oob-tx
+
+# USB device nodes only; which ones the user may open is up to udev.
+DevicePolicy=closed
+DeviceAllow=char-usb_device rw
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
