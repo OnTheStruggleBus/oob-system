@@ -1,13 +1,14 @@
 # Dependabot version updates — Oob.
-# Everything targets `main` (trunk flow: features branch off `main`,
-# CI gates the PR, Marshal merges).
+# Every entry below targets `dev`, like feature work (AGENTS.md §6; Marshal,
+# 2026-12-26). Updates reach `main` with the next rollup.
+# CI gates each PR and Marshal merges.
 # Entries whose manifests don't exist yet (workspace, console, lab glue,
 # deploy images) show as skipped in Dependabot insights until those slices land.
 version: 2
 updates:
   - package-ecosystem: "cargo"
     directory: "/"
-    target-branch: "main"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -27,7 +28,7 @@ updates:
 
   - package-ecosystem: "npm"
     directory: "/console"
-    target-branch: "main"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -48,7 +49,7 @@ updates:
   # If the uv ecosystem is unavailable on this account, swap to "pip".
   - package-ecosystem: "uv"
     directory: "/lab"
-    target-branch: "main"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -68,7 +69,7 @@ updates:
 
   - package-ecosystem: "github-actions"
     directory: "/"
-    target-branch: "main"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -86,7 +87,7 @@ updates:
   # Deploy images are digest-pinned (F4-7); Dependabot proposes tag+digest bumps.
   - package-ecosystem: "docker"
     directory: "/deploy"
-    target-branch: "main"
+    target-branch: "dev"
     schedule:
       interval: "weekly"
       day: "monday"

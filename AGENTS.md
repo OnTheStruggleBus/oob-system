@@ -208,28 +208,32 @@ Marshal's directive (2026-11-22): heavy human-readable docs are built
 
 ## 4. Repository layout and naming
 
+Entries marked *(planned)* are not in the tree yet.
+
 ```
 crates/
   oob-dac/       # unit DB (sqlite, DAC Define Terminal schema), entitlements,
                  # scheduler, WireLink-verb admin API (tokio+axum)
   oob-mux/       # TS writer, PSI/SI assemblers, PID plan, insertion-bandwidth shaper
-  oob-msg/       # GI message layer — the O4 protocol doc as code
-  oob-cdl/       # DLS: .obj/.dat loader, carousel builder, EMM download-control
-  oob-playout/   # clear-tier playout → SEM GigE
-  oob-starfone/  # modem-bank bridge to mgetty NAS (stretch, post-G4)
-  oob-guide/     # VueGuide+: listings synthesizer, guide feed, R12 fallback grid
-flowgraphs/      # GNU Radio: qpsk_oob_tx.grc, starvue_rx.grc — versioned here
+  oob-msg/       # GI message layer — the O4 protocol doc as code (empty until #19)
+  oob-cdl/       # (planned) DLS: .obj/.dat loader, carousel builder, EMM download-control
+  oob-playout/   # (planned) clear-tier playout → SEM GigE
+  oob-starfone/  # (planned) modem-bank bridge to mgetty NAS (stretch, post-G4)
+  oob-guide/     # (planned) VueGuide+: listings synthesizer, guide feed, R12 fallback grid
+flowgraphs/      # GNU Radio: qpsk_oob_tx.grc; starvue_rx.grc (planned) — versioned here
 lab/
   harness/       # message-lab runner: inject → capture box state → log
   captures/      # box evidence (git-crypt tier where identifying)
 ops/
-  lineup.yaml    # seed/demo lineup: RF lineup ↔ VCM ↔ playout (ADR-003)
-  units.yaml     # upstream box-type catalog + seed schema; no box instances
-  ci/            # nightly canary: reboot box, assert AUTH, scrape d 02/d 15
+  lineup.yaml    # (planned, #30) seed/demo lineup: RF lineup ↔ VCM ↔ playout (ADR-003)
+  units.yaml     # (planned, #30) upstream box-type catalog + seed schema; no box instances
+  ci/            # TSDuck stream check, dev sync script; (planned, #215) nightly
+                 # canary: reboot box, assert AUTH, scrape d 02/d 15
   agent-guard.py # command guard for agent shells (§14 Credentials)
   agent-guard.kimi.toml # Kimi Code hook entry for ~/.kimi-code/config.toml
   install-agent-guards.py # installs the Kimi entry (user-level only)
   check-agent-hooks.py # CI: every tool's hook is wired, enabled, and blocks
+  check-launcher-hardening.py # CI: role launchers match and carry the hardening text
   docs-summary.py # generates docs/SUMMARY.md from the doc map (F5-10)
   docs-anchors.py # CI: internal links + anchors resolve in the built book
   docs-facts.py  # CI: prose vs docs/facts.yaml (r6 F6-13)
@@ -238,6 +242,7 @@ book.toml        # mdBook config: builds docs/ (F5-10)
 docs/            # mdBook source; protocol/ and runbook/ live here
 .github/agents/  # role files: one contract slice per role (source of truth)
 .claude/agents/  # Claude Code subagent launchers, one per role (§14)
+.codex/agents/   # the same launchers for Codex
 .claude/settings.json, .cursor/, .gemini/, .codex/, .github/hooks/
                  # per-tool hooks running ops/agent-guard.py (§14)
 ```
@@ -331,6 +336,15 @@ via Marshal.
   `feat(oob-mux): …`, `fix(oob-msg): …`, `docs: …`, `lab(exp): …`,
   `ops(lineup): …`. Reference findings and open items by ID
   (`implements F4-6`, `refs O13`).
+- **Plain words first.** Pull request descriptions, review comments and
+  issue comments open with a short *In plain words* part, written for
+  someone at the bench: what changes for the reader, what they need to
+  do, whether it is safe, and whether it is ready. In a role review it
+  comes right after the heading line. Use short sentences and everyday
+  words, and explain a term or an ID the first time. The detail follows
+  below it. (Marshal, 2026-12-26: "make sure the PR and all comments are
+  more bench and human friendly and easier to understand".) This changes
+  no review requirement.
 - **Gate tags** `gate/gN` are created only by Marshal at gate review.
   Agents prepare; they do not tag gates.
 - **Nightly canary** (post-M1): reboot box → assert `AUTH`/`E 00` → scrape
@@ -352,6 +366,10 @@ required. A rollup gets the required reviews.
 
 #### Branches and rollups
 
+The switch to `dev` is complete (Marshal, 2026-12-26: "The switch from dev is
+done and needs to be addressed as finished in all docs"). `dev` is the
+default branch, and feature work starts from it and targets it.
+
 - **`dev` integrates feature work.** Start each claimed issue on its
   own branch from current upstream `dev` and open a feature PR to
   `dev`. Link the canonical upstream issue with `Refs #N`. The PR
@@ -361,8 +379,8 @@ required. A rollup gets the required reviews.
 - **`main` is the gate and release baseline.** Open one rollup PR at a
   time from a branch named `rollup/<slug>` cut at an explicit `dev`
   commit. Account for every entry in the `dev` first-parent range
-  from the last promoted snapshot or initial verified sync through
-  the selected snapshot. Verify the baseline is on that first-parent
+  from the last promoted snapshot through the selected snapshot.
+  Verify the baseline is on that first-parent
   chain and identify non-feature entries. For each
   feature, record its issue, feature PR, accepted head, merge SHA,
   PO acceptance link, and integration evidence. Verify the accepted
@@ -408,21 +426,12 @@ required. A rollup gets the required reviews.
   and a fresh PO decision before merge. For this sync only, commits
   already reachable from the named source `main` SHA are outside the
   per-commit attribution and reviewer-independence checks. Run the
-  required checks on the resulting tree. For the initial sync, verify
-  the tree exactly matches the named `main` revision.
-- **Cutover.** This workflow starts after Marshal merges this policy
-  into `main`, synchronizes the existing `dev` by PR, configures the
-  protections in rule 6 on both branches, and completes a successful
-  GitHub Actions `pull_request` pilot from a fork targeting the current
-  `dev`. Every required context on that pilot PR must finish with
-  a `success` conclusion. A skipped context or manually dispatched run
-  cannot satisfy the pilot.
-  Existing PRs targeting `main` may finish there. Every unmerged
-  feature PR must cite Marshal's authorization for its scope before
-  merge, regardless of target or when it opened. Marshal may
-  route maintenance directly to `main` by PR under the same review and
-  acceptance rules. Until cutover, new work branches from and targets
-  `main`.
+  required checks on the resulting tree.
+- **Authorization and direct maintenance.** Every unmerged feature PR
+  must cite Marshal's authorization for its scope before merge,
+  regardless of target or when it opened. Marshal may route
+  maintenance directly to `main` by PR under the same review and
+  acceptance rules.
 
 1. **Marshal's merge is the human approval.** Contributors open PRs
    under their own GitHub identities, from repository branches or
@@ -545,9 +554,9 @@ required. A rollup gets the required reviews.
    **Restrict updates** and PR-only bypass limited to Marshal. If
    using a role as the bypass actor, verify Marshal is its sole
    holder. Keep the PR and CI rules active even for that actor.
-   Before cutover, verify both branches allow Marshal to merge a
-   compliant PR and block a PR with a failing required check and an
-   attempted merge by another contributor.
+   Both branches must allow Marshal to merge a compliant PR, and block
+   a PR with a failing required check and an attempted merge by another
+   contributor.
    **Required checks grow with CI:** a required check that never reports
    blocks every merge, so each new CI job (schema + lineup CI next) is
    added to the required list in the same PR that introduces it — never

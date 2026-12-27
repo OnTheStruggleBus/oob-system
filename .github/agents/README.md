@@ -132,9 +132,8 @@ public upstream issue before claiming it.
    Marshal's account is insufficient on its own.
 2. A finding-implementing PR cites the finding ID in commit and PR text
    (e.g., `implements F4-6`).
-3. Pending dispositions (today: ADR-001 approval (rev 8); r3–r6 were
-   all accepted 2026-11-22) live as board items in **Gate review** until
-   Marshal rules.
+3. Pending dispositions (today: ADR-014 and ADR-015, both Proposed) live
+   as board items in **Gate review** until Marshal rules.
 4. Canary red >3 nights: scrum master files the reopen item against the
    highest affected milestone the same day. A night stopped by a bench
    problem is not red and not green: it pauses the red count and does not
@@ -159,33 +158,25 @@ public upstream issue before claiming it.
    triggering board status changes. Marshal sets **Done** after the
    issue's gate passes.
 
-### Maintainer rollout
+### Maintainer settings
 
-1. Merge the workflow policy into `main`. Compare the existing `dev`
-   against `main` before opening the initial sync PR. Keep the two
-   historical `dev` commits and synchronize using a merge commit.
-   For the old Dependabot add/add conflict, retain the current
-   `main` version and confirm the sync PR's tree matches `main`.
-2. Marshal configures and verifies the layered protections in
-   AGENTS.md §6 on both `main` and `dev`. Confirm the check contexts
-   run on PRs before requiring them. Inspect the actual required
-   contexts and their GitHub Actions source on both branches. Verify
-   that Marshal can merge a compliant PR and that a failing check
-   or another contributor's merge is blocked.
-   Use a draft PR from a fork targeting the current `dev` to run
-   hosted CI on the `pull_request` event. Marshal approves fork CI
-   where GitHub requires it. Cutover requires every check to be shown
-   as required and to conclude `success` on that pilot PR.
-   [GitHub branch rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
-   · [GitHub Actions PR event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
-3. Grant named contributors read access to the private project.
-   If changing project visibility, review the existing board contents
-   before making it public. Keep public upstream issues as the fallback
-   for contributors without board access. Disable project automations
-   that move closed issues or merged PRs to **Done** if enabled.
-   Disable any PR auto-add that duplicates canonical issue cards.
-   Open feature claims on `dev` once
-   [the cutover steps](../../AGENTS.md#branches-and-rollups) are complete.
+The switch to `dev` is complete (Marshal, 2026-12-26). These are the
+settings that go with it, for whoever maintains the repository.
+
+- **Branch rules.** AGENTS.md §6 rule 6 says what they must do. Read from
+  GitHub on 2026-12-26, `main` and `dev` both take changes only by PR,
+  block force pushes and deletion, restrict updates, and require the PR to
+  be up to date and the 13 listed checks to pass, with GitHub Actions as
+  the source. Confirm that a new check runs on PRs before requiring it.
+  [GitHub branch rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)
+- **PRs from forks.** Fork PR #102 to `dev` passed every required check.
+  Marshal approves fork CI runs where GitHub asks for it.
+  [GitHub Actions PR event](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
+- **Project board.** Named contributors get read access to the private
+  project. Before making it public, review what is on it. Public upstream
+  issues are the fallback for contributors without board access. Keep
+  project automations off that move closed issues or merged PRs to
+  **Done**, and any PR auto-add that duplicates canonical issue cards.
 
 ### Automatic dev sync drafts
 
@@ -209,6 +200,5 @@ upstream, the required reviews and checks must pass, and the resulting
 tree must retain accepted `dev` scope. Reproduce a clean candidate with
 `git merge-tree --write-tree <dev-sha> <main-sha>`.
 
-This workflow uses GitHub-hosted runners. Feature claims still depend on
-the protections and fork pilot in the [maintainer rollout](#maintainer-rollout).
+This workflow uses GitHub-hosted runners.
 [Workflow-trigger permissions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
