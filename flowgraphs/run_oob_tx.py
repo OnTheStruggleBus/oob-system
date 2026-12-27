@@ -312,7 +312,7 @@ def tune_pluto(s, args, samp_rate: float) -> FrequencyCheck:
     s.set_bandwidth(0, 2e6)
     radio = FrequencyCheck(args, lambda: s.get_frequency(0), repeats=True)
     radio.tune(lambda hz: s.set_frequency(0, hz),
-               " Some radio firmware stops at 325 MHz. To see what this radio allows: iio_attr -u "
+               " Some radio firmware cannot tune below 325 MHz. To see what this radio allows: iio_attr -u "
                "<its address> -c ad9361-phy altvoltage1 frequency_available.")
     s.set_gain(0, min(max(args.gain, 0.0), 89.0))
     return radio

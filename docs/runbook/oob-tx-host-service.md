@@ -204,7 +204,8 @@ python3 /opt/oob/flowgraphs/oob_tx_service.py check
   clock is right. Only the instrument shows that, for every radio
   ([#228](https://github.com/OnTheStruggleBus/oob-system/issues/228)).
 - **A change during a run can last about 10 s** before the service notices it and
-  turns the transmitter off. It does not notice another program changing the
+  turns the transmitter off, or about 20 s if the radio also fails to answer. It
+  does not notice another program changing the
   gain.
 - **Check who can open a USB radio.** With the service stopped, replug the
   radio after installing the rule (or run `udevadm trigger`), take its bus
@@ -429,6 +430,13 @@ It stays off in every case. Look at the plant before you start it again.
 - `systemctl show -P Restart oob-tx` must say `no`. Anything else comes from a
   drop-in (`systemctl cat oob-tx` shows it); remove it before you key.
 
+The **watchdog** ends a run whose radio falls 10 s behind the carrier. A
+radio that stops is caught in about 10 s and one at 90 % of the rate in about
+two minutes. It also ends a run that gets more than 2 s ahead.
+
+Losing the seam endpoint is not a failure. The flowgraph fills with nulls
+and picks the endpoint up again when it returns (ADR-002).
+
 ### The frequency is wrong
 
 The service turned the transmitter off, or never started it, because the radio is
@@ -446,9 +454,10 @@ connector.** The radio still has power and may give off a weak signal by itself.
 | `frequency: … gave no frequency …; asking again` | one lost answer. The run goes on | nothing, unless it comes often |
 | `Timeout (0:00:10)!`, then lines with `in problem` | the radio never answered, and the program ended itself without shutting the radio down | **treat the radio as still transmitting**: look at the instrument, or cut its power |
 
-Some Pluto and LibreSDR firmware stops at 325 MHz, above all our carriers. This
-command only reads. With the service stopped, give it the radio's address,
-`ip:<address>` or, for a Pluto, `usb:`:
+Some Pluto and LibreSDR firmware cannot tune below 325 MHz, and all our carriers
+are below that. This command shows what the radio allows, and only reads. With
+the service stopped, give it the radio's address, `ip:<address>` or, for a Pluto,
+`usb:`:
 
 ```text
 iio_attr -u ip:<address> -c ad9361-phy altvoltage1 frequency_available
@@ -456,13 +465,6 @@ iio_attr -u ip:<address> -c ad9361-phy altvoltage1 frequency_available
 
 You should see three numbers, `[lowest step highest]` in Hz. If your carrier is
 below the lowest, this radio cannot be used as it is.
-
-The **watchdog** ends a run whose radio falls 10 s behind the carrier. A
-radio that stops is caught in about 10 s and one at 90 % of the rate in about
-two minutes. It also ends a run that gets more than 2 s ahead.
-
-Losing the seam endpoint is not a failure. The flowgraph fills with nulls
-and picks the endpoint up again when it returns (ADR-002).
 
 ## The 24 h run
 
