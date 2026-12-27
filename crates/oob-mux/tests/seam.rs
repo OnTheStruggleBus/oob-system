@@ -761,28 +761,32 @@ fn two_endpoints_starting_at_once_leave_exactly_one_serving() {
 
 #[test]
 fn a_stopping_endpoint_does_not_remove_its_successors_socket() {
-    // #218. The successor keeps trying, so it starts as soon as it can.
+    // #218. The successor waits on the lock itself and binds the moment it
+    // has it: by then the old socket must be gone, and the first endpoint
+    // must not touch the new one.
     let path = socket_path("next");
-    for _ in 0..30 {
+    for round in 0..30 {
         let mut first = Endpoint::start(path.clone(), stub(0.4));
-        let stop = Arc::new(ShutdownFlag::new());
-        let (p, s) = (path.clone(), Arc::clone(&stop));
+        let lock = File::open(lock_path(&path)).unwrap_or_else(|e| panic!("{e}"));
+        let successors_path = path.clone();
         let successor = thread::spawn(move || {
-            loop {
-                let r = serve_until(&p, &s);
-                if !is_another_endpoint(&r) {
-                    return r;
-                }
-                thread::yield_now();
-            }
+            let locked = lock.lock();
+            let listener = UnixListener::bind(successors_path);
+            (locked, listener, lock)
         });
         first.stop().unwrap_or_else(|e| panic!("{e}"));
-        wait_until_served("the successor to be reachable", &path);
-        stop.request();
-        let r = successor
-            .join()
-            .unwrap_or_else(|_| panic!("serve panicked"));
-        assert!(r.is_ok(), "{r:?}");
+        let (locked, listener, lock) = successor.join().unwrap_or_else(|_| panic!("panicked"));
+        locked.unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            listener.is_ok(),
+            "round {round}: the lock was free before the old socket was gone: {listener:?}"
+        );
+        assert!(
+            path.exists(),
+            "round {round}: the first endpoint removed its successor's socket"
+        );
+        let _ = std::fs::remove_file(&path);
+        let _ = lock.unlock();
     }
 }
 
