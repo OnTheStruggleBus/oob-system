@@ -460,7 +460,8 @@ required. A rollup gets the required reviews.
    through a GitHub account that also recorded agent-authored commits.
    Use actual authorship and the role trailers to check independence.
    Every agent commit ends with an
-   `Oob-Role: <role>` trailer (`orchestrator` for the main session), and
+   `Oob-Role: <role>` trailer (`orchestrator` for the main session, or
+   `oob-bench` when it runs a bench session, §14), and
    the reviewer checks the trailers (`git log --no-merges`) before
    reviewing. Merge commits are exempt from the trailer requirement;
    review their conflict resolutions. List any other commit without a
@@ -695,10 +696,10 @@ the issue is ready for gate review.
 
 ## 13. Role agents
 
-This repo carries a nine-agent roster under `.github/agents/` — architect,
-PM, PO, core dev, RF dev, console dev, QA, scrum master, and research
-expert — plus a README defining the Oob project board (fields, columns,
-labels, standing rules). Every agent in this repo works as exactly one of
+This repo carries a ten-agent roster under `.github/agents/` — architect,
+PM, PO, core dev, RF dev, console dev, QA, scrum master, research
+expert, and live bench assistant — plus a README defining the Oob project
+board (fields, columns, labels, standing rules). Every agent in this repo works as exactly one of
 those roles at a time, with one exception: the **orchestrator** (the
 main Claude Code session, §14), which routes work between roles and does
 no role's work itself except to bootstrap the roles. The role files
@@ -742,6 +743,13 @@ Rules for running roles as subagents:
   Independent `Ready` issues may run in parallel, each with its own
   branch and checkout. Scrum enforces workstream limits and sequences
   overlapping changes (see the [board rules](.github/agents/README.md)).
+- **Bench sessions run live.** When Marshal asks for a bench session, the
+  main session works as **oob-bench** and not as the orchestrator until he
+  ends it, because live lab work cannot wait on a relay. One role at a time
+  still holds: anything outside the session is a handoff. A bench session
+  waives no gate entry criterion, limit or safety rule (§1, §7), only
+  Marshal starts a transmitter, and its log reaches `dev` by PR with
+  oob-qa judging the evidence. Its commits carry `Oob-Role: oob-bench`.
 - **Every subagent returns** what it changed (issues, branches, PRs,
   commits by SHA), what it could not do, and the next role's handoff.
 - **Board access.** PM and scrum update the upstream Projects board

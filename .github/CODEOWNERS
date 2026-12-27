@@ -17,6 +17,7 @@
 #   /flowgraphs/                → oob-dev-rf builds
 #   Console SPA (location set by ADR when C0 starts) → oob-dev-console builds
 #   /lab/, /ops/ci/             → oob-qa builds (capture rig, canary, evidence)
+#   /lab/captures/ (bench session logs) → oob-bench records; oob-qa judges them
 #   /ops/*.yaml                 → oob-dev-core builds; oob-architect owns the schema
 #   /docs/ (ADRs, protocol/)    → oob-architect builds
 #   /docs/ (research notes)     → oob-expert builds
