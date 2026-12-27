@@ -6,6 +6,7 @@
      CI (`mdbook (link check)`) fails when this file is stale. -->
 
 - [mini-headend Project Overview — Faithful Lab Reproduction](mini-headend%20Project%20Overview%20—%20Faithful%20Lab%20Reproduction.md)
+- [Setup Guide](Setup%20Guide.md)
 - [ADR-001 — Emulated GI Cable Headend for DCT2000 Revival](ADR-001%20—%20Emulated%20GI%20Cable%20Headend%20for%20DCT2000%20Revival.md)
 - [Oob Reproduction Plan — mini-headend](Oob%20Reproduction%20Plan%20—%20mini-headend.md)
 - [DAC-6000 Operations Reference — Oob Design Basis](DAC-6000%20Operations%20Reference%20—%20Oob%20Design%20Basis.md)

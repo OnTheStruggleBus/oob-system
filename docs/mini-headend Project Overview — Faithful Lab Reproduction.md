@@ -341,7 +341,8 @@ decides which governs.
 | Document | What it is |
 | --- | --- |
 | **This file** | Orientation — start here |
-| `ADR-001 — Emulated GI Cable Headend for DCT2000 Revival.md` (rev 8) | The decision record: scope, goals, kill criteria — awaits final approval |
+| `Setup Guide.md` | Set up and run what exists today, step by step: tools on a Mac or Debian 13, the checks, the mock harness run, the no-RF loopback, git-crypt, updating, common problems |
+| `ADR-001 — Emulated GI Cable Headend for DCT2000 Revival.md` (rev 8) | The decision record: scope, goals, kill criteria — **accepted (Marshal, 2026-12-11)** |
 | `Oob Reproduction Plan — mini-headend.md` | The working plan: discovery methodology, workstreams, milestones, tech stack (§8), manual findings (§3.1/§3.2) — *renamed from "rust-dac Reproduction Plan" at the Oob naming adoption* |
 | `DAC-6000 Operations Reference — Oob Design Basis.md` | Everything the DAC manual teaches, organized as design input |
 | `Sci-Atlanta Ecosystem Specification — Explorer, DNCS, SCTE 55-2.md` | Companion spec for the rival ecosystem (theming source; possible far-future second front) |
@@ -444,10 +445,11 @@ get folded in at the next revision.
   box-identifying data. One sqlite file is the installation, with
   one-click backup/restore (F6-5, amending F5-12). Contract drift swept
   and `docs/facts.yaml` added (F6-13).
-- Awaiting (Marshal's manual actions): ADR-001 approval (rev 8); adding
-  `agent-guard` to the `main` ruleset's required checks (the ruleset itself
-  is in place; AGENTS.md §6 rule 6); git-crypt init before G1 (F5-11) —
-  needs Marshal's key escrow; the buy list (OOB TX from the supported set,
+- Since done: ADR-001 rev 8 accepted (2026-12-11); git-crypt set up in the
+  repository; all 13 required checks of AGENTS.md §6 rule 6 active on both
+  `main` and `dev` (seen in the branch rules on 2026-12-26).
+- Awaiting (Marshal's manual actions): the git-crypt key escrow, if it is not
+  done yet (F5-11; the repository cannot show it); the buy list (OOB TX from the supported set,
   primary chosen at the G0.5 bench; RF chain, capture rig, flash tooling, sundries — see the Hardware
   Acquisition List).
 - Pre-G0.5-exit tasks: mdBook scaffold + CI link-check + utoipa drift
@@ -456,12 +458,6 @@ get folded in at the next revision.
   a stub until Slice D); the 24 h mux ↔ PHY pull loopback (F6-2) remains.
 - Awaiting (owner action from r6): repository setting "require approval
   for workflows from outside collaborators" (F6-8).
-- Awaiting (owner action from F5-10): add `mdbook (link check)`,
-  `docs facts` and `openapi drift` to the `main` ruleset's required
-  checks once they have reported green (AGENTS.md §6 rule 6).
-- Awaiting (owner action from #36): add `flowgraphs (python)` and
-  `flowgraphs (gnuradio)` to the `main` ruleset's required checks once
-  they have reported green on the #36 PR (AGENTS.md §6 rule 6).
 - Next physical actions: box census, SEM bench bring-up, PHY bench at a
   high hunt carrier, first connect-message experiment.
 

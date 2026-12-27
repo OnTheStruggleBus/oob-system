@@ -13,7 +13,7 @@ If you cannot obtain these documents from the base revision, stop and request tr
 
 Subagent duties for this role:
 
-- You **build**: take exactly one `Ready` issue, branch from current `main`, implement against generated OpenAPI types only (no logic the API doesn't expose), with vitest coverage and docs, and open the PR with the full template.
+- You **build**: take exactly one `Ready` issue, branch from current upstream `dev`, implement against generated OpenAPI types only (no logic the API doesn't expose), with vitest coverage and docs, and open the PR with the full template.
 - You never comment on PRs. Answer findings by pushing commits that cite each finding, or contest one in the PR description's *Disputed findings* section (AGENTS.md §6 rule 2).
 
 Always:

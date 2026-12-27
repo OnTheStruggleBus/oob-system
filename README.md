@@ -22,7 +22,18 @@ simply says: this project is for hobbyist closed-plant reproduction, so
 no roadmap weight, SLA, conformance claim or upstream support attaches
 to a commercial operator-headend deployment.
 
+## Can I run it?
+
+**Not as a headend yet.** There is no main program to start, no
+container and no Console. You can build the code, run every check, and
+do two test runs that need no cable box and send no RF.
+The [Setup Guide](docs/Setup%20Guide.md) takes you through it step by
+step, on a Mac or Debian 13, and lists what works today.
+
 ## What's in — what's out
+
+This is the committed scope: what Oob is meant to become. Most of it is
+not built yet.
 
 ADRs 006–013, landed as one batch on 2026-12-09, reset the project's
 committed scope:
@@ -92,8 +103,9 @@ committed scope:
 ## The hobbyist stance
 
 - **Max 10 physical DCT2000 boxes per install** — a profile statement,
-  enforced only as `ops/units.yaml` schema CI on seed data. The
-  runtime save path does not refuse an 11th box; homelab-friendly.
+  to be enforced only as `ops/units.yaml` schema CI on seed data (not
+  built yet, #30). The runtime save path does not refuse an 11th box;
+  homelab-friendly.
 - **Unbounded virtual boxes.** `oob-emu-proto` runs with no hardware
   whatsoever; `oob-emu-m68k` runs the homebrew firmware against an
   m68k core. Scenario packs scale through virtual boxes.
@@ -208,26 +220,27 @@ document.
 ## Documentation map
 
 Everything human-readable lives in [`docs/`](docs/) and builds into
-an mdBook site in CI. Build locally with `mdbook build` (output in
-`target/book/html`); the SUMMARY is regenerated from the Overview's
-document map by `ops/docs-summary.py`. Start here:
+an mdBook site in CI. The [Setup Guide](docs/Setup%20Guide.md) shows
+how to build it on your own computer. Start here:
 
 | Start with | What it is |
 | --- | --- |
+| [Setup Guide](docs/Setup%20Guide.md) | Set up and run what exists today — tools, checks, two test runs, git-crypt |
 | [Project Overview](docs/mini-headend%20Project%20Overview%20—%20Faithful%20Lab%20Reproduction.md) | Orientation — ground rules, topology, document map |
 | [Milestones & Stage Gates](docs/Project%20Milestones%20&%20Stage%20Gates%20—%20mini-headend.md) | The operating contract — gates G0 → G6, tracks E1–E4, gate register |
 | [Reproduction Plan](docs/Oob%20Reproduction%20Plan%20—%20mini-headend.md) | Workstreams W1–W11 + W-ops, discovery methodology, tech stack |
 | [`AGENTS.md`](AGENTS.md) | Working rules for AI agents in this repo |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to take an issue and send a change back |
 | [ADR-002](docs/ADR-002%20—%20Oob%20Runtime%20Architecture.md) | Runtime architecture (accepted) |
 | [ADR-003](docs/ADR-003%20—%20Configuration,%20Extensibility%20and%20Distribution%20Model.md) | Configuration + distribution (accepted) |
-| [ADR-006](docs/ADR-006%20—%20Downlink%20Seam%20and%20Station%20Headend%20Split.md) | Downlink seam (proposed, PR #168) |
-| [ADR-007](docs/ADR-007%20—%20DCII%20Scope%20Correction.md) | DCII scope correction (proposed, PR #168) |
-| [ADR-008](docs/ADR-008%20—%20QAM%20Modulator%20Adapter%20Abstraction.md) | QAM modulator adapter (proposed, PR #168) |
-| [ADR-009](docs/ADR-009%20—%20Virtual%20Box%20Subsystem.md) | Virtual box subsystem (proposed, PR #168) |
-| [ADR-010](docs/ADR-010%20—%20DCT2000%20Reference%20Firmware%20and%20Build%20Pipeline.md) | Homebrew DCT2000 firmware pipeline (proposed, PR #168) |
-| [ADR-011](docs/ADR-011%20—%20Operator%20Layer.md) | Operator layer (proposed, PR #168) |
-| [ADR-012](docs/ADR-012%20—%20MCP%20Host%20Integration.md) | MCP host integration (proposed, PR #168) |
-| [ADR-013](docs/ADR-013%20—%20Theming%20System%20and%20Pluggable%20Prevue%20Backends.md) | Theming system + Prevue backends (proposed, PR #168) |
+| [ADR-006](docs/ADR-006%20—%20Downlink%20Seam%20and%20Station%20Headend%20Split.md) | Downlink seam (accepted) |
+| [ADR-007](docs/ADR-007%20—%20DCII%20Scope%20Correction.md) | DCII scope correction (accepted) |
+| [ADR-008](docs/ADR-008%20—%20QAM%20Modulator%20Adapter%20Abstraction.md) | QAM modulator adapter (accepted) |
+| [ADR-009](docs/ADR-009%20—%20Virtual%20Box%20Subsystem.md) | Virtual box subsystem (accepted) |
+| [ADR-010](docs/ADR-010%20—%20DCT2000%20Reference%20Firmware%20and%20Build%20Pipeline.md) | Homebrew DCT2000 firmware pipeline (accepted) |
+| [ADR-011](docs/ADR-011%20—%20Operator%20Layer.md) | Operator layer (accepted) |
+| [ADR-012](docs/ADR-012%20—%20MCP%20Host%20Integration.md) | MCP host integration (accepted) |
+| [ADR-013](docs/ADR-013%20—%20Theming%20System%20and%20Pluggable%20Prevue%20Backends.md) | Theming system + Prevue backends (accepted) |
 
 ## Repository layout
 
@@ -238,14 +251,16 @@ crates/      oob-dac, oob-mux, oob-msg (current)
              backends, oob-fwbuild, oob-emu (-proto/-m68k/-usb/
              -remote), oob-guide-prevue, oob-theme, oob-mcp
              (planned per the ADR batch)
-flowgraphs/  GNU Radio OOB TX / software QAM / STARVUE RX
-firmware/    dct2000/ (GPL-2.0-only cleanroom; created by W11 work;
-             empty until that lands)
-lab/         harness/ discovery runner + captures/ box evidence
-             (git-crypt tier — captures-only after ADR-007)
-ops/         lineup.yaml, units.yaml (seed data + box-type catalog,
-             schema-validated; ADR-003), CI (nightly canary),
-             agent-guard.py, check-agent-hooks.py
+flowgraphs/  GNU Radio OOB TX (software QAM and STARVUE RX are planned)
+firmware/    planned, not in the tree: dct2000/ (GPL-2.0-only
+             cleanroom, W11)
+lab/         harness/ discovery runner (mock runs only today),
+             captures/ run logs and box evidence; captures/box/, keys/
+             and firmware/ are git-crypt folders
+ops/         agent-guard.py, check-agent-hooks.py, docs checks,
+             ci/ (TSDuck stream check, dev sync)
+             planned: lineup.yaml, units.yaml (seed data + box-type
+             catalog; ADR-003, #30) and the nightly canary (#215)
 docs/        mdBook source — specs, protocol, ADRs, runbook,
              adversarial reviews, facts.yaml
 .github/     agent role files, PR template, workflows

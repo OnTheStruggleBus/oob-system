@@ -17,7 +17,9 @@ follow-up is #191.
 python3 -m lab.harness lab/harness/experiments/auth_ocr.toml --mock-capture
 ```
 
-Writes `lab/captures/auth-smoke/<YYYY-MM-DDTHHMMSSZ>/verdict.json`.
+Writes `lab/captures/auth-smoke/<YYYY-MM-DDTHHMMSSZ>/verdict.json`. For a
+try-out, add `--captures-root /tmp/oob-mock` so that no files are left in the
+repository.
 `--mock-capture` (or `OOB_HARNESS_MOCK_CAPTURE=1`) makes the whole run a
 **mock run**. The inject goes to the mock admin API, the captures are the
 pre-canned fixtures under `lab/harness/fixtures/auth_ocr/`, and

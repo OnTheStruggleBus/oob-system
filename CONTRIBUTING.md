@@ -13,6 +13,8 @@ This file is for people contributing development work, usually with their own AI
   2. the [stage gates](docs/Project%20Milestones%20&%20Stage%20Gates%20—%20mini-headend.md), the operating contract;
   3. the workstream document(s) for your work: the [reproduction plan](docs/Oob%20Reproduction%20Plan%20—%20mini-headend.md) (W1–W8), the [Console spec](docs/Management%20Console%20Specification%20—%20Oob%20Console.md) (C0–C5), or the [interconnect spec](docs/Remote%20Service%20Delivery%20Specification%20—%20Interconnect%20(Stretch%20Goal).md) (R0–R5, post-M6 only).
 
+**Setting up your computer:** the [Setup Guide](docs/Setup%20Guide.md) installs the tools and lists every check. Its first part says what can be run today. If you use an AI agent, do section 2 below before the agent runs anything.
+
 ## 2. Set up the agent guard first
 
 Do this before your agent runs a single shell command in this repo.
@@ -103,6 +105,8 @@ git fetch upstream dev
 git worktree add -b feat/123-short-slug ../oob-123 upstream/dev
 ```
 
+If you have unlocked git-crypt, `git worktree add` fails; use a [separate locked copy](docs/Setup%20Guide.md#unlocking). Never add files under `lab/captures/box/`, `lab/keys/` or `lab/firmware/` from a locked copy: git stores them [readable, without an error](docs/Setup%20Guide.md#the-trap-a-locked-copy-does-not-encrypt).
+
 Build and commit in the new worktree. Push the topic branch to your fork with `git push -u origin feat/123-short-slug`. If Marshal has granted you upstream write access, you can push an individual topic branch to upstream and use the same PR flow. Changes to shared `dev` and `main` go through reviewed PRs.
 
 **Commit messages** use a conventional prefix with the project flavour:
@@ -121,27 +125,17 @@ Examples of the prefix: `feat(oob-mux): …`, `fix(oob-msg): …`, `docs: …`, 
 
 **Evidence.** A claim about box behaviour needs a capture under `lab/captures/`, referenced from the commit or PR. A claim without a capture is not evidence (AGENTS.md §2). Each experiment is a commit.
 
-**Before you push**, run the checks locally. These match the required CI jobs (AGENTS.md §6, rule 6):
-
-```sh
-cargo fmt --all -- --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo nextest run --locked
-cargo test --doc --locked
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
-cargo deny check
-python3 ops/docs-summary.py --check && mdbook build && python3 ops/docs-anchors.py && python3 ops/docs-facts.py
-python3 -m unittest discover -s flowgraphs/tests -v   # flowgraphs (python); GR tests run when gnuradio imports
-```
+**Before you push**, run the checks in the [Setup Guide](docs/Setup%20Guide.md#run-the-checks). It has the command for each one, what you should see, and the name of the same check on the pull request. Turning on pre-commit is optional and is [explained there too](docs/Setup%20Guide.md#extra-tools-only-if-you-want-them).
 
 The required CI jobs are the named checks in AGENTS.md §6, rule 6. They run on both feature PRs to `dev` and roll-up PRs to `main`. Contributor PRs use GitHub-hosted runners. If GitHub holds a fork workflow for approval, flag the pending run on the issue for Marshal.
 
-`mdbook` must be the pinned version (0.4.52) with `mdbook-linkcheck` 0.7.7 (AGENTS.md §10). `ops/docs-summary.py --check` fails on a stale `docs/SUMMARY.md`. `ops/docs-facts.py` checks prose against [`docs/facts.yaml`](docs/facts.yaml). If it flags a true false positive, allowlist it in `ops/docs-facts.toml` with a reason. Do not silence it by rewording the fact.
+`ops/docs-summary.py --check` fails on a stale `docs/SUMMARY.md`; run `python3 ops/docs-summary.py` to rewrite it. `ops/docs-facts.py` checks prose against [`docs/facts.yaml`](docs/facts.yaml). If it flags a true false positive, allowlist it in `ops/docs-facts.toml` with a reason. Do not silence it by rewording the fact.
 
 ## 6. Open the PR
 
 Open a PR with base `OnTheStruggleBus/oob-system:dev` and your topic branch as the head. In the GitHub UI, use **compare across forks** for a fork branch. Put `Refs #123` or the upstream issue link in the description so the issue stays open for the roll-up and gate review. Fill in **all** of [`.github/pull_request_template.md`](.github/pull_request_template.md) (AGENTS.md §6, rule 4). Its sections include:
 
+- **In plain words**: what changes, what to do, whether it is safe and whether it is ready, for someone at the bench (AGENTS.md §6).
 - **Summary**: what the PR does, in operator-visible terms.
 - **Gate / Workstream**: the gate and workstream served, and the board item.
 - **Branch and integration**: the PR type and any shared files, interfaces or dependencies.
@@ -154,7 +148,7 @@ Open a PR with base `OnTheStruggleBus/oob-system:dev` and your topic branch as t
 - **Disputed findings**: finding ID plus reason, or `none`.
 - **Merge readiness**: the merge checklist.
 
-**Cutover.** Start targeting `dev` after the workflow and CI setup lands on `main`, the reviewed `main` → `dev` synchronization lands, Marshal verifies branch protection on both branches, and a live fork pull request targeting `dev` passes the required checks. See the [maintainer rollout](.github/agents/README.md#maintainer-rollout). PRs already open against `main` at cutover keep their target. Every unmerged feature PR needs a record of Marshal's authorization before merge, including PRs that keep targeting `main`. After cutover, direct-to-`main` maintenance PRs are for work Marshal explicitly designates. Docs-only typo fixes follow the light review path in AGENTS.md §6.
+**Which branch.** Target `dev`. It is the repository's default branch, and feature PRs merge there. Work reaches `main` later, in a reviewed rollup. Direct-to-`main` maintenance PRs are only for work Marshal explicitly designates. Every feature PR needs a record of Marshal's authorization before merge. Docs-only typo fixes follow the light review path in AGENTS.md §6.
 
 ## 7. Reviews
 
