@@ -6,7 +6,8 @@
   is no list of supported versions. Fixes go to the `dev` branch and reach
   `main` later.
 - **Nothing is meant to be running yet.** Oob is library code, tests and lab
-  tools. There is no service to install, and no web API. See the
+  tools. The one part you can install is the transmitter's service, which
+  sends nothing as shipped. There is no web API. See the
   [Setup Guide](docs/Setup%20Guide.md#what-works-today).
 - Oob is built for a closed home-lab plant. Do not connect it to a live cable
   network or put it on the internet.

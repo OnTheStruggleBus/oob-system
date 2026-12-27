@@ -24,9 +24,9 @@ to a commercial operator-headend deployment.
 
 ## Can I run it?
 
-**Not as a headend yet.** There is nothing to install: no program to
-start, no container and no Console. You can build the code, run every
-check, and do two test runs that need no cable box and send no RF.
+**Not as a headend yet.** There is no main program to start, no
+container and no Console. You can build the code, run every check, and
+do two test runs that need no cable box and send no RF.
 The [Setup Guide](docs/Setup%20Guide.md) takes you through it step by
 step, on a Mac or Debian 13, and lists what works today.
 

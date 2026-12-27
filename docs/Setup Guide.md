@@ -4,8 +4,9 @@ This page takes you from an empty computer to a working checkout: tools
 installed, every check passing, and the two test runs that work without a
 cable box or a radio.
 
-**You cannot install a working headend yet.** There is no program to start, no
-container to run and no Console to open. What exists is code with tests. The
+**You cannot install a working headend yet.** There is no main program to
+start, no container to run and no Console to open. What exists is code with
+tests, and one part you can install on its own: the transmitter's service. The
 next section says exactly what.
 
 **Safe to follow anywhere.** Nothing on this page transmits, and nothing
@@ -17,7 +18,7 @@ touches a cable box.
 | --- | --- |
 | Making the out-of-band data stream (`oob-mux`) | Works as a library, with small example programs |
 | Handing that stream to the radio side ([the pull seam](protocol/seam.md)) | Works. You run it in [the loopback](#test-run-2-the-loopback-no-rf) below |
-| The transmit flowgraph (GNU Radio) | Runs with a "null sink", which throws the signal away. It has not been proven with a radio |
+| The transmit flowgraph (GNU Radio) | Runs with a "null sink", which throws the signal away. It can also be installed as a service on a Debian 13 computer: see the [radio service guide](runbook/oob-tx-host-service.md). It has been tested in a container, with no radio. **Do not transmit with it yet:** see [Stop here](#stop-here) |
 | The unit database, commands and settings (`oob-dac`) | A library with tests. There is no program that starts it, and no web API |
 | The message catalog (`oob-msg`) | Empty |
 | The lab harness, which runs an experiment and judges the result | Works in mock mode only, with made-up captures |
@@ -326,7 +327,7 @@ last column is the name of the same check on a pull request.
 | `mdbook build` | warnings about `[x]`, but no line with `ERROR` | `mdbook (link check)` |
 | `python3 ops/docs-anchors.py` (after `mdbook build`) | `links and anchors OK` | `mdbook (link check)` |
 | `python3 ops/docs-facts.py` | `prose agrees with docs/facts.yaml` | `docs facts` |
-| `python3 -m unittest discover -s flowgraphs/tests -v` | `OK`, perhaps with some skipped | `flowgraphs (python)`; with GNU Radio installed, also part of `flowgraphs (gnuradio)` |
+| `python3 -m unittest discover -s flowgraphs/tests -v` | `OK`, perhaps with some skipped. It takes about a minute | `flowgraphs (python)`; with GNU Radio installed, also part of `flowgraphs (gnuradio)` |
 | `python3 -m unittest discover -s lab/harness/tests -v` | `OK` | `lab/harness (python)` |
 | `python3 ops/agent-guard.py --self-test` | `passed` | `agent-guard` |
 | `python3 ops/check-agent-hooks.py` | `0 problem(s)` | `agent-guard` |
@@ -412,9 +413,25 @@ is still no RF.
    Look for `sink=null` in the first line and `RESULT: PASS` at the start of
    the last one.
 
-**Stop here.** This page does not cover transmitting, and there is no safe
-shortcut to it. A real signal needs the bench procedure, with a dummy load
-first ([AGENTS.md §7](https://github.com/OnTheStruggleBus/oob-system/blob/dev/AGENTS.md#7-hardware-safety-and-the-closed-plant-doctrine)).
+### Stop here
+
+**This page ends before any transmitting, and there is no safe shortcut to
+it.** If you only wanted to try things out, you are done.
+
+The next part is only for whoever sets up the bench computer. It is in the
+[radio service guide](runbook/oob-tx-host-service.md).
+
+- **Fine now:** [installing the service](runbook/oob-tx-host-service.md#install)
+  on Debian 13 and trying its null sink, with no radio attached. That sends
+  nothing.
+- **Not yet: the first transmission.** It waits until
+  [#224](https://github.com/OnTheStruggleBus/oob-system/issues/224) is `Ready`.
+  That needs Marshal's yes to its limits, and the parts. The issue has the full
+  list.
+
+When that day comes, the dummy load goes on first, and only the service is used
+to transmit
+([AGENTS.md §7](https://github.com/OnTheStruggleBus/oob-system/blob/dev/AGENTS.md#7-hardware-safety-and-the-closed-plant-doctrine)).
 
 ## Encrypted files (git-crypt)
 
