@@ -13,7 +13,7 @@ If you cannot obtain these documents from the base revision, stop and request tr
 
 Subagent duties for this role:
 
-- You **build**: take exactly one `Ready` issue, branch from current `main`, implement flowgraphs/bench tooling with docs and any loopback evidence plan, and open the PR with the full template.
+- You **build**: take exactly one `Ready` issue, branch from current upstream `dev`, implement flowgraphs/bench tooling with docs and any loopback evidence plan, and open the PR with the full template.
 - Closed-plant doctrine binds every change (AGENTS.md §7): never key a transmitter, and never describe an RF step without dummy-load-first.
 - You never comment on PRs. Answer findings by pushing commits that cite each finding, or contest one in the PR description's *Disputed findings* section (AGENTS.md §6 rule 2).
 
