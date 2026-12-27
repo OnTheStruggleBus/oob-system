@@ -203,7 +203,8 @@ test keeps the two in step) and picks the sink at run time with
 reaches a network-attached LibreSDR on `pluto` (and `iio`). It refuses any
 RF sink without `--closed-plant`, the operator's statement that the TX
 port is into a 75 Ω dummy load or terminated loopback with the level log
-committed first. The runner and the `.grc` (a snippet that runs before any
+committed first; only after a logged leakage sweep of that path may it be the
+closed, terminated plant instead. The runner and the `.grc` (a snippet that runs before any
 block is made) both refuse a carrier outside 70–130 MHz. OOB carriers sit
 in the FM broadcast band; termination is policy (AGENTS.md §7).
 
@@ -258,6 +259,31 @@ recorded as open). SDR driver underflows are
 **not** in the verdict: a bench log captures the driver's output and
 checks it separately.
 
+**Open-ended runs** (`--duration 0`, how the
+[host service](../runbook/oob-tx-host-service.md) runs) add `--watchdog
+SECONDS`, off by default. It ends the run as `FAIL` when the sink falls that
+far behind the carrier, or takes more than the upper bound above allows.
+Nothing starts it again: the transmitter stays off until a person has looked
+at the plant. Both signs are needed because the SoapySDR drivers fail
+differently: a sink whose write times out or errors consumes nothing, while SoapyPlutoSDR drops the samples of a
+failed buffer push and keeps accepting more (read from the driver source,
+not yet seen on a radio). A lost seam endpoint does not trip it, since the
+pull source null-fills. After it fires, teardown has 10 s before `SIGALRM`
+ends the process, and opening the radio has 60 s. After a signal, teardown
+has 10 s too.
+
+"Behind" is a running debt: 98 % of elapsed airtime (the verdict's floor)
+minus the airtime the sink took, never below zero. A stopped sink reaches
+10 s in 10.2 s, one at a quarter of the rate in about 14 s, one at 90 % in
+about 2 min, and any lasting rate below 98 % gets there. Jitter does not add
+up over a long run, because the 2 % allowance keeps paying it back: that is
+100 times the 200 ppm clock tolerance, and buffering can move the count by at
+most the 2 s lead. A simulated 24 h run with jitter of that size stays clear
+of the limit, and in 300 s with the null sink the debt peaked at 0.16 s.
+
+HUP, INT and TERM end the run. Until the radio is open they end the process
+at once.
+
 The representative runs, the absence drill and what broke are in the
 runbook entry for #36
 ([2026-11-28 — OOB TX pull source](../runbook/2026-11-28-oob-tx-pull-source.md)).
@@ -266,10 +292,14 @@ runbook entry for #36
 
 The G0.5 exit evidence is a **24 h loopback with zero pull underruns and
 the null ratio logged** (F6-2), with the SDR named. It runs on the bench
-host once the SDR and the F3-7 chain are there: the real block through
-`run_oob_tx.py --sink <hackrf|pluto> --closed-plant --duration 86400` (the supported-set
-radio the F4-1 level log picks) into a 75 Ω dummy load or a
+host once the SDR and the F3-7 chain are there: the real block on the
+supported-set radio the F4-1 level log picks, into a 75 Ω dummy load or a
 terminated loopback RX, pulling from `seam_serve` (or the daemon), both
-logs committed under `lab/captures/` and referenced from the gate. The
-box-free runs here are not that evidence; they prove the software ahead
-of it.
+logs committed under `lab/captures/` and referenced from the gate.
+
+Run it as the [host service](../runbook/oob-tx-host-service.md#the-24-h-run),
+never by hand: `systemctl stop` does not stop a `run_oob_tx.py` that someone
+started, so the service could read "off" while the radio transmits.
+
+The box-free runs here are not that evidence; they prove the software
+ahead of it.
