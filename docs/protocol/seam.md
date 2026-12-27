@@ -40,10 +40,12 @@ flowgraph needs custom null-on-timeout code either way, and a ZMQ REQ
 socket cannot send again after a missed reply without being rebuilt.
 
 Socket path: `/run/oob/seam.sock` by default, a Layer 1 install setting
-(ADR-003); the socket is created mode 0660. In a deployment the directory
-is bind-mounted into the rootless container and group-owned by the
-flowgraph service's group (ADR-002 decision 6, F6-9); that mapping is an
-ops task, not part of this contract. On start the endpoint replaces a stale
+(ADR-003); the endpoint sets the socket to mode 0660 once it is listening.
+The mode is not a readiness signal, because a crashed endpoint leaves its
+socket file behind: a client connects, and retries if that fails. In a
+deployment the directory is bind-mounted into the rootless container and
+group-owned by the flowgraph service's group (ADR-002 decision 6, F6-9);
+that mapping is an ops task, not part of this contract. On start the endpoint replaces a stale
 socket file left by a crash, but refuses to bind over a live endpoint, and
 never removes a path that is not a socket (a misconfigured path fails the
 bind instead of deleting a file).
