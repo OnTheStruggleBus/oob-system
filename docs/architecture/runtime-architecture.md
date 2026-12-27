@@ -63,16 +63,19 @@ confirmation token. Detail: [the command layer](oob-dac-command.md) and
 
 ADR-002 chose one daemon over a service per crate and over a tsduck-paced
 stream. The price is that a daemon crash stops both the API and the message
-source. The decided mitigations are a `systemd` restart policy, the flowgraph
-emitting null packets while the daemon is gone so the carrier does not gap, an
-alert on restarts, and catching encoder panics per command rather than per
-process. The design expects boxes to ride out a restart (carrier lock, with a
+source. The decided mitigations are a `systemd` restart policy for the
+daemon, the flowgraph emitting null packets while the daemon is gone so the
+carrier does not gap, an alert on restarts, and catching encoder panics per
+command rather than per process. **The restart policy is the daemon's alone.
+The OOB transmitter's unit never restarts by itself:** after any end it stays
+off until [a person starts it](#configuration-layers). The design expects boxes to ride out a restart (carrier lock, with a
 long Control Channel Timeout during development); no capture shows that yet.
 
 ### Deployment split
 
-This is the decided split; none of it is built yet (#37 covers the host
-side).
+This is the decided split. The host side is built
+([OOB TX host service](../runbook/oob-tx-host-service.md), #37) but has not
+run on the lab host or with a radio yet; the container side is not built.
 
 - The flowgraph runs on the host. A USB-attached radio (HackRF One clone,
   ADALM-Pluto) gets a udev rule; a network-attached LibreSDR gets a
@@ -182,13 +185,36 @@ three layers of change are not the three layers of `oob-mux` above.
   `ops/units.yaml` are to be seed data and the box-type catalog. No box
   instance is committed to git.
 
+**One file sits outside these layers: `/etc/oob/oob-tx.toml`** on the PHY
+host ([OOB TX host service](../runbook/oob-tx-host-service.md)). It is host
+bootstrap, like the seam socket path, and not a Layer 1 object: the store
+keeps no revisions of it, and its backup and export do not cover it. Back it
+up with the host.
+
+- **It owns** which radio is attached and how to reach it (`device`, `uri`),
+  the sample rate, the seam socket path and the closed-plant statement.
+- **`closed_plant` stays on the host.** It is the operator's statement about
+  one physical TX port, made by someone who has looked at it. No API or
+  Console control sets it.
+- **`freq_mhz` and `gain` are there for now.** They are operating settings,
+  and the Console's PHY page is meant to control them (Console spec §4.10).
+  This file is their only write path until that is designed, and the design
+  must again leave exactly one (r6 F6-4, ADR-003): either the store takes
+  them over and they leave this file, or they stay here.
+- **The unit never starts by itself.** Someone starts it by hand after looking
+  at the plant, every time: not at boot, and not after a crash
+  (`Restart=no`, Marshal's ruling, 2026-12-25, #37). Each start needs a
+  one-time mark that only root can set, so a tool's `systemctl restart`
+  leaves it off. So neither a reboot, a
+  saved setting nor a fault keys a transmitter.
+
 Detail: [the store](oob-dac-store.md) and
 [the configuration store](oob-dac-config.md).
 
 ## Built and not yet built
 
-State of `main` on 2026-11-28, with #36 (PR #91) merged. "Built" means code with box-free tests; no
-gate has passed on any of it (G0.5 is open). Update this table in the commit
+State of `dev` on 2026-12-25, with #37 (PR #208) added. "Built" means code
+with box-free tests; no gate has passed on any of it (G0.5 is open). Update this table in the commit
 that changes it.
 
 | Piece | State | Issue |
@@ -205,9 +231,12 @@ that changes it.
 | `oob-msg` message catalog (the crate is empty) | not built | #19 |
 | Flowgraph pull source block, OOB TX flowgraph (`.grc` + runner) and box-free loopbacks | built (box-free, null sink; no RF) | #36 |
 | The 24 h RF loopback into a dummy load (G0.5 evidence) | not done (bench hardware) | #36 |
-| Flowgraph host `systemd` unit, radio udev rule or reachability check, restart canary | not built | #37 |
+| Flowgraph host `systemd` unit, udev rules, radio check (USB or LibreSDR reachability) | built (checked in a Debian 13 container, no radio) | #37 |
+| Radio check called after a container restart (F4-7, F6-9, ADR-002 action item 6) | not built | #29 |
+| Nightly hardware canary, which calls the same check without a reset (F6-8) | not built (design only until G1 passes) | #215 |
 | Container build and run files for the daemons and Console | not built | — |
 | Pacer control channel and carousel statistics | not built | #49 |
-| E1 capture rig and lab harness | not built | #45 |
+| E1 capture rig | not built | #45 |
+| Lab harness: inject, capture, verdict | built (scaffold; mock injection and capture, no box) | #190 |
 | Seed data and box-type catalog under `ops/` | not built | #30 |
 | `oob-cdl`, `oob-guide`, `oob-playout`, `oob-starfone` crates; Oob Console | not started | — |

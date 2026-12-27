@@ -35,9 +35,10 @@ play, it's a 'bring what you have' kind of project.").
 
 **Closed plant (AGENTS.md §7).** An RF sink opens only with
 ``--closed-plant``, the operator's statement that the TX port is into a
-75-ohm dummy load or terminated loopback, and the level log is committed
-before the plant is connected. Carriers outside 70-130 MHz are refused
-here and in the ``.grc``.
+75-ohm dummy load or terminated loopback with the level log committed. Only
+after a logged leakage sweep of that path may it be the closed, terminated
+plant instead. Carriers outside 70-130 MHz are refused here and in the
+``.grc``.
 
 **Verdict.** ``RESULT: PASS`` only when the run lasted ``--duration``, the
 pull source moved packets at the carrier rate (within tolerance of elapsed
@@ -52,6 +53,17 @@ driver underflows are not in the verdict (see
 ``run_verdict.py``): a bench run must capture and check the driver's own
 log.
 
+**Unattended runs.** ``--watchdog SECONDS`` (off by default; the host
+service sets it) ends the run as ``FAIL`` when the sink falls that far
+behind the carrier (stopped, or too slow to keep up: ``Watchdog``), or takes
+packets faster than the carrier can air them. A dead radio shows up as one
+or the other, depending on its SoapySDR driver, and without this an
+open-ended run would sit on it for ever. It does not fire when the seam
+endpoint goes away: the pull source null-fills and packets keep moving.
+Opening the radio is bounded too, by ``OPEN_S``, and teardown by
+``TEARDOWN_S``. Nothing starts the run again. HUP, INT and TERM end it at
+any point (``stop_signals.py``).
+
 **Hypothesized PHY.** Symbol rate and QPSK are documented (1.024 Msym/s,
 2 bits/symbol). Gray mapping, no differential coding, RRC alpha 0.5
 (chosen to fit the documented 1.5 MHz bandwidth) and the coding slot's
@@ -64,13 +76,15 @@ import argparse
 import math
 import os
 import signal
+import socket
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import oob_pull_source as ps  # noqa: E402
-from run_verdict import EXIT, RunFacts, result_line, verdict  # noqa: E402
+import stop_signals  # noqa: E402
+from run_verdict import EXIT, FAIL, RATE_FLOOR, RunFacts, result_line, verdict  # noqa: E402
 
 # Defaults; mirrored in qpsk_oob_tx.grc (checked by the consistency test).
 DEFAULTS = {
@@ -236,11 +250,16 @@ def parse(argv=None):
                          "the RF amp stays off); Pluto RF gain")
     ap.add_argument("--attenuation-db", type=float, default=60.0, help="iio TX attenuation")
     ap.add_argument("--closed-plant", action="store_true",
-                    help="TX port is into a dummy load / terminated loopback (required for RF)")
+                    help="TX port is into a dummy load / terminated loopback, or into the "
+                         "closed plant after a logged leakage sweep (required for RF)")
     ap.add_argument("--duration", type=float, default=0.0,
                     help="seconds; 0 = until Ctrl-C (open-ended: a signal ends it normally)")
     ap.add_argument("--allow-underruns", action="store_true",
                     help="absence or stall drill: underruns do not fail the run")
+    ap.add_argument("--watchdog", type=float, default=0.0, metavar="SECONDS",
+                    help="end the run (FAIL) when the sink is this far behind the carrier, or "
+                         "takes packets faster than it airs them; also bounds opening the "
+                         "radio; 0 = off")
     ap.add_argument("--log-every", type=float, default=10.0)
     a = ap.parse_args(argv)
     check(a)
@@ -251,7 +270,8 @@ def check(a) -> None:
     if a.sink not in ("null", "file") and not a.closed_plant:
         raise SystemExit(
             "qpsk_oob_tx: refusing an RF sink without --closed-plant "
-            "(AGENTS.md §7: dummy load first, terminated coax, level log committed)"
+            "(AGENTS.md §7: dummy load first, level log committed, leakage sweep, "
+            "and only then the closed, terminated plant)"
         )
     try:
         ps.check_carrier_mhz(a.freq_mhz)
@@ -261,6 +281,8 @@ def check(a) -> None:
         raise SystemExit("qpsk_oob_tx: --coded-packet-bytes must be >= 188")
     if a.sps < 2:
         raise SystemExit("qpsk_oob_tx: --sps must be >= 2")
+    if a.watchdog != 0 and not a.watchdog > STALL_BOUND_S:
+        raise SystemExit(f"qpsk_oob_tx: --watchdog must be 0 (off) or over {STALL_BOUND_S:.0f} s")
 
 
 def main(argv=None) -> int:
@@ -276,33 +298,54 @@ def main(argv=None) -> int:
         f"sps={a.sps} samp_rate={a.symbol_rate * a.sps:.0f} packet_rate={rate:.2f}/s",
         file=sys.stderr, flush=True,
     )
+    stop_signals.default()
+    if a.watchdog > 0:
+        # A driver can hang for ever opening a radio that still answers on
+        # USB, where no Python handler runs. The default action of SIGALRM
+        # ends the process even so.
+        signal.signal(signal.SIGALRM, signal.SIG_DFL)
+        signal.alarm(OPEN_S)
     tb, src = build(a)
-    stop = {"now": False, "by": None}
-
-    def on_signal(signum, _frame):
-        stop["now"] = True
-        stop["by"] = signal.Signals(signum).name
-
-    signal.signal(signal.SIGINT, on_signal)
-    signal.signal(signal.SIGTERM, on_signal)
+    stop = stop_signals.Catcher(TEARDOWN_S if a.watchdog > 0 else 0)
+    if stop.by:
+        return EXIT[FAIL]
     tb.start()
+    if a.watchdog > 0:
+        signal.alarm(0)
+    notify_ready()
     t0 = time.monotonic()
     progress = ProgressTracker(t0)
-    while not stop["now"] and (a.duration <= 0 or time.monotonic() - t0 < a.duration):
+    watchdog = Watchdog(a.watchdog, rate, a.n)
+    fault = None
+    while not stop.by and (a.duration <= 0 or time.monotonic() - t0 < a.duration):
         time.sleep(0.2)
-        progress.sample(time.monotonic(), src.packets())
+        now, packets = time.monotonic(), src.packets()
+        progress.sample(now, packets)
+        if a.watchdog > 0:
+            fault = watchdog.sample(now - t0, packets)
+            if fault:
+                break
     # The last sample is the measurement cutoff, before tb.stop(), so a
     # stall running into the end counts and teardown time does not.
     now = time.monotonic()
     elapsed = now - t0
     progress.sample(now, src.packets())
+    if fault:
+        print(f"qpsk_oob_tx: watchdog: {fault}; ending the run", file=sys.stderr, flush=True)
+    if a.watchdog > 0:
+        # A blocked driver can hang the teardown, or its own destructor at
+        # exit. The default SIGALRM action ends the process even then; it
+        # stays armed until the process is gone.
+        signal.alarm(TEARDOWN_S)
     tb.stop()
     tb.wait()
-    if stop["by"]:
-        print(f"qpsk_oob_tx: stopped by {stop['by']}", file=sys.stderr, flush=True)
-    facts = runner_facts(a, elapsed, stop["by"] is not None, src.packets(),
+    if stop.by:
+        print(f"qpsk_oob_tx: stopped by {stop.by}", file=sys.stderr, flush=True)
+    facts = runner_facts(a, elapsed, stop.by is not None, src.packets(),
                          src.connects(), src.underruns(), rate,
                          max_stall_s=progress.max_gap_s)
+    if fault:
+        facts.failures["watchdog"] = 1
     v, reasons = verdict(facts)
     ppm_extra = f"surplus_ppm={facts.measured_ppm:+.1f}" if facts.measured_ppm != 0.0 else ""
     print(result_line(v, reasons, facts,
@@ -311,6 +354,17 @@ def main(argv=None) -> int:
         print("qpsk_oob_tx: note: SDR driver underflows are not in this verdict; "
               "check the driver's log", flush=True)
     return EXIT[v]
+
+
+def notify_ready() -> None:
+    """Tell systemd the flowgraph is running (sd_notify READY=1); a no-op
+    when nothing asked for it."""
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if addr:
+        if addr.startswith("@"):
+            addr = "\0" + addr[1:]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.sendto(b"READY=1", addr)
 
 
 #: The chain may run this far ahead of airtime (pull-to-RF-port lead, about
@@ -329,6 +383,16 @@ RATE_PPM_TOLERANCE = 200
 #: 200 ms poll interval and observed gaps (12–18 ms); a fault in the last
 #: ~2 s could slip through — acceptable (fixes QA3-1).
 STALL_BOUND_S = 2.0
+
+
+#: Seconds a ``--watchdog`` run gets to tear down, after a fault or a
+#: signal, before the process is ended without the driver's shutdown.
+TEARDOWN_S = 10
+
+#: Seconds ``--watchdog`` allows for opening the radio and starting the
+#: flowgraph. Not measured on a radio yet; the drivers' own scans and
+#: timeouts are a few seconds.
+OPEN_S = 60
 
 
 class ProgressTracker:
@@ -352,11 +416,49 @@ class ProgressTracker:
             self._count = count
 
 
+def max_packets(elapsed: float, rate: float, n: int) -> float:
+    """The most packets the chain can have pulled after ``elapsed`` seconds."""
+    return elapsed * rate * (1.0 + RATE_PPM_TOLERANCE * 1e-6) + MAX_LEAD_S * rate + n
+
+
+class Watchdog:
+    """``--watchdog``: says why the run must end, or None.
+
+    A driver that blocks or errors on a lost radio stops the packets; one
+    that drops samples on a failed write (SoapyPlutoSDR) lets them run far
+    ahead of airtime.
+
+    ``behind_s`` is how much airtime the sink owes against the verdict's
+    floor (``RATE_FLOOR``, 98 % of the carrier rate), never below zero. A
+    stopped sink owes about a second per second and one at 90 % a second
+    every 12.5 s, so any lasting rate under the floor ends the run in the
+    end. At the carrier rate the 2 % allowance pays the debt back. That is
+    100 times the clock tolerance and buffering moves at most ``MAX_LEAD_S``,
+    so jitter cannot add up over a long run.
+    """
+
+    def __init__(self, limit_s: float, rate: float, n: int) -> None:
+        self.limit_s, self.rate, self.n = limit_s, rate, n
+        self.behind_s = 0.0
+        self._elapsed, self._packets = 0.0, 0
+
+    def sample(self, elapsed: float, packets: int) -> str | None:
+        owed = RATE_FLOOR * (elapsed - self._elapsed) - (packets - self._packets) / self.rate
+        self.behind_s = max(0.0, self.behind_s + owed)
+        self._elapsed, self._packets = elapsed, packets
+        if self.behind_s >= self.limit_s:
+            return f"the sink is {self.behind_s:.1f} s behind the carrier"
+        limit = max_packets(elapsed, self.rate, self.n)
+        if packets > limit:
+            return f"the sink took {packets} packets, more than the {limit:.0f} the carrier can air"
+        return None
+
+
 def runner_facts(a, elapsed, interrupted, packets, connects, underruns, rate,
                  max_stall_s: float = 0.0) -> RunFacts:
     """The verdict inputs for one runner run (pure: unit-tested)."""
     expected = elapsed * rate
-    max_items = expected * (1.0 + RATE_PPM_TOLERANCE * 1e-6) + MAX_LEAD_S * rate + a.n
+    max_items = max_packets(elapsed, rate, a.n)
     stall_bound = STALL_BOUND_S
     failures: dict[str, int] = {}
     if not a.allow_underruns:

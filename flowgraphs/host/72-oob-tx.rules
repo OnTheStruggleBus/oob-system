@@ -1,0 +1,16 @@
+# USB radios of the OOB TX supported set, for the oob-tx service user (#37,
+# r6 F6-9). LibreSDR is on Ethernet and needs no rule. Firmware-update (DFU)
+# IDs are left out: the service never flashes a radio.
+#
+# Nobody else gets the node, because anyone who can open it can transmit
+# without the service's closed-plant check (AGENTS.md §7). Debian's own rules
+# would give it away: 60-libhackrf0 to group plugdev and, by its
+# ID_SOFTWARE_RADIO mark, to whoever is logged in at the console (70-uaccess);
+# 90-libiio0 to everybody. Hence ":=", which later rules cannot change, and a
+# file name after 70-uaccess and before 73-seat-late, which acts on its tag.
+
+# HackRF One. ID: greatscottgadgets/hackrf, host/libhackrf/53-hackrf.rules
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1d50", ATTR{idProduct}=="6089", OWNER:="oob-tx", MODE:="0600", TAG-="uaccess"
+
+# ADALM-Pluto. ID: analogdevicesinc/plutosdr-fw, scripts/53-adi-plutosdr-usb.rules
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0456", ATTR{idProduct}=="b673", OWNER:="oob-tx", MODE:="0600", TAG-="uaccess"
