@@ -426,8 +426,7 @@ The next part is only for whoever sets up the bench computer. It is in the
   nothing.
 - **Not yet: the first transmission.** It waits until
   [#224](https://github.com/OnTheStruggleBus/oob-system/issues/224) is `Ready`.
-  That needs Marshal's yes to its limits, and the parts. The issue has the full
-  list.
+  The issue has the full list of what it waits for.
 
 When that day comes, the dummy load goes on first, and only the service is used
 to transmit
