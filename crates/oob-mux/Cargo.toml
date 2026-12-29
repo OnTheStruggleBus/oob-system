@@ -10,6 +10,11 @@ repository.workspace = true
 [lints]
 workspace = true
 
+[dependencies]
+# Non-blocking flock (LOCK_NB) for the seam lock file (#218); std has no
+# try-lock on File, so the endpoint takes the flock directly.
+libc = "0.2"
+
 [dev-dependencies]
 # Property tests (#18); no fork/timeout machinery, so the dependency tree stays small.
 proptest = { version = "1", default-features = false, features = ["std"] }

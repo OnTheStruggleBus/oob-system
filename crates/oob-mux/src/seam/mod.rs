@@ -44,9 +44,10 @@ pub mod proto;
 pub mod stub;
 
 use std::fmt;
-use std::fs::{File, OpenOptions, TryLockError};
+use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::io::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -152,6 +153,28 @@ impl std::error::Error for SeamError {
             Self::Bind(e) | Self::Io(e) => Some(e),
             _ => None,
         }
+    }
+}
+
+/// Takes an exclusive, non-blocking `flock` on `file` (`LOCK_EX | LOCK_NB`).
+/// A held lock fails with `EWOULDBLOCK`, which `io::Error` reports as
+/// [`io::ErrorKind::WouldBlock`].
+fn lock_ex_nb(file: &File) -> io::Result<()> {
+    let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
+/// Releases `file`'s flock (`LOCK_UN`), keeping the file open.
+fn unlock(file: &File) -> io::Result<()> {
+    let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
     }
 }
 
@@ -306,10 +329,10 @@ fn lock(path: &Path) -> Result<File, SeamError> {
         .mode(0o600)
         .open(&lock_path)
         .map_err(failed)?;
-    match file.try_lock() {
+    match lock_ex_nb(&file) {
         Ok(()) => Ok(file),
-        Err(TryLockError::WouldBlock) => Err(another_endpoint()),
-        Err(TryLockError::Error(e)) => Err(failed(e)),
+        Err(e) if e.kind() == io::ErrorKind::WouldBlock => Err(another_endpoint()),
+        Err(e) => Err(failed(e)),
     }
 }
 
@@ -413,7 +436,7 @@ pub fn serve<S: PullSource>(
     // Only now: once it is released, the path may be another endpoint's.
     // Unlocked rather than just closed, because a child process that is
     // being spawned may hold a copy of the file for a moment.
-    let _ = lock.unlock();
+    let _ = unlock(&lock);
     Ok(())
 }
 

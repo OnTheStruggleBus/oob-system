@@ -6,9 +6,10 @@
 mod puller;
 
 use std::collections::HashMap;
-use std::fs::{File, TryLockError};
+use std::fs::File;
 use std::io::{Read, Write};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::os::unix::io::AsRawFd;
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -58,6 +59,37 @@ fn lock_path(socket: &Path) -> PathBuf {
     let mut p = socket.as_os_str().to_owned();
     p.push(".lock");
     p.into()
+}
+
+/// Exclusive, non-blocking `flock` on `file` (`LOCK_EX | LOCK_NB`); a held
+/// lock fails with `ErrorKind::WouldBlock`, as the endpoint sees it.
+fn flock_ex_nb(file: &File) -> std::io::Result<()> {
+    let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+/// Exclusive, blocking `flock` on `file` (`LOCK_EX`).
+fn flock_ex(file: &File) -> std::io::Result<()> {
+    let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
+/// Releases `file`'s flock (`LOCK_UN`), keeping the file open.
+fn flock_un(file: &File) -> std::io::Result<()> {
+    let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_UN) };
+    if rc == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
 }
 
 fn inode(path: &Path) -> u64 {
@@ -702,7 +734,7 @@ fn an_endpoint_that_does_not_listen_yet_is_left_alone() {
     // and listen: the lock is held, and the socket refuses connections.
     let path = socket_path("gap");
     let lock = File::create(lock_path(&path)).unwrap_or_else(|e| panic!("{e}"));
-    lock.try_lock().unwrap_or_else(|e| panic!("{e}"));
+    flock_ex_nb(&lock).unwrap_or_else(|e| panic!("{e}"));
     leave_stale_socket(&path);
     let socket = inode(&path);
 
@@ -711,7 +743,7 @@ fn an_endpoint_that_does_not_listen_yet_is_left_alone() {
     assert_eq!(inode(&path), socket, "the first endpoint's socket is kept");
 
     // Without the lock, the same socket file is stale and is replaced.
-    lock.unlock().unwrap_or_else(|e| panic!("{e}"));
+    flock_un(&lock).unwrap_or_else(|e| panic!("{e}"));
     try_start(&path).unwrap_or_else(|e| panic!("{e}"));
     assert!(!path.exists());
     let _ = std::fs::remove_file(lock_path(&path));
@@ -770,7 +802,7 @@ fn a_stopping_endpoint_does_not_remove_its_successors_socket() {
         let lock = File::open(lock_path(&path)).unwrap_or_else(|e| panic!("{e}"));
         let successors_path = path.clone();
         let successor = thread::spawn(move || {
-            let locked = lock.lock();
+            let locked = flock_ex(&lock);
             let listener = UnixListener::bind(successors_path);
             (locked, listener, lock)
         });
@@ -786,7 +818,7 @@ fn a_stopping_endpoint_does_not_remove_its_successors_socket() {
             "round {round}: the first endpoint removed its successor's socket"
         );
         let _ = std::fs::remove_file(&path);
-        let _ = lock.unlock();
+        let _ = flock_un(&lock);
     }
 }
 
@@ -798,7 +830,10 @@ fn the_lock_is_held_while_serving_and_its_file_is_never_deleted() {
     let mut ep = Endpoint::start(path.clone(), stub(0.4));
     let (socket, lock_file) = (inode(&path), inode(&lock));
     let probe = File::open(&lock).unwrap_or_else(|e| panic!("{e}"));
-    assert!(matches!(probe.try_lock(), Err(TryLockError::WouldBlock)));
+    assert!(matches!(
+        flock_ex_nb(&probe),
+        Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock
+    ));
     let mode = probe.metadata().map(|m| m.permissions().mode() & 0o777);
     assert_eq!(mode.unwrap_or_else(|e| panic!("{e}")), 0o600);
 
