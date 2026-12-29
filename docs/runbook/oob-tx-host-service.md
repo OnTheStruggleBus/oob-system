@@ -331,9 +331,15 @@ it an RF device is refused on every start.
 
 ## After every start
 
-The start command shows no message when the radio's frequency could not be
-confirmed, and the service still says `active`. So do this after every start with
-a radio.
+A frequency-refused start is refused: the program ends before it tells systemd
+that it is ready, so the unit is `failed` and `systemctl start` reports the job
+failed, not `active`. A start that goes on says nothing about the frequency:
+the answer is in the journal, not on the screen. So after every start with a
+radio, check the journal for the frequency line:
+
+```text
+journalctl -u oob-tx --invocation=0 -o cat --no-pager
+```
 
 1. **Read what the radio says about its frequency.**
 
