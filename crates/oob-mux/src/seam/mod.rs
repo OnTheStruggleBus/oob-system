@@ -25,6 +25,9 @@
 //!   (the flowgraph reconnects about once a second). A request left
 //!   half-sent for more than two seconds drops the connection, so a wedged
 //!   peer cannot hold the slot.
+//! - **One endpoint.** [`serve`] holds a lock file, `<socket path>.lock`,
+//!   for as long as it owns the socket path. A second endpoint on the same
+//!   path fails to start and touches nothing.
 //! - **Refusal.** A malformed or over-limit request, or a source that
 //!   refuses the pull, gets a header with `status = 1` and the connection
 //!   is closed; the flowgraph then treats the endpoint as absent.
@@ -41,8 +44,9 @@ pub mod proto;
 pub mod stub;
 
 use std::fmt;
+use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{self, Read, Write};
-use std::os::unix::fs::{FileTypeExt, PermissionsExt};
+use std::os::unix::fs::{FileTypeExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -114,8 +118,8 @@ impl SeamConfig {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum SeamError {
-    /// The socket could not be bound (including another live endpoint
-    /// already listening on the path).
+    /// The socket could not be bound (including another endpoint already
+    /// starting or listening on the path).
     Bind(io::Error),
     /// A listener-level I/O failure. Per-connection errors never end
     /// [`serve`].
@@ -273,8 +277,48 @@ impl SeamStatsSnapshot {
     }
 }
 
+/// The error for a path that another endpoint owns.
+fn another_endpoint() -> SeamError {
+    SeamError::Bind(io::Error::new(
+        io::ErrorKind::AddrInUse,
+        "another endpoint is listening on the seam socket",
+    ))
+}
+
+/// Takes the lock that makes this endpoint the only one on `path`:
+/// `<path>.lock`, mode 0600, released when the returned file is closed.
+///
+/// The file is never deleted. If it were, one endpoint could lock the
+/// deleted file and another a new one. The operating system releases the
+/// lock when the process dies, so a crash leaves nothing to clean up.
+fn lock(path: &Path) -> Result<File, SeamError> {
+    let mut lock_path = path.as_os_str().to_owned();
+    lock_path.push(".lock");
+    let failed = |e: io::Error| {
+        let why = format!("lock file {}: {e}", Path::new(&lock_path).display());
+        SeamError::Bind(io::Error::new(e.kind(), why))
+    };
+    let file = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .open(&lock_path)
+        .map_err(failed)?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(TryLockError::WouldBlock) => Err(another_endpoint()),
+        Err(TryLockError::Error(e)) => Err(failed(e)),
+    }
+}
+
 /// Binds `path`, replacing a stale socket file left by a crashed endpoint
 /// but never one a live endpoint is listening on.
+///
+/// The caller holds the [`lock`]. Without it, a refused connection does not
+/// prove the file is stale: an endpoint that has bound its socket but does
+/// not listen yet refuses connections too (#218).
 fn bind(path: &Path) -> Result<UnixListener, SeamError> {
     if let Ok(meta) = std::fs::symlink_metadata(path) {
         // Only ever unlink a socket: on Linux, connecting to a regular
@@ -287,12 +331,7 @@ fn bind(path: &Path) -> Result<UnixListener, SeamError> {
             )));
         }
         match UnixStream::connect(path) {
-            Ok(_) => {
-                return Err(SeamError::Bind(io::Error::new(
-                    io::ErrorKind::AddrInUse,
-                    "another endpoint is listening on the seam socket",
-                )));
-            }
+            Ok(_) => return Err(another_endpoint()),
             Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => {
                 std::fs::remove_file(path).map_err(SeamError::Bind)?;
             }
@@ -334,12 +373,13 @@ struct Conn {
 ///
 /// A per-connection error drops that connection and goes back to
 /// accepting; only an unusable setting or a bind failure ends the call
-/// early. On return the socket file is removed.
+/// early. On return the socket file is removed; the lock file beside it,
+/// `<socket path>.lock`, stays.
 ///
 /// # Errors
 ///
 /// [`SeamError::BadConfig`] for unusable settings, [`SeamError::Bind`]
-/// when the socket cannot be bound.
+/// when the socket cannot be bound or another endpoint owns the path.
 pub fn serve<S: PullSource>(
     cfg: &SeamConfig,
     mut source: S,
@@ -347,6 +387,7 @@ pub fn serve<S: PullSource>(
     shutdown: &ShutdownFlag,
 ) -> Result<(), SeamError> {
     cfg.validate()?;
+    let lock = lock(&cfg.socket_path)?;
     let listener = bind(&cfg.socket_path)?;
     let mut out: Vec<TsPacket> = Vec::with_capacity(usize::from(cfg.max_pull));
     let mut buf: Vec<u8> =
@@ -369,6 +410,10 @@ pub fn serve<S: PullSource>(
     drop(conn);
     // Best effort: a leftover file is replaced at the next start anyway.
     let _ = std::fs::remove_file(&cfg.socket_path);
+    // Only now: once it is released, the path may be another endpoint's.
+    // Unlocked rather than just closed, because a child process that is
+    // being spawned may hold a copy of the file for a moment.
+    let _ = lock.unlock();
     Ok(())
 }
 

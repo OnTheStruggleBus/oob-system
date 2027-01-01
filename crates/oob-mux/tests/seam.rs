@@ -6,13 +6,15 @@
 mod puller;
 
 use std::collections::HashMap;
+use std::fs::{File, TryLockError};
 use std::io::{Read, Write};
-use std::os::unix::fs::PermissionsExt;
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Barrier};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
@@ -50,6 +52,66 @@ fn socket_path(tag: &str) -> PathBuf {
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ))
+}
+
+fn lock_path(socket: &Path) -> PathBuf {
+    let mut p = socket.as_os_str().to_owned();
+    p.push(".lock");
+    p.into()
+}
+
+fn inode(path: &Path) -> u64 {
+    std::fs::metadata(path)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+        .ino()
+}
+
+/// Leaves a socket file that refuses connections, as a crash does. It has
+/// the default mode, not 0660, so [`Endpoint::start`] waits for its
+/// replacement.
+fn leave_stale_socket(path: &Path) {
+    drop(UnixListener::bind(path).unwrap_or_else(|e| panic!("{e}")));
+    // Under `cargo test`, a test that starts a process can briefly hold a
+    // copy of this listener, which keeps it answering.
+    wait_until("the stale socket to refuse connections", || {
+        matches!(UnixStream::connect(path),
+            Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused)
+    });
+}
+
+/// Runs an endpoint on `path` in this thread until `stop` is set.
+fn serve_until(path: &Path, stop: &ShutdownFlag) -> Result<(), SeamError> {
+    let cfg = SeamConfig {
+        socket_path: path.to_path_buf(),
+        max_pull: MAX_PULL,
+        packet_size: PACKET_SIZE_V1,
+    };
+    oob_mux::seam::serve(&cfg, stub(0.4), Arc::default(), stop)
+}
+
+/// Tries to start an endpoint and stops it at once if it does start.
+fn try_start(path: &Path) -> Result<(), SeamError> {
+    let stop = ShutdownFlag::new();
+    stop.request();
+    serve_until(path, &stop)
+}
+
+fn is_another_endpoint(r: &Result<(), SeamError>) -> bool {
+    matches!(r, Err(SeamError::Bind(e)) if e.kind() == std::io::ErrorKind::AddrInUse
+        && e.to_string().contains("another endpoint"))
+}
+
+/// Waits until a new puller on `path` is served.
+fn wait_until_served(what: &str, path: &Path) {
+    let mut p = Puller::new(PullerConfig {
+        reconnect_interval: Duration::ZERO,
+        ..puller_cfg(path, 4, Duration::from_secs(5))
+    });
+    let mut out = Vec::new();
+    wait_until(what, || {
+        out.clear();
+        matches!(p.pull(&mut out), Delivery::Served { .. })
+    });
 }
 
 struct Endpoint {
@@ -100,6 +162,8 @@ impl Endpoint {
 impl Drop for Endpoint {
     fn drop(&mut self) {
         let _ = self.stop();
+        // The endpoint leaves its lock file; the tests tidy up after it.
+        let _ = std::fs::remove_file(lock_path(&self.path));
     }
 }
 
@@ -493,9 +557,8 @@ fn a_live_endpoint_blocks_a_second_bind_and_a_stale_socket_is_replaced() {
     assert!(matches!(second, Err(SeamError::Bind(_))), "{second:?}");
     drop(live);
 
-    // A crashed endpoint leaves its socket file behind. This stand-in keeps
-    // the default mode; at 0660, `Endpoint::start` would return too early.
-    drop(UnixListener::bind(&path).unwrap_or_else(|e| panic!("{e}")));
+    // A crashed endpoint leaves its socket file behind.
+    leave_stale_socket(&path);
     assert!(path.exists());
     let mut ep = Endpoint::start(path.clone(), stub(0.4));
     let mut p = Puller::new(puller_cfg(&path, 4, Duration::from_secs(5)));
@@ -593,6 +656,7 @@ fn a_regular_file_at_the_socket_path_is_not_deleted() {
     assert!(matches!(r, Err(SeamError::Bind(_))), "{r:?}");
     assert_eq!(std::fs::read(&path).unwrap_or_default(), b"precious");
     let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_file(lock_path(&path));
 }
 
 #[test]
@@ -630,4 +694,160 @@ fn a_wedged_half_sent_request_does_not_hold_the_slot_forever() {
         out.clear();
         matches!(p.pull(&mut out), Delivery::Served { .. })
     });
+}
+
+#[test]
+fn an_endpoint_that_does_not_listen_yet_is_left_alone() {
+    // #218. What a second endpoint finds while the first is between bind
+    // and listen: the lock is held, and the socket refuses connections.
+    let path = socket_path("gap");
+    let lock = File::create(lock_path(&path)).unwrap_or_else(|e| panic!("{e}"));
+    lock.try_lock().unwrap_or_else(|e| panic!("{e}"));
+    leave_stale_socket(&path);
+    let socket = inode(&path);
+
+    let second = try_start(&path);
+    assert!(is_another_endpoint(&second), "{second:?}");
+    assert_eq!(inode(&path), socket, "the first endpoint's socket is kept");
+
+    // Without the lock, the same socket file is stale and is replaced.
+    lock.unlock().unwrap_or_else(|e| panic!("{e}"));
+    try_start(&path).unwrap_or_else(|e| panic!("{e}"));
+    assert!(!path.exists());
+    let _ = std::fs::remove_file(lock_path(&path));
+}
+
+#[test]
+fn two_endpoints_starting_at_once_leave_exactly_one_serving() {
+    // #218
+    let path = socket_path("race");
+    for round in 0..60 {
+        if round % 2 == 0 {
+            // Both also find a stale socket file to replace.
+            leave_stale_socket(&path);
+        }
+        let start = Arc::new(Barrier::new(2));
+        let stop = Arc::new(ShutdownFlag::new());
+        let (tx, results) = mpsc::channel();
+        for _ in 0..2 {
+            let (path, start, stop, tx) = (
+                path.clone(),
+                Arc::clone(&start),
+                Arc::clone(&stop),
+                tx.clone(),
+            );
+            thread::spawn(move || {
+                start.wait();
+                let _ = tx.send(serve_until(&path, &stop));
+            });
+        }
+        // The winner serves until it is stopped, so the first result is the
+        // loser's. The time limit only turns a hang into a failure.
+        let limit = Duration::from_secs(10);
+        let lost = results
+            .recv_timeout(limit)
+            .unwrap_or_else(|_| panic!("round {round}: both endpoints are serving"));
+        assert!(is_another_endpoint(&lost), "round {round}: {lost:?}");
+        wait_until_served("the winner to be reachable", &path);
+        stop.request();
+        let won = results
+            .recv_timeout(limit)
+            .unwrap_or_else(|_| panic!("round {round}: the winner did not stop"));
+        assert!(won.is_ok(), "round {round}: {won:?}");
+        assert!(!path.exists(), "round {round}: the winner left its socket");
+    }
+    let _ = std::fs::remove_file(lock_path(&path));
+}
+
+#[test]
+fn a_stopping_endpoint_does_not_remove_its_successors_socket() {
+    // #218. The successor waits on the lock itself and binds the moment it
+    // has it: by then the old socket must be gone, and the first endpoint
+    // must not touch the new one.
+    let path = socket_path("next");
+    for round in 0..30 {
+        let mut first = Endpoint::start(path.clone(), stub(0.4));
+        let lock = File::open(lock_path(&path)).unwrap_or_else(|e| panic!("{e}"));
+        let successors_path = path.clone();
+        let successor = thread::spawn(move || {
+            let locked = lock.lock();
+            let listener = UnixListener::bind(successors_path);
+            (locked, listener, lock)
+        });
+        first.stop().unwrap_or_else(|e| panic!("{e}"));
+        let (locked, listener, lock) = successor.join().unwrap_or_else(|_| panic!("panicked"));
+        locked.unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            listener.is_ok(),
+            "round {round}: the lock was free before the old socket was gone: {listener:?}"
+        );
+        assert!(
+            path.exists(),
+            "round {round}: the first endpoint removed its successor's socket"
+        );
+        let _ = std::fs::remove_file(&path);
+        let _ = lock.unlock();
+    }
+}
+
+#[test]
+fn the_lock_is_held_while_serving_and_its_file_is_never_deleted() {
+    // #218
+    let path = socket_path("lock");
+    let lock = lock_path(&path);
+    let mut ep = Endpoint::start(path.clone(), stub(0.4));
+    let (socket, lock_file) = (inode(&path), inode(&lock));
+    let probe = File::open(&lock).unwrap_or_else(|e| panic!("{e}"));
+    assert!(matches!(probe.try_lock(), Err(TryLockError::WouldBlock)));
+    let mode = probe.metadata().map(|m| m.permissions().mode() & 0o777);
+    assert_eq!(mode.unwrap_or_else(|e| panic!("{e}")), 0o600);
+
+    // A refused second endpoint leaves the first one as it was.
+    let second = try_start(&path);
+    assert!(is_another_endpoint(&second), "{second:?}");
+    assert_eq!((inode(&path), inode(&lock)), (socket, lock_file));
+    assert_eq!(ep.stats.snapshot().connections, 0);
+    wait_until_served("the first endpoint to be reachable", &path);
+
+    ep.stop().unwrap_or_else(|e| panic!("{e}"));
+    assert!(!path.exists());
+    assert_eq!(inode(&lock), lock_file, "the lock file stays");
+    try_start(&path).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(inode(&lock), lock_file, "and the next endpoint reuses it");
+}
+
+#[test]
+fn a_killed_endpoint_leaves_nothing_that_blocks_the_next_one() {
+    // #218. This test runs itself again as a second process, which serves
+    // until it is killed (or until its stdin closes, if this one dies).
+    const CHILD: &str = "OOB_SEAM_TEST_CHILD_SOCKET";
+    if let Some(path) = std::env::var_os(CHILD) {
+        thread::spawn(move || serve_until(Path::new(&path), &ShutdownFlag::new()));
+        let _ = std::io::stdin().read(&mut [0u8; 1]);
+        return;
+    }
+    let path = socket_path("kill");
+    let exe = std::env::current_exe().unwrap_or_else(|e| panic!("{e}"));
+    let mut child = Command::new(exe)
+        .args([
+            "--exact",
+            "a_killed_endpoint_leaves_nothing_that_blocks_the_next_one",
+        ])
+        .env(CHILD, &path)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap_or_else(|e| panic!("{e}"));
+    wait_until_served("the other process to serve", &path);
+    let second = try_start(&path);
+    assert!(is_another_endpoint(&second), "{second:?}");
+
+    child.kill().unwrap_or_else(|e| panic!("{e}"));
+    child.wait().unwrap_or_else(|e| panic!("{e}"));
+    assert!(path.exists() && lock_path(&path).exists());
+
+    // The dead endpoint's socket is at 0660 already, so `start` may return
+    // before it is replaced.
+    let _next = Endpoint::start(path.clone(), stub(0.4));
+    wait_until_served("the next endpoint to serve", &path);
 }
