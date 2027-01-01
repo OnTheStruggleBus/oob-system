@@ -128,8 +128,10 @@ was; this amendment says how to read it.
   allowed radios. From now on "supported" has the meaning above.
 - **Decision 6 and action 6** cover the B220 as a USB-attached radio once #230
   is built: it gets a udev rule.
-- **New radios:** anyone may propose one by pull request, and Marshal's merge
-  is the authorization (AGENTS.md §0).
+- **New radios:** anyone may propose adding one to the set by pull request.
+  Marshal's merge authorizes that radio and nothing else; software for it still
+  needs his authorization first. This route is the project's proposal too
+  (AGENTS.md §0).
 - **Unchanged.** The decisions stand, and ADR-002 stays accepted. The primary
   is still chosen at the G0.5 bench by the F4-1 level log. This ruling is about
   the OOB transmitter. It does not decide whether the B220 may also drive the

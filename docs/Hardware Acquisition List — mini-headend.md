@@ -102,16 +102,18 @@ the radio list, `flowgraphs/host/radios.toml`, which does not exist yet.*
 **What the labels do not mean:** none of them makes a radio the primary, passes
 a gate, or allows anyone to transmit.
 
-**Adding a radio.** Anyone may propose one by pull request, and Marshal's merge
-is the authorization (AGENTS.md §0 says what the pull request updates). It then
-becomes *supported* and *tested* one step at a time, as above.
+**Adding a radio.** Anyone may propose adding one to this list by pull request.
+Marshal's merge authorizes that radio and nothing else. **Software for it still
+needs his authorization first.** The radio then becomes *supported* and *tested*
+one step at a time, as above. AGENTS.md §0 has the rule and says what the pull
+request updates.
 
 *Where this comes from:* Marshal, 2026-12-26: "Yes add it and instead of
 allowed let's change that to "supported" and "testes" so we distinguish what we
 can support vs what we have tested, but allow future radio adds as the market
-expands", and in his next message "tested not testes". The exact meanings are
-the project's proposal for his words. He accepts them by merging the pull
-request that adds them (#229).
+expands", and in his next message "tested not testes". The exact meanings, and
+the route for adding a radio, are the project's proposal for his words. He
+accepts them by merging the pull request that adds them (#229).
 
 #### The radios
 

@@ -94,10 +94,13 @@ This supersedes finding r4 F4-1's HackRF-primary radio-role assignment
   accepts them.
 - **Today no radio is tested.** The B220 is authorized but **not yet
   supported**: the transmitter service cannot drive it until #230.
-- **A new radio.** Anyone may propose one by pull request, and
-  **Marshal's merge is the authorization**. The PR updates the label
-  table, §0 and §10 here, the Overview, Stage Gates, the r4 F4-1 note
-  and ADR-002 §Amendment in the same commit (§3).
+- **A new radio.** Anyone may propose adding one to the set by pull
+  request, and **Marshal's merge authorizes that radio and nothing else**.
+  The PR updates only the label table, §0 and §10 here, the Overview,
+  Stage Gates, the r4 F4-1 note and ADR-002 §Amendment, in the same
+  commit (§3). Software for the radio still needs his authorization first
+  (§1). This route is the project's proposal for his words "allow future
+  radio adds as the market expands"; his merge accepts it.
 
 ## 1. Stage gates are the process (non-negotiable)
 
@@ -107,9 +110,12 @@ scope and gate criteria, dispositions gates, and authorizes feature
 scope and material changes to it. Anyone may suggest work on an upstream
 issue. The PO shapes a feature only after Marshal explicitly authorizes
 its scope. Cite an owner-authored issue or comment, or record his explicit
-instruction with attribution. One standing exception: a pull request that
-adds an OOB TX radio cites the new-radio rule in §0 instead, and his merge
-authorizes that radio. An agent post made through Marshal's
+instruction with attribution. One standing exception, proposed by the
+project like the route in §0: a pull request that **only** adds an OOB TX
+radio to the set, in the documents §0 names, cites the new-radio rule in §0
+instead. His merge authorizes that radio and nothing else. Software for it,
+and any other change, needs his authorization first, as usual. An agent post
+made through Marshal's
 GitHub account does not by itself establish authorization. Contributors
 may build any confirmed `Ready` feature. Routine fixes within authorized
 scope and separate bug or chore work follow the existing workflow. Apply
@@ -450,7 +456,8 @@ default branch, and feature work starts from it and targets it.
   required checks on the resulting tree.
 - **Authorization and direct maintenance.** Every unmerged feature PR
   must cite Marshal's authorization for its scope before merge,
-  regardless of target or when it opened. Marshal may route
+  regardless of target or when it opened. The one exception is a PR that
+  only adds an OOB TX radio to the set (§0, §1). Marshal may route
   maintenance directly to `main` by PR under the same review and
   acceptance rules.
 
