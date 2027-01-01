@@ -497,7 +497,7 @@ connector.** The radio still has power and may give off a weak signal by itself.
 | `frequency not right: … gave no frequency` | the radio did not answer the question. Nothing was sent | check its power and cable |
 | `frequency: asked … Hz, radio reports … Hz; ending the run` | it changed after the start. Until then it may have transmitted there, for up to about 10 s | look for another program or machine that uses the radio |
 | `frequency: … gave no frequency …; asking again` | one lost answer. The run goes on | look for the next row's line too. If it is not there, nothing, unless this comes often |
-| `WARNING: the radio took … s to answer` | the signal stopped for about that long. The run goes on, but its `RESULT` will be `FAIL` | for the 24 h run: stop and start again. If it comes often, check the network or the cable |
+| `WARNING: the radio took … s to answer` | the signal stopped for about that long. The run goes on, but its `RESULT` will be `FAIL` | for the 24 h run: stop and start again, both the transmitter and the endpoint, as in step 9 of [the 24 h run](#the-24-h-run). If it comes often, check the network or the cable |
 | `frequency: … gave no frequency …; ending the run` | no answer after the start, or two lost in a row. The order to turn off may be lost too | **treat the radio as still transmitting** and make it safe (below) |
 | `Timeout (0:00:10)!`, then lines with `in problem` | the radio never answered, and the program ended itself without shutting the radio down | **treat the radio as still transmitting** and make it safe (below) |
 
@@ -605,8 +605,11 @@ is an ordinary run of the service, so the off switch works on it.
    ```
 
    Whenever you look in during the run, also ask for this line. It should show
-   nothing. If it shows something, the run cannot pass any more: stop it and start
-   again.
+   nothing. If it shows something, the run cannot pass any more. Stop the
+   transmitter with `systemctl stop oob-tx`, end the endpoint with Ctrl-C in its
+   terminal, and begin again at step 7. Restarting only the transmitter does not
+   help: the endpoint still ends 28 h after its own start, so a run begun hours
+   in cannot reach 24 h either.
 
    ```text
    journalctl -u oob-tx --invocation=0 -o cat --no-pager | grep "RESULT will be FAIL"
