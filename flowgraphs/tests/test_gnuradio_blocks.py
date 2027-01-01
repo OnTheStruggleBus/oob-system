@@ -89,7 +89,7 @@ class RunnerBuild(Base):
     def test_null_sink_chain_runs_at_the_carrier_rate(self) -> None:
         self.ep = FakeEndpoint(self.sock, pacer_nulls=1)
         a = run_oob_tx.parse(["--socket", self.sock, "--log-every", "3600"])
-        tb, src = run_oob_tx.build(a)
+        tb, src, _ = run_oob_tx.build(a)
         tb.start()
         t0 = time.monotonic()
         time.sleep(3.0)

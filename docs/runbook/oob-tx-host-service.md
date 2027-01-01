@@ -6,6 +6,10 @@ ADALM-Pluto (range-hacked) or LibreSDR. Which of them is the primary is the
 G0.5 bench's decision, by the F4-1 level log. The service runs on the host
 and not in a container (ADR-002 decision 6, r6 F6-9).
 
+**The bench radio is a B220, not a networked LibreSDR, and this service cannot
+drive it yet.** That is
+[#230](https://github.com/OnTheStruggleBus/oob-system/issues/230).
+
 **Installing keys nothing.** The shipped config runs the null sink: no
 radio, no RF. A radio transmits only after you write `closed_plant = true`
 in the config *and* start the service by hand.
@@ -168,7 +172,9 @@ systemctl stop oob-tx
 
 `systemctl enable` does nothing, on purpose. The unit has no `[Install]`
 section, so a reboot or a power cut never brings a transmitter back by
-itself. Start it by hand each time, after looking at the plant.
+itself. Start it by hand each time, after looking at the plant. The start
+command says nothing about the radio's frequency, so with a radio always do
+[after every start](#after-every-start) too.
 
 The seam endpoint's directory (`/run/oob`, group-owned by `oob-tx`, see
 [the pull seam](../protocol/seam.md#transport)) comes with the `oob-mux`
@@ -192,8 +198,20 @@ python3 /opt/oob/flowgraphs/oob_tx_service.py check
 | Radio check | on the USB bus and answers a descriptor request | the same | its `iiod` answers a version request on TCP 30431 |
 | If the check fails | one USB reset, then failure | one USB reset, then failure | failure; there is no USB reset, so check power, cable and address |
 | Look at it yourself, as root | `lsusb -d 1d50:6089`, `hackrf_info` | `lsusb -d 0456:b673`, `iio_info -S usb` | `iio_info -u ip:<address>` |
+| Frequency check | **cannot say**: its driver only repeats what it was told. The service warns and goes on, and you look at the instrument | asked before anything is sent, right after the start, and every 10 s | the same as the Pluto |
 | Before first use | `gain` steps the TX VGA; the RF amp stays off | needs the AD9364 range hack at every hunt carrier | level is metered like the others |
 
+- **The frequency check shows what the radio is set to**, within 10 Hz. It does
+  not show that the carrier is there, that it is clean, or that the radio's own
+  clock is right. Only the instrument shows that, for every radio
+  ([#228](https://github.com/OnTheStruggleBus/oob-system/issues/228)).
+- **A change during a run can last about 10 s** before the service notices it and
+  turns the transmitter off, or about 20 s if the radio also fails to answer. It
+  does not notice another program changing the gain.
+- **A slow answer interrupts the signal.** On a Pluto or LibreSDR no packets are
+  made while the service waits. If that takes over 2 s, for example because one
+  answer was lost, the journal says so at once, and the run's `RESULT` will be
+  `FAIL`.
 - **Check who can open a USB radio.** With the service stopped, replug the
   radio after installing the rule (or run `udevadm trigger`), take its bus
   and device number from `lsusb`, and look:
@@ -249,9 +267,33 @@ Nothing else may transmit without the filter.
 3. Set `device`, keep `gain = 0.0`, and add `closed_plant = true`. For now
    that line is your statement that step 1 is true. The service cannot check
    it.
-4. `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed`,
-   and meter the level at the load. The gain is read only at a start, so each
-   step up is a full cycle:
+4. Start it, still at gain 0:
+
+   ```text
+   touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed
+   ```
+
+   Then read what the radio says about its frequency, as in
+   [after every start](#after-every-start). What you do next depends on it:
+
+   - **`frequency confirmed` with your carrier:** raise the gain in small steps, 5 dB
+     at most. At gain 0 the signal is usually too weak to see, so a blank
+     instrument proves nothing yet, neither "right" nor "off". **As soon as you see
+     the signal, check that it is at `freq_mhz` and nowhere else.** If it is
+     somewhere else, stop the service. Also stop if it has not appeared by the gain
+     where your log from step 2 expects it, and check the path.
+   - **`WARNING: frequency NOT confirmed`** (a HackRF, for example): this radio cannot
+     say, so see the carrier at `freq_mhz` **before** you raise the gain. If it is
+     too weak to see at gain 0, make the instrument more sensitive (preamplifier
+     on, narrower resolution bandwidth). If you still do not see it, stop the
+     service, leave the gain at 0 and write it in the log. Do not go on with this
+     radio.
+   - **Anything else:** see [the frequency is wrong](#the-frequency-is-wrong).
+
+   **With every radio: never leave the transmitter alone before you have seen the
+   carrier in its place.**
+
+   The gain is read only at a start, so each step up is a full cycle:
 
    ```text
    systemctl stop oob-tx
@@ -259,7 +301,8 @@ Nothing else may transmit without the filter.
    touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed
    ```
 
-   Add each reading to the log.
+   After each start, do [after every start](#after-every-start) again, meter the
+   level at the load, and add the reading to the log.
 5. Commit the metered log.
 6. **Leakage sweep, before the plant is connected.** With the carrier still
    going into the load, sweep the radio, the filter, the cables and every
@@ -273,7 +316,8 @@ Nothing else may transmit without the filter.
    step 1. Then look at the plant: every open end terminated, nothing leaving
    the lab. Then put `closed_plant = true` back. From here on it states that, and that
    the sweep in step 6 is logged. Then
-   `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed`.
+   `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed`,
+   and do [after every start](#after-every-start).
 9. **Before you leave it on unattended,** overnight for example, check the
    date of the last logged leakage sweep. It must be **at most seven days**
    old for as long as the transmitter stays on. Otherwise stop it, sweep
@@ -284,6 +328,37 @@ filter, an amplifier or the carrier (`freq_mhz`), and begin again at step 1. For
 a new carrier, first check that the filter covers it, and fit another if it does
 not. The statement holds for the one path and the one carrier that you metered and swept. Without
 it an RF device is refused on every start.
+
+## After every start
+
+A frequency-refused start is refused: the program ends before it tells systemd
+that it is ready, so the unit is `failed` and `systemctl start` reports the job
+failed, not `active`. A start that goes on says nothing about the frequency:
+the answer is in the journal, not on the screen. So after every start with a
+radio, check the journal for the frequency line:
+
+```text
+journalctl -u oob-tx --invocation=0 -o cat --no-pager
+```
+
+1. **Read what the radio says about its frequency.**
+
+   ```text
+   journalctl -u oob-tx --invocation=0 -o cat --no-pager | grep -i frequency
+   ```
+
+   | You see | Meaning |
+   | --- | --- |
+   | `frequency confirmed`, with your carrier | the radio is set to it. Go on |
+   | `WARNING: frequency NOT confirmed` | this radio cannot say. Only the instrument can |
+   | `frequency not right` | it did not start: [the frequency is wrong](#the-frequency-is-wrong) |
+   | only `asking the radio for its frequency` | no answer yet. Look again after 10 s. If there is still nothing more, the program ended itself: [the frequency is wrong](#the-frequency-is-wrong) |
+
+2. **Look at the instrument.** The carrier must be at `freq_mhz` and nowhere else.
+   - If you see it somewhere else, stop the service.
+   - If you see nothing at a gain where you saw it before, stop the service.
+   - While you are still raising the gain for the first time, it can be too weak to
+     see. Follow step 4 of [the first key](#first-key-on-a-new-tx-path).
 
 ## Turning it off
 
@@ -296,7 +371,8 @@ take off the load. Give all commands as root.
    systemctl stop oob-tx
    ```
 
-   It says nothing when it is done. That can take about 10 s.
+   It says nothing when it is done. That can take about 10 s, or up to 20 s if
+   the service was just asking the radio for its frequency.
 
 2. **Check the service.** You should see `inactive` or `failed`.
 
@@ -327,7 +403,7 @@ take off the load. Give all commands as root.
    kill <pid>
    ```
 
-   If it is still there 10 s later, use `kill -KILL <pid>`. Then do steps 3 and
+   If it is still there 20 s later, use `kill -KILL <pid>`. Then do steps 3 and
    4 again.
 
 6. **Look at the instrument on the bench.** The meter or the spectrum display at
@@ -356,8 +432,10 @@ again at once. That took about a millisecond with a stand-in driver; nobody
 has timed a real radio.
 
 **A driver that blocks is killed after about 10 s.** That is its limit for
-shutting the radio down after a stop, a signal or a watchdog fault. Until
-then the radio may still transmit, and afterwards do step 6.
+shutting the radio down after a stop, a signal or a watchdog fault. If the
+service was just waiting for the radio to say its frequency, that comes first, so
+it can be up to 20 s in all (18 s with a stand-in). Until then the radio may still
+transmit, and afterwards do step 6.
 
 ## When it stops
 
@@ -367,7 +445,7 @@ It stays off in every case. Look at the plant before you start it again.
 | --- | --- |
 | `inactive` | the run's `RESULT` was `PASS`, or it was stopped before the flowgraph was running |
 | `systemctl start` says `Assertion failed on job for oob-tx.service` | nobody set the mark for this start. Look at the plant, then `touch /run/oob-tx.armed && systemctl start oob-tx; rm -f /run/oob-tx.armed` |
-| `failed`, status 1 | the run's `RESULT` was `FAIL`, or the radio could not be opened; the journal says why. After a stop, "endpoint never connected" is normal while there is no `oob-mux` endpoint. `watchdog:` means that the radio died |
+| `failed`, status 1 | the run's `RESULT` was `FAIL`, or the radio could not be opened; the journal says why. After a stop, "endpoint never connected" is normal while there is no `oob-mux` endpoint. `watchdog:` means that the radio died. `frequency` means [the frequency is wrong](#the-frequency-is-wrong) |
 | `failed`, status 69 | the radio is missing, silent, used by another program, or left the bus during the check; the journal says which |
 | `failed`, status 78 | the config is refused: no closed-plant statement, a bad carrier, an unknown key |
 | `failed`, status 2 | GNU Radio is not installed for `/usr/bin/python3` |
@@ -402,6 +480,45 @@ two minutes. It also ends a run that gets more than 2 s ahead.
 
 Losing the seam endpoint is not a failure. The flowgraph fills with nulls
 and picks the endpoint up again when it returns (ADR-002).
+
+### The frequency is wrong
+
+The radio was not on the frequency you asked for, or did not say where it is. So
+the service did not start the transmitter, or ended the run. **Ended does not
+always mean off:** a radio that does not answer may not get the order to turn off
+either.
+
+**Keep the dummy load on. Cut the radio's power before you touch an RF
+connector.** The radio still has power and may give off a weak signal by itself.
+
+| In the journal | What happened | What to do |
+| --- | --- | --- |
+| `frequency not right: asked … Hz, radio reports … Hz` | the radio refused the change or moved it. Nothing was sent | see what the radio allows (below) |
+| `frequency not right: … gave no frequency` | the radio did not answer the question. Nothing was sent | check its power and cable |
+| `frequency: asked … Hz, radio reports … Hz; ending the run` | it changed after the start. Until then it may have transmitted there, for up to about 10 s | look for another program or machine that uses the radio |
+| `frequency: … gave no frequency …; asking again` | one lost answer. The run goes on | look for the next row's line too. If it is not there, nothing, unless this comes often |
+| `WARNING: the radio took … s to answer` | the signal stopped for about that long. The run goes on, but its `RESULT` will be `FAIL` | for the 24 h run: stop and start again, both the transmitter and the endpoint, as in step 9 of [the 24 h run](#the-24-h-run). If it comes often, check the network or the cable |
+| `frequency: … gave no frequency …; ending the run` | no answer after the start, or two lost in a row. The order to turn off may be lost too | **treat the radio as still transmitting** and make it safe (below) |
+| `Timeout (0:00:10)!`, then lines with `in problem` | the radio never answered, and the program ended itself without shutting the radio down | **treat the radio as still transmitting** and make it safe (below) |
+
+**To make it safe:**
+
+1. Leave the dummy load, or the terminated plant, connected.
+2. Cut the radio's power: unplug its supply, and its USB cable if it has one.
+3. Look at the instrument. The carrier must be gone.
+4. Only then look for the fault: the radio, its cable, the network.
+
+Some Pluto and LibreSDR firmware cannot tune below 325 MHz, and all our carriers
+are below that. This command shows what the radio allows, and only reads. With
+the service stopped, give it the radio's address, `ip:<address>` or, for a Pluto,
+`usb:`:
+
+```text
+iio_attr -u ip:<address> -c ad9361-phy altvoltage1 frequency_available
+```
+
+You should see three numbers, `[lowest step highest]` in Hz. If your carrier is
+below the lowest, this radio cannot be used as it is.
 
 ## The 24 h run
 
@@ -462,6 +579,11 @@ is an ordinary run of the service, so the off switch works on it.
    [the socket](../protocol/seam.md#transport). The socket must be the one in
    `/etc/oob/oob-tx.toml`, and not under `/tmp`, where the service cannot see it.
 
+   An endpoint built from a version that has the fix for
+   [#218](https://github.com/OnTheStruggleBus/oob-system/issues/218) leaves the file
+   `/run/oob/seam.sock.lock` behind when it ends. That is normal. Do not delete it,
+   and always start the endpoint as `oob-tx`, as above.
+
 8. **Look at the plant, then start the transmitter** in a second terminal, within
    half an hour of step 7. Write down the time.
 
@@ -472,11 +594,25 @@ is an ordinary run of the service, so the off switch works on it.
    It should show no message. Ctrl-C does not cancel it; `systemctl stop oob-tx`
    does.
 
+   Then do [after every start](#after-every-start): no message does not mean that
+   the frequency is confirmed.
+
 9. **Wait a few seconds, then check that the packets arrive.** You should see a
    line with `puller connected`.
 
    ```text
    cat /root/seam-24h.log
+   ```
+
+   Whenever you look in during the run, also ask for this line. It should show
+   nothing. If it shows something, the run cannot pass any more. Stop the
+   transmitter with `systemctl stop oob-tx`, end the endpoint with Ctrl-C in its
+   terminal, and begin again at step 7. Restarting only the transmitter does not
+   help: the endpoint still ends 28 h after its own start, so a run begun hours
+   in cannot reach 24 h either.
+
+   ```text
+   journalctl -u oob-tx --invocation=0 -o cat --no-pager | grep "RESULT will be FAIL"
    ```
 
 10. **Stop the transmitter between 24 h and 27 h after its start.** It has no end
@@ -593,6 +729,14 @@ flowgraph started by hand was still there after `systemctl stop`, `pgrep`
 found it, and `kill`, or `kill -KILL` for a blocked one, ended it. `fuser`
 found a program of another name that had the USB node open.
 
+The frequency check, on 2026-12-26 and 2026-12-27, in the same kind of container
+with a stand-in SoapySDR driver in place of a Pluto: a right frequency; a refused
+one and no answer at the start (nothing was sent, the gain stayed 0); a change
+during a run; one and two lost answers; an answer that took 2.5 s and one lost
+after 5 s (the run went on and ended as `FAIL`); an answer that never came; and a
+stop during a 9 s answer, which took 8 s, or 18 s when the driver then blocked too.
+Nothing started again by itself.
+
 **Not checked, and to be done at the bench:**
 
 - any of this on a real Debian 13 host, or on amd64
@@ -602,6 +746,9 @@ found a program of another name that had the USB node open.
 - the node's owner, mode and access list with a real HackRF One and a real
   Pluto, which `iio_info` in Debian's rule has to recognise
 - how long opening each radio takes, against the 60 s limit
+- the frequency check: that a real radio's answer is right, how long one answer
+  takes and what it does to the signal, and whether a radio that lost its network
+  goes quiet
 - a 24 h run with the watchdog on
 - how each driver really fails when its radio is unplugged; the watchdog's
   two signs come from reading the driver source
@@ -625,6 +772,10 @@ found a program of another name that had the USB node open.
   quick starts refused a start without using up its mark, so the unit turns
   that limit off. A start that failed even earlier left its mark too
   (R208-Q14), so the start command ends in `rm -f`.
+- *Nobody asked the radio where it was.* SoapyPlutoSDR ignores a refused
+  frequency, and UHD moves one without an error, so the service could have
+  transmitted on an old frequency and reported a normal start (#228). It now
+  asks before it sends anything.
 - *An early INT was lost.* It reached Python during its imports and the start
   went on. The signals now wait until the script is ready for them.
 - *A signal while a driver call was blocked* ended the watchdog and left the

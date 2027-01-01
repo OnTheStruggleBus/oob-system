@@ -208,6 +208,46 @@ closed, terminated plant instead. The runner and the `.grc` (a snippet that runs
 block is made) both refuse a carrier outside 70–130 MHz. OOB carriers sit
 in the FM broadcast band; termination is policy (AGENTS.md §7).
 
+### The frequency check
+
+**Do not transmit from the `.grc`: it does not check the frequency.** Transmit
+only through [the host service](../runbook/oob-tx-host-service.md), which starts
+the runner. The runner asks the radio which frequency it is on (#228), because a driver can
+refuse or move a frequency without an error:
+
+| `--sink` | What the answer is worth | What the runner does |
+| --- | --- | --- |
+| `pluto` | real: the radio's own driver reads the chip. SoapyPlutoSDR ignores a refused change, and gives 0 for a failed read | asks before the start, right after it, and every 10 s |
+| `uhd` | real at the start only: UHD stores what it tuned to after its lock check. A lock failure is an error, but a frequency outside the radio's range is moved without one (read in UHD 4.8.0.0, for the B200 family) | asks before the start and right after it; the log says `checked at the start only` |
+| `hackrf` | none: SoapyHackRF repeats the number it was given | warns `frequency NOT confirmed` and goes on |
+| `osmosdr`, `iio` | not examined | the same warning |
+| `null`, `file` | no radio | nothing |
+
+Before the start the gain is at 0, and the configured gain is set only when the
+answer is right. A wrong frequency, a tuning error or no usable answer ends the
+program with status 1 before the stream starts. After the start, a wrong one ends
+the run at once. During the run one missing answer does not end it, and the second
+in a row does. The verdict is then `FAIL` with `frequency=1`. A read that never
+returns ends the process after 10 s, without the driver's shutdown.
+
+**Asking stops the samples.** gr-soapy holds Python's lock until the radio has
+answered, so the pull source makes no packets meanwhile. An answer that takes more
+than the 2 s stall bound is a real gap: the run goes on, the log says so at once,
+and the verdict is `FAIL` with `stall_gap`. That is the likely end of one lost
+answer on a networked radio, because libiio waits 5 s for it by default (read in
+its source; not seen on a radio). `uhd` is asked only around the start.
+
+**A radio that does not answer may not get the order to turn off** either:
+SoapyPlutoSDR ignores whether that order worked. The log then says to treat the
+radio as still transmitting.
+
+**10 Hz of difference is allowed.** The AD936x tunes in steps under 1 Hz at our
+carriers and its driver reports in steps of 2 Hz (calculated from the driver
+source), so a right answer is about 2 Hz off at most. The closest two hunt
+carriers are 350,000 Hz apart. The error of the radio's own clock does not show
+in its answer, and neither does a missing or unclean carrier: the instrument
+shows those.
+
 ## Validation
 
 Three layers, all box-free:
@@ -224,7 +264,8 @@ Three layers, all box-free:
    dead producer thread, a sink that stops draining, an impossible packet
    count); the runner's stall watchdog as `main()` runs it (a fake
    flowgraph on a fake clock: a mid-run freeze that catches up, a gap just
-   before the measurement cutoff, a slow teardown); and the `.grc` ↔
+   before the measurement cutoff, a slow teardown); the frequency check
+   (`test_frequency_check.py`: `main()` with a fake radio); and the `.grc` ↔
    runner consistency (defaults, chain order, QPSK table, RF sinks
    disabled, the carrier range snippet, hunt table matching
    `docs/facts.yaml`).
@@ -268,9 +309,11 @@ at the plant. Both signs are needed because the SoapySDR drivers fail
 differently: a sink whose write times out or errors consumes nothing, while SoapyPlutoSDR drops the samples of a
 failed buffer push and keeps accepting more (read from the driver source,
 not yet seen on a radio). A lost seam endpoint does not trip it, since the
-pull source null-fills. After it fires, teardown has 10 s before `SIGALRM`
+pull source null-fills. The [frequency check](#the-frequency-check) ends a run
+the same way. After either, teardown has 10 s before `SIGALRM`
 ends the process, and opening the radio has 60 s. After a signal, teardown
-has 10 s too.
+has 10 s too. A signal during a frequency question first waits for the answer, 10 s
+at most, so a stop can take up to 20 s.
 
 "Behind" is a running debt: 98 % of elapsed airtime (the verdict's floor)
 minus the airtime the sink took, never below zero. A stopped sink reaches
