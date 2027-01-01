@@ -12,7 +12,9 @@ lessons learned — written in the same commit as the code
 Ship the message-lab runner from the Reproduction Plan: inject → capture
 box state → log. One experiment per TOML file under
 `lab/harness/experiments/`, one verdict JSON per run under
-`lab/captures/<experiment>/<YYYY-MM-DDTHHMMSSZ>/`. Vocabulary and exit
+`lab/captures/<experiment>/<YYYY-MM-DDTHHMMSSZ>/` (a short `-NN` counter
+is appended when two runs share a whole second, so neither verdict is
+lost — #227). Vocabulary and exit
 codes shared with `flowgraphs/run_verdict.py` (#36), not re-invented.
 
 ## What was attempted

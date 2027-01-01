@@ -55,6 +55,31 @@ def _timestamp_dirname(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%dT%H%M%SZ")
 
 
+def _make_run_dir(exp_root: Path, base: str) -> Path:
+    """Create and return a fresh run directory under ``exp_root``.
+
+    The name starts from the whole-second UTC stamp ``base``. Two runs
+    that share a whole second (or the same injected clock) must not
+    share a directory, or the second run's ``verdict.json`` overwrites
+    the first's (#227). On a name clash we append a short ``-NN``
+    counter and retry. ``mkdir(exist_ok=False)`` is atomic, so the run
+    that wins a race keeps the bare stamp and every other run steps to
+    the next free name; no run's verdict is lost, and we never lean on
+    sub-second timing. Any error other than a name clash (an unwritable
+    captures root, say) propagates, as the previous ``mkdir`` did.
+    """
+    exp_root.mkdir(parents=True, exist_ok=True)
+    counter = 0
+    while True:
+        name = base if counter == 0 else f"{base}-{counter:02d}"
+        run_dir = exp_root / name
+        try:
+            run_dir.mkdir(exist_ok=False)
+            return run_dir
+        except FileExistsError:
+            counter += 1
+
+
 def _iso_z(dt: datetime) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -90,8 +115,7 @@ def run(
         env = os.environ.get(CAPTURES_ROOT_ENV)
         captures_root = Path(env) if env else REPO_ROOT / DEFAULT_CAPTURES_ROOT
 
-    run_dir = captures_root / exp.name / _timestamp_dirname(started)
-    run_dir.mkdir(parents=True, exist_ok=True)
+    run_dir = _make_run_dir(captures_root / exp.name, _timestamp_dirname(started))
     verdict_path = run_dir / "verdict.json"
 
     commit = vd_mod.commit_sha_at_run_start(REPO_ROOT)
