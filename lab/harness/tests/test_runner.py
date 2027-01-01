@@ -187,15 +187,23 @@ class MockOnlyWhenAskedTests(unittest.TestCase):
     """R207-1: no mock inject, and no PASS, outside an explicit mock run."""
 
     def _run_with_captures_present(self, **env: str) -> tuple[str, dict]:
-        # A box that already shows AUTH: the rig's files are there, but
-        # nothing was injected.
+        # A box that already shows AUTH: rig files sit in a same-second
+        # run directory, but nothing was injected. The run must neither
+        # reuse that directory nor be fooled into PASS by its files
+        # (#227).
         with tempfile.TemporaryDirectory() as td, _clean_env(**env):
-            run_dir = Path(td) / "auth-smoke" / "2026-12-25T120000Z"
-            run_dir.mkdir(parents=True)
+            stale = Path(td) / "auth-smoke" / "2026-12-25T120000Z"
+            stale.mkdir(parents=True)
             for item in ("front-panel-ocr.txt", "dct-console.log"):
-                (run_dir / item).write_text("AUTH\n", encoding="utf-8")
+                (stale / item).write_text("AUTH\n", encoding="utf-8")
             v, vpath, payload = run(AUTH_EXP, captures_root=Path(td), now=NOW)
-            self.assertEqual(vpath.parent, run_dir)
+            # A fresh sibling directory; the stale one is left alone.
+            self.assertNotEqual(vpath.parent, stale)
+            self.assertEqual(vpath.parent.parent, stale.parent)
+            self.assertTrue(vpath.parent.name.startswith("2026-12-25T120000Z"))
+            self.assertEqual(
+                (stale / "front-panel-ocr.txt").read_text("utf-8"), "AUTH\n"
+            )
             self.assertEqual(json.loads(vpath.read_text("utf-8")), payload)
             return v, payload
 
@@ -643,6 +651,60 @@ class ConsoleTests(unittest.TestCase):
         real = self._spawn(_toml(), [], capture_output=True)
         self.assertIn(b"RESULT: INCOMPLETE", real.stdout)
         self.assertNotIn(b"mock=true", real.stdout)
+
+
+class UniqueRunDirTests(unittest.TestCase):
+    """#227: runs that share a whole-second stamp keep separate
+    directories, and no run's verdict is overwritten."""
+
+    def test_same_instant_runs_do_not_collide(self) -> None:
+        # One injected clock for both runs: whole-second naming alone
+        # would put them in a single directory and lose the first
+        # verdict. No sleeping, no reliance on sub-second timing.
+        with tempfile.TemporaryDirectory() as td, _clean_env():
+            _, p1, pay1 = run(
+                AUTH_EXP, captures_root=Path(td), mock_capture=True, now=NOW
+            )
+            _, p2, pay2 = run(
+                AUTH_EXP, captures_root=Path(td), mock_capture=True, now=NOW
+            )
+            # Two distinct run directories, both surviving on disk.
+            self.assertNotEqual(p1.parent, p2.parent)
+            self.assertTrue(p1.exists())
+            self.assertTrue(p2.exists())
+            # Both grow from the same whole-second stamp.
+            for p in (p1, p2):
+                self.assertTrue(p.parent.name.startswith("2026-12-25T120000Z"))
+            # Each verdict on disk is the one its own run returned:
+            # neither was clobbered by the other.
+            self.assertEqual(json.loads(p1.read_text("utf-8")), pay1)
+            self.assertEqual(json.loads(p2.read_text("utf-8")), pay2)
+            self.assertEqual(pay1["verdict"], "PASS")
+            self.assertEqual(pay2["verdict"], "PASS")
+            # One experiment directory holding exactly the two runs.
+            runs = sorted(
+                p.name for p in (Path(td) / "auth-smoke").iterdir()
+            )
+            self.assertEqual(len(runs), 2)
+
+    def test_make_run_dir_is_race_safe(self) -> None:
+        # The atomic mkdir must hand every caller a distinct directory
+        # even under real concurrency on one shared stamp. Cheap: a
+        # few worker threads, directory creation only.
+        import concurrent.futures
+
+        from lab.harness.runner import _make_run_dir
+
+        with tempfile.TemporaryDirectory() as td:
+            exp_root = Path(td) / "exp"
+            base = "2026-12-25T120000Z"
+            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+                dirs = list(
+                    ex.map(lambda _i: _make_run_dir(exp_root, base), range(32))
+                )
+            self.assertEqual(len({str(d) for d in dirs}), 32)
+            self.assertTrue(all(d.is_dir() for d in dirs))
+            self.assertTrue(all(d.name.startswith(base) for d in dirs))
 
 
 class CliExitCodesTests(unittest.TestCase):

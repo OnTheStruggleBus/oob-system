@@ -80,6 +80,12 @@ lowercase hex SHA-256 digests.
 
 `lab/captures/<experiment>/<YYYY-MM-DDTHHMMSSZ>/verdict.json` carries:
 
+Each run gets its own directory. The name is the whole-second UTC
+stamp above; if two runs share that second (or the same injected
+clock), the later ones get a short `-NN` counter appended
+(`<YYYY-MM-DDTHHMMSSZ>-01`, `-02`, …) so no run's `verdict.json`
+overwrites another's (#227).
+
 - `experiment`, `description`-free; `harness_version`; `commit_sha`
   (git HEAD at run start); `template_hash` (SHA-256, prefixed).
 - `seam`; `started_at` / `finished_at` (UTC ISO-8601).
