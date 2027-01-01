@@ -1,6 +1,6 @@
 # Hardware Acquisition List — mini-headend
 
-*2026-12-25, rev 7. Consolidates the Reproduction Plan §8 buy list, the
+*2026-12-27, rev 8. Consolidates the Reproduction Plan §8 buy list, the
 r3/r4 review deltas (F3-2 capture rig, F3-3/F4-3 D0 tooling, F4-1 radio
 roles, F4-4 batteries, F4-7 networking), and the Milestones & Stage Gates
 §6 tool stack into one prioritized list. Priority follows the gate plan:
@@ -52,35 +52,89 @@ schedule. The P0-2 bandpass filter is unchanged and stays mandatory.
 added to the capture-rig kit (P0-3). No model or price is listed, because none
 has been checked.
 
+**Rev 8 changes (Marshal, 2026-12-26, #229):** the B220 joins the OOB TX
+radios, and "allowed" becomes two labels, *supported* and *tested* (P0-1). The
+radios on hand are corrected from his words: there is no ADALM-Pluto and no
+HackRF, the transmitter radio at the bench is a B220 by USB, and the receiver
+for the return path is an RTL-SDR Blog V3c. Rev 8 adds no buy.
+
 **Already in the estate (no purchase):** Motorola SEM V8 P/N
-507199-001-00 (ACP confirmed — QAM + FPK encryption), ADALM-Pluto (OOB
-TX candidate; it cannot receive the 5–42 MHz return band), the DCT fleet
+507199-001-00 (ACP confirmed — QAM + FPK encryption), the DCT fleet
 (DCT2000 + DCT2500 + DVR models), Debian 13 host, analog plant (IAD2432 +
-Asterisk + mgetty NAS) for STARFONE. On the bench per Marshal's 2026-12-24
-list: a LibreSDR (OOB TX candidate, P3-4), an RTL-SDR whose tuner is not
-yet verified (P2-1), and an Antop 3-way splitter used as the combiner.
+Asterisk + mgetty NAS) for STARFONE. On the bench: a **B220** by USB (OOB TX
+radio, not yet supported or tested, P0-1), an **RTL-SDR Blog V3c** for the
+return path (P2-1), and an Antop 3-way splitter used as the combiner.
+
+**Not in the estate:** an ADALM-Pluto and a HackRF ("I don't have the Pluto or
+Hack RF", Marshal, 2026-12-26). Earlier revisions listed the Pluto as owned. He
+first called the bench radio his LibreSDR, which is also the brand on such
+boards. Whether he has a networked LibreSDR (P3-4) as well is not known.
 
 ---
 
 ## P0 — Buy now (unblocks G0.5 and G1)
 
-### P0-1. OOB radio — supported set; primary chosen at the G0.5 bench
+### P0-1. OOB radio — a labeled set; primary chosen at the G0.5 bench
 
-**The OOB TX is a supported set** (Marshal, 2026-11-23): HackRF One clone,
-ADALM-Pluto (range-hacked), and LibreSDR. The primary is chosen at the G0.5
-bench by the F4-1 level log. The cost and estate facts below are **bench
-inputs, not a fixed priority order**. The rev 2 Pluto-first ordering is
+**The OOB TX is a set of radios** (Marshal, 2026-11-23 and 2026-12-26): HackRF
+One clone, ADALM-Pluto (range-hacked), LibreSDR and B220. The primary is chosen
+at the G0.5 bench by the F4-1 level log. The rev 2 Pluto-first ordering is
 history.
 
-1. **ADALM-Pluto (in estate, $0; AD9363).** Apply the AD9364-identity range
-   hack (required at *every* hunt carrier, r4 F4-1), then meter actual
-   delivered level at the chosen carrier through the full F3-7 chain
-   into a dummy load. If the budget closes to the −10…+5 dBmV window at
-   the box input with the mandatory bandpass filter in-line (the filter
-   is already in P0-2 and cleans the Pluto's sub-150 MHz spurs), the
-   Pluto is a viable primary, and no radio purchase happens at all.
-2. **Other supported options (buy the chosen primary only if it is not
-   already in estate):**
+#### OOB TX radios: authorized, supported, tested
+
+| Radio | Authorized | Supported | Tested |
+| --- | --- | --- | --- |
+| HackRF One clone | yes | yes | no |
+| ADALM-Pluto (range-hacked) | yes | yes | no |
+| LibreSDR (networked) | yes | yes | no |
+| B220 (USB, through UHD) | yes | **not yet** (#230) | no |
+
+**No radio is tested today.** *This table is here only until #230 moves it into
+the radio list, `flowgraphs/host/radios.toml`, which does not exist yet.*
+
+| Label | What it means | What it needs |
+| --- | --- | --- |
+| **Authorized** | Marshal has added the radio to the project | His merge of the pull request that proposes it, or his recorded ruling |
+| **Supported** | Oob's software can drive the radio. It does not say that anyone has run it | An entry in the radio list (until that exists, a row in the table above), automated tests, and a section in the [service guide](runbook/oob-tx-host-service.md) |
+| **Tested** | That exact board met the accepted limits on a real bench, at the carriers named | A committed log that names the board, firmware, FPGA image checksum (if it has one), software versions and Oob revision. Never a serial number |
+
+**What the labels do not mean:** none of them makes a radio the primary, passes
+a gate, or allows anyone to transmit.
+
+**Adding a radio.** Anyone may propose adding one to this list by pull request.
+Marshal's merge authorizes that radio and nothing else. **Software for it still
+needs his authorization first.** The radio then becomes *supported* and *tested*
+one step at a time, as above. AGENTS.md §0 has the rule and says what the pull
+request updates.
+
+*Where this comes from:* Marshal, 2026-12-26: "Yes add it and instead of
+allowed let's change that to "supported" and "testes" so we distinguish what we
+can support vs what we have tested, but allow future radio adds as the market
+expands", and in his next message "tested not testes". The exact meanings, and
+the route for adding a radio, are the project's proposal for his words. He
+accepts them by merging the pull request that adds them (#229).
+
+#### The radios
+
+These facts are **bench inputs, not a priority order**. No radio is to be
+bought by default: "Its got to work within the radios we have now" (Marshal,
+2026-12-26).
+
+1. **B220 (on hand; USB, through UHD).** The radio that
+   [#224](https://github.com/OnTheStruggleBus/oob-system/issues/224) tests.
+   Nothing about it has been measured. **Until #224 is `Ready`, leave it
+   unplugged** apart from the first check there. Opening it may briefly send a
+   signal, so it needs a dummy load on each of its two transmit ports before
+   its USB cable goes in.
+2. **The other three (none known to be on hand; bought only if Marshal decides
+   so after the bench result):**
+   - **ADALM-Pluto (AD9363).** Needs the AD9364-identity range hack at *every*
+     hunt carrier (r4 F4-1), and the actual level metered at the chosen carrier
+     through the full F3-7 chain into a dummy load. It is a viable primary if
+     the budget closes to the −10…+5 dBmV window at the box input with the
+     mandatory bandpass filter in line. That filter (P0-2) also cleans its
+     sub-150 MHz spurs.
    - **HackRF One *clone* (~$105–150), not a genuine unit (~$340).**
      rtl-sdr.com's clone-vs-original bench comparison found the price
      gap hard to justify; for a constant-envelope 1.024 Msym/s QPSK
@@ -172,8 +226,8 @@ The chain between SDR and plant, bought as one kit:
 - Between playout host and SEM to keep GigE multicast clean (IGMP
   behavior with the SEM's GigE port is untested — the switch is the
   controlled environment for that test). Small 5–8 port managed unit is
-  sufficient. (The LibreSDR's native Ethernet lands on this switch
-  too.)
+  sufficient. (A networked LibreSDR, if one is used, lands on this
+  switch too.)
 
 ### P1-2. Copper 1000BASE-T SFP — *conditional*
 
@@ -214,7 +268,8 @@ an unchecked transcription) and 9.0 MHz (Marshal), are below the ~24 MHz
 floor of an R820T2/R860 tuner. The two units reach them differently:
 
 1. **RTL-SDR Blog V3 (~$45 with antennas; R860 tuner, which meets the
-   rule as written) — the one to buy new.** It uses direct sampling below
+   rule as written) — the one to buy new.** Marshal has a V3c ("I have a V3c
+   RTL SDR", 2026-12-26), so none has to be bought. It uses direct sampling below
    ~24 MHz and its tuner above. Direct sampling mirrors 0–14.4 MHz and
    14.4–28.8 MHz onto each other: pick a channel well clear of 14.4 MHz and
    check the mirror frequency. Off the plant it doubles as the leakage-sweep
@@ -228,7 +283,7 @@ floor of an R820T2/R860 tuner. The two units reach them differently:
    V4 went end-of-life (R828D stock exhausted) and remaining units were
    climbing to ~$65 from $29.95 dongle-only / $39.95 with antennas. Marshal's
    list has it at about $35.
-3. **Check the dongle already on the bench ($0) before buying.**
+3. **Check the V3c on the bench ($0) before relying on it.**
    `rtl_test` names the tuner but does not prove low-end coverage, so also
    receive a known signal at the planned upstream frequency. An R828D reading
    alone does not make it a V4. An R820T2/R820T dongle with no direct
@@ -271,7 +326,7 @@ an addition and are not in it.
 
 | Item | Qty | Spec / notes |
 | --- | --- | --- |
-| Return receiver | 1 | RTL-SDR Blog V3 or V4, see P2-1 for prices (not in the estimate above). The supply list has only the V4, as optional; an RTL-SDR of unverified tuner is already on the bench |
+| Return receiver | 1 | RTL-SDR Blog V3 or V4, see P2-1 for prices (not in the estimate above). The supply list has only the V4, as optional; an RTL-SDR Blog V3c is already on the bench |
 | Diplexer, Holland SBD class | 1 | Sub 5–40 MHz / forward 54–1000 MHz; splits TX from RX. Only its COMBINED port connects to the box. A second one is optional |
 | 10 dB inline pad | 2 | Return leg. Pad type below |
 | 20 dB inline pad | 2 | Return leg. Pad type below |
@@ -281,7 +336,7 @@ an addition and are not in it.
 | 75 Ω terminator, **F-male** | 3 | Splitter and diplexer ports are F-female (the supply list said F-female terminators). For unused ports, and for COMBINED whenever the box is off the bench |
 | F-female → SMA-male adapter | 1 | Dongle; plugs straight into its SMA jack. Check first that the dongle has one |
 | RG174 SMA male-male pigtail, 6–12 in | 1 | Does not mate with the adapter above. To use it, buy an F-female → SMA-female adapter as well |
-| SMA-male → F-female adapter | 2 | LibreSDR TX, plus a spare |
+| SMA-male → F-female adapter | 2 | OOB TX radio, plus a spare. The B220 needs more, for its other ports: see #224 |
 | F-female barrel | 2 | |
 | 2-way splitter | 1, optional | Forward sniff tap. The return dongle does not go on it (P2-1) |
 
@@ -387,7 +442,7 @@ level log is taken with it in line.
   clear-tier redundancy, r4 F4-2) or another -001 (full redundancy).
   Logged by the research desk; buy on sight, plan on nothing.
 
-### P3-4. LibreSDR — on the bench (logged 2026-11-22, status updated 2026-12-25)
+### P3-4. LibreSDR, networked (logged 2026-11-22, status updated 2026-12-27)
 
 - **Source listing:** AliExpress item 3256807990830574 (~$120–180 class
   at logging; other sellers list up to ~$260–320 — verify seller,
@@ -413,9 +468,11 @@ level log is taken with it in line.
   the network before relying on it; SoapyPlutoSDR through the
   [host service](runbook/oob-tx-host-service.md) with
   `device = "libresdr"`, dummy load first).
-- **Status:** on the bench per Marshal's 2026-12-24 list; no further buy
-  is implied. It is the bench TX in the #206 brief, which does not make it
-  the primary. Possible roles: (a) the P0-1 supported set, if its level log
+- **Status:** not known to be on hand; no buy is implied. Marshal's
+  2026-12-24 list and the #206 brief name a LibreSDR, but the radio at the
+  bench is a B220 by USB (2026-12-26, P0-1). Whether there is a networked
+  LibreSDR as well is not known. This section does not describe the B220.
+  Possible roles: (a) an OOB TX radio (P0-1), if its level log
   and flowgraph/Ethernet fit make it the bench-chosen primary;
   (b) a second radio where full-duplex + Ethernet is worth having above
   ~70 MHz, never the upstream receiver;
@@ -447,7 +504,7 @@ GNU-Radio-computed 55-1 baseband straight to RF. Lab-grade specs:
 −116 dBc phase noise @ 10 kHz, ±0.5 ppm, 10 MHz/1pps sync input, MER
 ≥42 dB. Price reality: the DTA-2115-GOLD bundle listed at **€6,960**
 (no stock). **Verdict: the money-no-object correct instrument and a
-terrible purchase against a $0 Pluto** — logged as the signal-quality
+terrible purchase against a radio already on hand** — logged as the signal-quality
 benchmark and as a rent/borrow candidate if the SDR chain ever needs an
 independent reference transmitter.
 
@@ -478,10 +535,10 @@ not watched.
 ## Appendix A — Interconnect hub kit (post-G6, no schedule weight)
 
 Per the Interconnect spec §3, per hub: SBC (RPi 5 / x86 mini-PC, 8 GB
-class), OOB radio chosen from the P0-1 supported set by the bench level log
+class), OOB radio chosen from the P0-1 radios by the bench level log
 (**LibreSDR** (P3-4) has the Ethernet-native placement that suits an
-unattended hub; the master's retired Pluto or a HackRF clone are the other
-supported options) — QAM source in preference order
+unattended hub; a Pluto, a HackRF clone or, once supported, a B220 are the
+other options) — QAM source in preference order
 (surplus SEM 507199-002 → DekTec DTE-3114 or carrier-grade EQAM
 [P3-5 C] → HDMI→QAM gadget → GNU Radio QAM on a second SDR), mini F3-7
 chain (combiner, tap, attenuator, dummy loads, RG6), optional RTL-SDR +

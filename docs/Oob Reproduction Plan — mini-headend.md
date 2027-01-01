@@ -1176,7 +1176,11 @@ OOB flowgraph ─►│ OOB SDR      │── filter ────┴───�
   the high hunt table (104.2/110.25 class), decided at census; the rest are
   test fixtures (F3-7). **The OOB TX is a supported set** (HackRF One
   clone, ADALM-Pluto range-hacked, LibreSDR); the primary is chosen at the
-  G0.5 bench by the F4-1 level log. HackRF One covers the whole ten-carrier
+  G0.5 bench by the F4-1 level log. **The B220 joined on 2026-12-26**
+  (Marshal). It is authorized, not yet supported (#230), and the radio that
+  #224 tests; wherever this plan lists the radios, read it with
+  [the label table](Hardware%20Acquisition%20List%20—%20mini-headend.md#oob-tx-radios-authorized-supported-tested).
+  HackRF One covers the whole ten-carrier
   hunt table (75.25–116.25 MHz) in spec. The stock
   Pluto (AD9363) floors at 325 MHz: every hunt carrier needs the
   AD9364-identity hack, and its front end is unmatched below ~150 MHz, so

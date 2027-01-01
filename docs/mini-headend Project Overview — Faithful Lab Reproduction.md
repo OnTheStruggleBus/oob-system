@@ -122,7 +122,7 @@ systems. (This supersedes the ArchaiTel Digital Cable placeholder skin.)
 | Original system | Role in the original network | mini-headend realization |
 | --- | --- | --- |
 | **DAC 6000** (Digital Addressable Controller) | System brain: unit database, entitlements, message scheduler, operator interface | `oob-dac` — Rust daemon, sqlite unit DB, WireLink-verb admin API |
-| **OM 1000/2000** (OOB Modulator) | Generates the out-of-band control channel (QPSK, 1.024 Msym/s, 70–130 MHz) | GNU Radio flowgraph → SDR from the supported set (ADALM-Pluto, HackRF One clone, LibreSDR; primary chosen at the G0.5 bench, Marshal 2026-11-23) |
+| **OM 1000/2000** (OOB Modulator) | Generates the out-of-band control channel (QPSK, 1.024 Msym/s, 70–130 MHz) | GNU Radio flowgraph → a supported SDR (ADALM-Pluto, HackRF One clone, LibreSDR). The B220 is authorized (Marshal, 2026-12-26) but not yet supported (#230), and no radio is tested yet: see [the labels](Hardware%20Acquisition%20List%20—%20mini-headend.md#oob-tx-radios-authorized-supported-tested). Primary chosen at the G0.5 bench (Marshal, 2026-11-23) |
 | **KLS/DLS** (Code Download System) | Delivers firmware and applications to boxes as 68k objects over the OOB stream | `oob-cdl` crate — .obj/.dat loader + carousel builder |
 | **SEM V8** (SmartStream Encryptor Modulator) | Edge QAM + MediaCipher encryption | **Period hardware in the estate** — Motorola SEM V8, P/N 507199-001-00, ACP confirmed |
 | **STARVUE II** | Upstream return-path receiver (5–42 MHz) | SDR receive flowgraph (M5) |
@@ -449,9 +449,10 @@ get folded in at the next revision.
   repository; all 13 required checks of AGENTS.md §6 rule 6 active on both
   `main` and `dev` (seen in the branch rules on 2026-12-26).
 - Awaiting (Marshal's manual actions): the git-crypt key escrow, if it is not
-  done yet (F5-11; the repository cannot show it); the buy list (OOB TX from the supported set,
-  primary chosen at the G0.5 bench; RF chain, capture rig, flash tooling, sundries — see the Hardware
-  Acquisition List).
+  done yet (F5-11; the repository cannot show it); the buy list (RF chain,
+  capture rig, flash tooling, sundries — see the Hardware Acquisition List).
+  No OOB TX radio is on it now: a B220 is at the bench, still to be supported
+  (#230) and tested (#224).
 - Pre-G0.5-exit tasks: mdBook scaffold + CI link-check + utoipa drift
   stub (F5-10), with the prose-vs-`facts.yaml` check (F6-13) — built
   (CI jobs `mdbook (link check)`, `docs facts`, `openapi drift`, the last

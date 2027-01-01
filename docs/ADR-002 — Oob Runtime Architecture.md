@@ -2,9 +2,10 @@
 
 - **Status:** Accepted — Marshal, 2026-11-22 ("Accept as recommended",
   r6 disposition record §5); amended 2026-11-23 by Marshal's direction on
-  the OOB TX SDR — see "Amendment — 2026-11-23 (Marshal)" below. The
-  amendment changes SDR wording only; the decisions stand.
-- **Date:** 2026-11-22; amended 2026-11-23
+  the OOB TX SDR — see "Amendment — 2026-11-23 (Marshal)" below — and
+  2026-12-26 (the B220 and the labels, "Amendment — 2026-12-26 (Marshal)").
+  The amendments change SDR wording only; the decisions stand.
+- **Date:** 2026-11-22; amended 2026-11-23 and 2026-12-26
 - **Deciders:** Marshal (approval); oob-architect (author role);
   oob-dev-core and oob-dev-rf (consulted, per AGENTS.md §14 step 3 —
   PR review is oob-qa and oob-architect only)
@@ -103,6 +104,38 @@ action 6. The amendment is recorded here so it can be traced.
   classes, deployment split) stand, and ADR-002 stays accepted. The r4 F4-1
   record itself is unchanged. The F4-1 radio-role supersession is recorded
   in AGENTS.md §0 (Read first) and is cross-referenced here, not restated.
+
+### Amendment — 2026-12-26 (Marshal): the B220, "supported" and "tested"
+
+Marshal was asked: "May I add the B220 to the project's allowed transmitter
+radios?" He answered: "Yes add it and instead of allowed let's change that to
+"supported" and "testes" so we distinguish what we can support vs what we have
+tested, but allow future radio adds as the market expands", and corrected the
+typo in his next message: "tested not testes". The text above is left as it
+was; this amendment says how to read it.
+
+- **The B220 is authorized** as an OOB TX radio, next to the HackRF One clone,
+  ADALM-Pluto and LibreSDR. It attaches by USB and is driven through UHD.
+- **Two labels replace "allowed".** *Supported*: Oob's software can drive the
+  radio. *Tested*: that exact board met the accepted limits on a real bench,
+  with the log committed. Neither makes a radio the primary, passes a gate or
+  allows anyone to transmit. The meanings are the project's proposal, which
+  Marshal accepts by merging it.
+- **Where things stand.** The label of each radio is in the
+  [Hardware Acquisition List](Hardware%20Acquisition%20List%20—%20mini-headend.md#oob-tx-radios-authorized-supported-tested).
+  No radio is tested. The B220 is **not yet supported** (#230).
+- **"Supported set" in the 2026-11-23 amendment** was that day's list of
+  allowed radios. From now on "supported" has the meaning above.
+- **Decision 6 and action 6** cover the B220 as a USB-attached radio once #230
+  is built: it gets a udev rule.
+- **New radios:** anyone may propose adding one to the set by pull request.
+  Marshal's merge authorizes that radio and nothing else; software for it still
+  needs his authorization first. This route is the project's proposal too
+  (AGENTS.md §0).
+- **Unchanged.** The decisions stand, and ADR-002 stays accepted. The primary
+  is still chosen at the G0.5 bench by the F4-1 level log. This ruling is about
+  the OOB transmitter. It does not decide whether the B220 may also drive the
+  software-QAM backend, for which ADR-008 records Marshal's own list.
 
 ## Options Considered
 

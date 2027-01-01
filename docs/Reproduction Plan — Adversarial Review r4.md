@@ -55,6 +55,13 @@ the primary OOB TX** — it covers the whole hunt table in spec — and the
 Pluto becomes spare/second-carrier TX or upstream monitor. The bandpass
 filter stays mandatory regardless (Pluto spurs + FM-band adjacency, F4-8).
 
+> **Note, 2026-12-26 (a pointer; the finding is unchanged).** Marshal's rulings
+> since then: on 2026-11-23 the OOB TX became a set of radios, with the primary
+> chosen at the G0.5 bench by this finding's level log, which supersedes the
+> HackRF-primary role in (c). On 2026-12-26 he added the B220 and the labels
+> "supported" and "tested". Both are recorded in AGENTS.md §0 and the ADR-002
+> amendments. F4-1 stays accepted and is not reopened.
+
 ### F4-2 (High) — The SEM is now a single point of failure for W4 *and* W5, behind a legacy-Java provisioning chain
 
 **Attack.** Since §8, every path to in-band RF runs through one used
